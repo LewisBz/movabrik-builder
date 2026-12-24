@@ -8,6 +8,7 @@ import { ROUTES } from "@/config/routes";
 import { settle } from "@/features/gateway/hooks";
 import { useGateway } from "@/features/gateway/provider";
 import { useFocusFirstError } from "./form-focus";
+import { useEarlyInput, WAITING_BUTTON } from "./use-early-input";
 import { validateEmailOnly } from "./validation";
 
 // The same answer whether or not an account exists for the email.
@@ -22,6 +23,7 @@ export function ForgotPasswordForm() {
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const [form, focusFirstError] = useFocusFirstError();
+  const ready = useEarlyInput(form, (typed) => setEmail((current) => typed.email ?? current));
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,7 +49,7 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <form ref={form} noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-6" aria-label="Reset password">
+    <form ref={form} method="post" noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-6" aria-label="Reset password">
       {answered ? (
         <Notice tone="success" title={RESET_ANSWER} />
       ) : null}
@@ -71,7 +73,7 @@ export function ForgotPasswordForm() {
         />
       </Field>
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" loading={pending}>
+        <Button type="submit" loading={pending} disabled={!ready} className={WAITING_BUTTON}>
           Send reset link
         </Button>
         <Link href={ROUTES.login} className="text-sm font-medium text-fg underline underline-offset-4">

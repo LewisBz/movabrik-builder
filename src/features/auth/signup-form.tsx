@@ -10,6 +10,7 @@ import { settle } from "@/features/gateway/hooks";
 import { useGateway } from "@/features/gateway/provider";
 import { PasswordInput } from "./password-input";
 import { useFocusFirstError } from "./form-focus";
+import { useEarlyInput, WAITING_BUTTON } from "./use-early-input";
 import { useSession } from "./session-provider";
 import { validateSignUp, type FieldErrors, type SignUpFields } from "./validation";
 
@@ -25,6 +26,7 @@ export function SignUpForm() {
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const [form, focusFirstError] = useFocusFirstError();
+  const ready = useEarlyInput(form, (typed) => setValues((current) => ({ ...current, ...typed })));
 
   function edit(next: typeof values) {
     setValues(next);
@@ -68,7 +70,7 @@ export function SignUpForm() {
   }
 
   return (
-    <form ref={form} noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-6" aria-label="Create an account">
+    <form ref={form} method="post" noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-6" aria-label="Create an account">
       {failure ? (
         <Notice tone="danger" title={failure.title}>
           {failure.action}
@@ -102,7 +104,7 @@ export function SignUpForm() {
         onChange={(password) => edit({ ...values, password })}
       />
       <div>
-        <Button type="submit" loading={pending}>
+        <Button type="submit" loading={pending} disabled={!ready} className={WAITING_BUTTON}>
           Create account
         </Button>
       </div>

@@ -11,6 +11,7 @@ import { settle } from "@/features/gateway/hooks";
 import { useGateway } from "@/features/gateway/provider";
 import { PasswordInput } from "./password-input";
 import { useFocusFirstError } from "./form-focus";
+import { useEarlyInput, WAITING_BUTTON } from "./use-early-input";
 import { useSession } from "./session-provider";
 import { validateSignIn, type FieldErrors, type SignInFields } from "./validation";
 
@@ -28,6 +29,7 @@ export function LoginForm({ next }: { readonly next: string }) {
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const [form, focusFirstError] = useFocusFirstError();
+  const ready = useEarlyInput(form, (typed) => setValues((current) => ({ ...current, ...typed })));
 
   function edit(next: typeof values) {
     setValues(next);
@@ -63,7 +65,7 @@ export function LoginForm({ next }: { readonly next: string }) {
   }
 
   return (
-    <form ref={form} noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-6" aria-label="Sign in">
+    <form ref={form} method="post" noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-6" aria-label="Sign in">
       {failure ? (
         <Notice tone="danger" title={failure.title}>
           {failure.action}
@@ -88,7 +90,7 @@ export function LoginForm({ next }: { readonly next: string }) {
         onChange={(password) => edit({ ...values, password })}
       />
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <Button type="submit" loading={pending}>
+        <Button type="submit" loading={pending} disabled={!ready} className={WAITING_BUTTON}>
           Sign in
         </Button>
         <Link href={ROUTES.forgotPassword} className="text-sm font-medium text-fg underline underline-offset-4">
