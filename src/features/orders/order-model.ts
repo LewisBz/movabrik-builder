@@ -1,5 +1,7 @@
 import type { Order, OrderItem } from "@/contract";
 import { searchKey } from "@/features/catalog/product-list";
+import type { Language } from "@/i18n/language";
+import { ORDER_LIST_COPY } from "./order-list-copy";
 
 // The rules of the orders list: periods, the summary, search, the short item text, the pages and the
 // new-order marks. Pure functions only, so the screen and the tests share one behaviour. Every amount is in minor
@@ -55,11 +57,11 @@ export function pageOf<T>(items: readonly T[], pages: number): T[] {
 }
 
 // Product lines in short: the first line, then how many other lines the order has.
-export function itemsSummary(items: readonly OrderItem[]): string {
+export function itemsSummary(items: readonly OrderItem[], language: Language = "en"): string {
   const [first, ...rest] = items;
   if (first === undefined) return "";
   const head = `${first.quantity} x ${first.title.replace(/\s+/g, " ").trim()}`;
-  return rest.length === 0 ? head : `${head} + ${rest.length} more`;
+  return rest.length === 0 ? head : `${head} ${ORDER_LIST_COPY[language].more(rest.length)}`;
 }
 
 // A phone search needs three digits, so "55" does not find every Colombian and Mexican number.

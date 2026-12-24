@@ -7,7 +7,9 @@ import { marginRatio, profit, type Currency } from "@/contract";
 import { parsePrice } from "@/features/profit/price-input";
 import { formatMinor, formatPercent } from "@/features/profit/profit-summary";
 import { productState, type ProductState } from "@/features/profit/product-state";
+import { useCopy, useLanguage } from "@/i18n/language-context";
 import { PriceEditor } from "./price-editor";
+import { PRODUCT_TABLE_COPY } from "./product-table-copy";
 import type { ProductRow } from "./product-list";
 import type { RowSave } from "./use-price-saves";
 
@@ -29,8 +31,9 @@ const ROW_LAYOUT =
 const HEAD_CELL = "sticky top-0 z-10 border-b border-border-strong bg-canvas px-3 py-2 font-medium";
 
 export function ProductTable({ rows, currency, published, saveOf, onSave, onDismiss }: ProductTableProps) {
+  const copy = useCopy(PRODUCT_TABLE_COPY);
   return (
-    <table aria-label="Products" className="block w-full md:table md:table-fixed md:border-separate md:border-spacing-0 md:text-left">
+    <table aria-label={copy.table} className="block w-full md:table md:table-fixed md:border-separate md:border-spacing-0 md:text-left">
       <colgroup className="max-md:hidden">
         <col />
         <col className="w-28" />
@@ -41,19 +44,19 @@ export function ProductTable({ rows, currency, published, saveOf, onSave, onDism
       <thead className="max-md:sr-only">
         <tr className="text-xs text-fg-muted">
           <th scope="col" className={HEAD_CELL}>
-            Product
+            {copy.columns.product}
           </th>
           <th scope="col" className={`${HEAD_CELL} text-right`}>
-            Cost
+            {copy.columns.cost}
           </th>
           <th scope="col" className={`${HEAD_CELL} text-right`}>
-            Price
+            {copy.columns.price}
           </th>
           <th scope="col" className={`${HEAD_CELL} text-right`}>
-            Profit
+            {copy.columns.profit}
           </th>
           <th scope="col" className={`${HEAD_CELL} text-right`}>
-            Margin
+            {copy.columns.margin}
           </th>
         </tr>
       </thead>
@@ -83,13 +86,8 @@ interface ProductLineProps {
   readonly onDismiss: (productId: string) => void;
 }
 
-// A product priced above its cost says nothing: only what needs attention is marked.
-const STATE_COPY: Record<ProductState, { readonly label: string; readonly tone: BadgeTone } | null> = {
-  healthy: null,
-  loss: { label: "Sold at a loss", tone: "danger" },
-  "at-cost": { label: "Sold at cost", tone: "warning" },
-  unpriced: { label: "No price", tone: "neutral" },
-};
+// A product priced above its cost says nothing: only what needs attention is marked. The words come from the copy.
+const STATE_TONE: Record<Exclude<ProductState, "healthy">, BadgeTone> = { loss: "danger", "at-cost": "warning", unpriced: "neutral" };
 
 // Every figure sits in a box of one height, centred in its cell, so the numbers of a row share a baseline.
 const FIGURE = "flex min-h-10 items-center pointer-coarse:min-h-11 md:justify-end";
@@ -97,6 +95,8 @@ const FIGURE_CELL = "min-w-0 text-sm tabular-nums md:table-cell md:px-3 md:py-2 
 const PHONE_LABEL = "block text-xs text-fg-muted md:hidden";
 
 function ProductLine({ row, currency, published, save, onSave, onDismiss }: ProductLineProps) {
+  const language = useLanguage();
+  const copy = useCopy(PRODUCT_TABLE_COPY);
   const [editing, setEditing] = useState(false);
   // The text the merchant typed. Null until then: the field shows the failed text, or follows the current price.
   const [typed, setTyped] = useState<string | null>(null);
@@ -106,8 +106,9 @@ function ProductLine({ row, currency, published, save, onSave, onDismiss }: Prod
   const stripId = useId();
   const failed = save?.status === "failed";
   const open = editing || failed;
-  const text = typed ?? save?.text ?? (row.price > 0 ? formatMinor(row.price, currency) : "");
-  const parsed = parsePrice(text, currency);
+  const text = typed ?? save?.text ?? (row.price > 0 ? formatMinor(row.price, currency, language) : "");
+  // The text is read again in the current language on every render, so a switch of language reads it the same way.
+  const parsed = parsePrice(text, currency, language);
 
   // Focus goes back to the price when the editor closes from the keyboard.
   useEffect(() => {
@@ -152,8 +153,9 @@ function ProductLine({ row, currency, published, save, onSave, onDismiss }: Prod
   const previewing = open && typed !== null && parsed.ok && parsed.minor !== row.price;
   const price = previewing ? parsed.minor : row.price;
   const figures = price > 0 ? { profit: profit(price, row.cost), margin: marginRatio(price, row.cost) } : null;
-  const status = STATE_COPY[productState(price, row.cost)];
-  const priceText = price > 0 ? formatMinor(price, currency) : "Set price";
+  const state = productState(price, row.cost);
+  const status = state === "healthy" ? null : { label: copy.states[state], tone: STATE_TONE[state] };
+  const amount = price > 0 ? formatMinor(price, currency, language) : null;
   const surface = open ? "md:[&>*]:bg-surface md:[&>*]:border-b-0!" : "";
 
   return (
@@ -169,10 +171,10 @@ function ProductLine({ row, currency, published, save, onSave, onDismiss }: Prod
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
                 <span className="[overflow-wrap:anywhere]">{row.category}</span>
                 {status ? <Badge tone={status.tone}>{status.label}</Badge> : null}
-                {previewing ? <span className="font-medium text-warning-text">Not saved yet</span> : null}
+                {previewing ? <span className="font-medium text-warning-text">{copy.notSavedYet}</span> : null}
                 {save?.status === "saving" ? (
                   <span role="status" className="font-medium text-fg">
-                    Saving
+                    {copy.saving}
                   </span>
                 ) : null}
               </span>
@@ -180,11 +182,11 @@ function ProductLine({ row, currency, published, save, onSave, onDismiss }: Prod
           </span>
         </th>
         <td className={`${FIGURE_CELL} text-fg-muted [grid-area:cost] max-md:text-right max-md:text-xs`}>
-          <span className="md:hidden">Cost </span>
-          <span className="md:flex md:min-h-10 md:items-center md:justify-end">{formatMinor(row.cost, currency)}</span>
+          <span className="md:hidden">{copy.costPrefix}</span>
+          <span className="md:flex md:min-h-10 md:items-center md:justify-end">{formatMinor(row.cost, currency, language)}</span>
         </td>
         <td className={`${FIGURE_CELL} [grid-area:price]`}>
-          <span className={PHONE_LABEL}>Price</span>
+          <span className={PHONE_LABEL}>{copy.columns.price}</span>
           <span className={FIGURE}>
             <button
               ref={display}
@@ -192,13 +194,13 @@ function ProductLine({ row, currency, published, save, onSave, onDismiss }: Prod
               onClick={openEditor}
               aria-expanded={open}
               aria-controls={open ? stripId : undefined}
-              aria-label={`${price > 0 ? `Price ${priceText}` : "No price"}. Edit price of ${row.title}`}
+              aria-label={copy.priceButton(amount, row.title)}
               className={`inline-flex min-h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-control border px-1.5 font-semibold md:px-2 text-fg pointer-coarse:min-h-11 md:-mr-[9px] ${
                 open ? "border-border-strong bg-surface-sunken" : "border-transparent hover:border-border-strong hover:bg-surface max-md:border-border"
               }`}
             >
               <PencilIcon className="size-3.5 shrink-0 text-fg-subtle" />
-              <span className="min-w-0 [overflow-wrap:anywhere]">{priceText}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{amount ?? copy.setPrice}</span>
             </button>
           </span>
         </td>
@@ -207,12 +209,16 @@ function ProductLine({ row, currency, published, save, onSave, onDismiss }: Prod
             figures && figures.profit < 0 ? "text-danger-text" : figures ? "text-success-text" : "text-fg-muted"
           }`}
         >
-          <span className={PHONE_LABEL}>Profit</span>
-          <span className={FIGURE}>{figures ? formatMinor(figures.profit, currency) : <span aria-label="Not priced">–</span>}</span>
+          <span className={PHONE_LABEL}>{copy.columns.profit}</span>
+          <span className={FIGURE}>
+            {figures ? formatMinor(figures.profit, currency, language) : <span aria-label={copy.notPriced}>–</span>}
+          </span>
         </td>
         <td className={`${FIGURE_CELL} font-medium text-fg [grid-area:margin]`}>
-          <span className={PHONE_LABEL}>Margin</span>
-          <span className={FIGURE}>{figures ? formatPercent(figures.margin) : <span aria-label="Not priced">–</span>}</span>
+          <span className={PHONE_LABEL}>{copy.columns.margin}</span>
+          <span className={FIGURE}>
+            {figures ? formatPercent(figures.margin, language) : <span aria-label={copy.notPriced}>–</span>}
+          </span>
         </td>
       </tr>
       {open ? (

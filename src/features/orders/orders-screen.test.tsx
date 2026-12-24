@@ -5,6 +5,8 @@ import { ToastProvider } from "@/components/ui";
 import type { GatewayError, Order, Result, Store, StorefrontGateway } from "@/contract";
 import { GatewayProvider } from "@/features/gateway/provider";
 import { CurrentStoreProvider } from "@/features/shell/current-store";
+import type { Language } from "@/i18n/language";
+import { PageLanguage } from "@/i18n/language-context";
 import { createMemoryStorage, createMockGateway } from "@/mocks/gateway-mock";
 import { OrdersScreen } from "./orders-screen";
 
@@ -46,7 +48,7 @@ interface Setup {
   readonly listOrders: ReturnType<typeof vi.fn<(storeId: string) => Promise<Result<Order[]>>>>;
 }
 
-async function setup(orders: Order[] | GatewayError, prepare?: (gateway: StorefrontGateway) => Promise<void>): Promise<Setup> {
+async function setup(orders: Order[] | GatewayError, prepare?: (gateway: StorefrontGateway) => Promise<void>, language: Language = "en"): Promise<Setup> {
   const gateway = createMockGateway({ storage: createMemoryStorage(), latencyMs: 0 });
   await gateway.startDemo();
   const mine = await gateway.getMyStore();
@@ -60,13 +62,15 @@ async function setup(orders: Order[] | GatewayError, prepare?: (gateway: Storefr
     <GatewayProvider gateway={gateway}>
       <CurrentStoreProvider>
         <ToastProvider>
-          <OrdersScreen />
+          <PageLanguage language={language}>
+            <OrdersScreen />
+          </PageLanguage>
         </ToastProvider>
       </CurrentStoreProvider>
     </GatewayProvider>,
   );
-  await screen.findByRole("heading", { name: "Orders" });
-  await waitFor(() => expect(screen.queryByLabelText("Loading orders")).not.toBeInTheDocument());
+  await screen.findByRole("heading", { name: language === "es" ? "Pedidos" : "Orders" });
+  await waitFor(() => expect(screen.queryByLabelText(/Loading orders|Cargando pedidos/)).not.toBeInTheDocument());
   return { store: mine.data, gateway, listOrders };
 }
 
@@ -352,5 +356,18 @@ describe("panel actions and figures", () => {
     await setup({ code: "UNAUTHENTICATED" });
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login?next=%2Forders");
     expect(screen.queryByRole("button", { name: "Refresh" })).not.toBeInTheDocument();
+  });
+});
+
+describe("in Spanish", () => {
+  it("writes the title, the refresh button and the counts with numbers in Spanish", async () => {
+    await setup(
+      Array.from({ length: 120 }, (_, index) => order(index)),
+      undefined,
+      "es",
+    );
+    expect(screen.getByRole("button", { name: "Actualizar" })).toBeInTheDocument();
+    expect(screen.getByText("Mostrando 50 de 120")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mostrar 50 más" })).toBeInTheDocument();
   });
 });

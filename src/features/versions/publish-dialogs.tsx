@@ -2,15 +2,38 @@
 
 import { useRef, useState } from "react";
 import { Button, ButtonLink, Dialog, ExternalLinkIcon, Input } from "@/components/ui";
-import { copyAddress, whatsappShareUrl } from "./copy-address";
-import { WhatsappField } from "./whatsapp-field";
+import type { GatewayError } from "@/contract";
+import { useCopy, useLanguage } from "@/i18n/language-context";
+import type { Language } from "@/i18n/language";
 import { normaliseWhatsapp, splitWhatsapp, type WhatsappCountryCode } from "@/features/phone/whatsapp";
+import { copyAddress, whatsappShareUrl } from "./copy-address";
+import { DIALOG_COPY } from "./dialog-copy";
+import { WhatsappField } from "./whatsapp-field";
+import { publishFailureText, settingsFailureMessage, type PublishFailure } from "./publish-messages";
 
-// Each dialog returns an error message to show, or null when it has finished and may close.
-export type DialogAnswer = Promise<string | null>;
+// What a dialog failed with, kept as the outcome itself: its words are read in the language on screen.
+export type DialogProblem = { readonly kind: "publish"; readonly failure: PublishFailure } | { readonly kind: "settings"; readonly error: GatewayError };
+
+// Each dialog returns what went wrong, or null when it has finished and may close.
+export type DialogAnswer = Promise<DialogProblem | null>;
 
 const NAME_MIN = 2;
 const NAME_MAX = 60;
+
+function problemText(problem: DialogProblem, language: Language): string {
+  return problem.kind === "publish" ? publishFailureText(problem.failure, language) : settingsFailureMessage(problem.error, language);
+}
+
+// The WhatsApp number that was refused, read again in the current language.
+function phoneProblem(country: WhatsappCountryCode, number: string, language: Language): string | null {
+  const checked = normaliseWhatsapp(country, number, language);
+  return checked.ok ? null : checked.message;
+}
+
+interface RefusedNumber {
+  readonly country: WhatsappCountryCode;
+  readonly number: string;
+}
 
 // The first publication: the public address and the WhatsApp number that receives orders, both optional to change.
 export function FirstPublishDialog({
@@ -28,16 +51,18 @@ export function FirstPublishDialog({
   readonly onClose: () => void;
   readonly onPublish: (whatsappPhone: string | null | undefined) => DialogAnswer;
 }) {
+  const language = useLanguage();
+  const copy = useCopy(DIALOG_COPY);
   const initial = splitWhatsapp(storedPhone);
   const [country, setCountry] = useState<WhatsappCountryCode>(initial.code);
   const [number, setNumber] = useState(initial.national);
-  const [fieldError, setFieldError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<RefusedNumber | null>(null);
+  const [formError, setFormError] = useState<DialogProblem | null>(null);
 
   async function submit() {
     const checked = normaliseWhatsapp(country, number);
     if (!checked.ok) {
-      setFieldError(checked.message);
+      setFieldError({ country, number });
       return;
     }
     setFieldError(null);
@@ -50,29 +75,29 @@ export function FirstPublishDialog({
   return (
     <Dialog
       open={open}
-      title="Publish your store"
-      description="Your store goes live at this address. Visitors see the version you publish."
+      title={copy.publishTitle}
+      description={copy.publishDescription}
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Cancel
+            {copy.cancel}
           </Button>
-          <Button loading={busy} loadingLabel="Publishing" onClick={() => void submit()}>
-            Publish store
+          <Button loading={busy} loadingLabel={copy.publishing} onClick={() => void submit()}>
+            {copy.publishStore}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium text-fg">Store address</p>
-        <p className="rounded-control bg-surface-sunken px-3 py-2 text-sm break-all text-fg">{address || "Your store address"}</p>
+        <p className="text-sm font-medium text-fg">{copy.storeAddress}</p>
+        <p className="rounded-control bg-surface-sunken px-3 py-2 text-sm break-all text-fg">{address || copy.yourAddress}</p>
       </div>
       <WhatsappField
         id="first-publish-whatsapp"
         country={country}
         number={number}
-        error={fieldError}
+        error={fieldError === null ? null : phoneProblem(fieldError.country, fieldError.number, language)}
         disabled={busy}
         onCountryChange={setCountry}
         onNumberChange={(value) => {
@@ -82,7 +107,7 @@ export function FirstPublishDialog({
       />
       {formError === null ? null : (
         <p role="alert" className="text-sm text-danger-text">
-          {formError}
+          {problemText(formError, language)}
         </p>
       )}
     </Dialog>
@@ -105,22 +130,23 @@ export function StoreSettingsDialog({
   readonly onClose: () => void;
   readonly onSave: (changes: { readonly name?: string; readonly whatsappPhone?: string | null }) => DialogAnswer;
 }) {
+  const language = useLanguage();
+  const copy = useCopy(DIALOG_COPY);
   const initial = splitWhatsapp(storedPhone);
   const [draftName, setDraftName] = useState(name);
   const [country, setCountry] = useState<WhatsappCountryCode>(initial.code);
   const [number, setNumber] = useState(initial.national);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [phoneError, setPhoneError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState(false);
+  const [phoneError, setPhoneError] = useState<RefusedNumber | null>(null);
+  const [formError, setFormError] = useState<DialogProblem | null>(null);
 
   async function submit() {
     const trimmed = draftName.trim();
-    const nameProblem = trimmed.length < NAME_MIN || trimmed.length > NAME_MAX ? `Use ${NAME_MIN} to ${NAME_MAX} characters.` : null;
+    const nameProblem = trimmed.length < NAME_MIN || trimmed.length > NAME_MAX;
     const checked = normaliseWhatsapp(country, number);
-    const phoneProblem = checked.ok ? null : checked.message;
     setNameError(nameProblem);
-    setPhoneError(phoneProblem);
-    if (nameProblem !== null || !checked.ok) return;
+    setPhoneError(checked.ok ? null : { country, number });
+    if (nameProblem || !checked.ok) return;
 
     const changes: { name?: string; whatsappPhone?: string | null } = {};
     if (trimmed !== name) changes.name = trimmed;
@@ -136,46 +162,46 @@ export function StoreSettingsDialog({
   return (
     <Dialog
       open={open}
-      title="Store settings"
-      description="The name and the WhatsApp number that receives orders."
+      title={copy.settingsTitle}
+      description={copy.settingsDescription}
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Cancel
+            {copy.cancel}
           </Button>
-          <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
-            Save settings
+          <Button loading={busy} loadingLabel={copy.saving} onClick={() => void submit()}>
+            {copy.saveSettings}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-2">
         <label htmlFor="settings-name" className="text-sm font-medium text-fg">
-          Store name
+          {copy.storeName}
         </label>
         <Input
           id="settings-name"
           value={draftName}
           maxLength={NAME_MAX}
           disabled={busy}
-          aria-invalid={nameError !== null}
+          aria-invalid={nameError}
           aria-describedby="settings-name-hint"
           onChange={(event) => {
             setDraftName(event.target.value);
-            setNameError(null);
+            setNameError(false);
           }}
         />
         <p id="settings-name-hint" className="text-sm text-fg-muted">
-          The Navbar keeps its own copy of the name. Changing it here does not change the Navbar.
+          {copy.navbarHint}
         </p>
-        {nameError === null ? null : <p className="text-sm text-danger-text">{nameError}</p>}
+        {nameError ? <p className="text-sm text-danger-text">{copy.nameLength(NAME_MIN, NAME_MAX)}</p> : null}
       </div>
       <WhatsappField
         id="settings-whatsapp"
         country={country}
         number={number}
-        error={phoneError}
+        error={phoneError === null ? null : phoneProblem(phoneError.country, phoneError.number, language)}
         disabled={busy}
         onCountryChange={setCountry}
         onNumberChange={(value) => {
@@ -185,7 +211,7 @@ export function StoreSettingsDialog({
       />
       {formError === null ? null : (
         <p role="alert" className="text-sm text-danger-text">
-          {formError}
+          {problemText(formError, language)}
         </p>
       )}
     </Dialog>
@@ -207,52 +233,54 @@ export function LiveDialog({
   readonly savedNote?: string;
   readonly onClose: () => void;
 }) {
+  const language = useLanguage();
+  const copy = useCopy(DIALOG_COPY);
   const field = useRef<HTMLInputElement>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<"copied" | "blocked" | null>(null);
 
-  async function copy() {
+  async function copyTheAddress() {
     if (await copyAddress(address)) {
-      setNote("Address copied.");
+      setNote("copied");
       return;
     }
     // The browser blocked the clipboard: the address is selected, so the visitor can copy it by hand.
     field.current?.select();
-    setNote("Copying is blocked here. The address is selected: press Ctrl+C or Cmd+C.");
+    setNote("blocked");
   }
 
   return (
     <Dialog
       open={open}
-      title="Your store is live"
-      description="Share this address. Visitors see the version you published."
+      title={copy.liveTitle}
+      description={copy.liveDescription}
       onClose={onClose}
       footer={
         <Button onClick={onClose} variant="secondary">
-          Done
+          {copy.done}
         </Button>
       }
     >
       {savedNote === undefined ? null : <p className="text-sm text-fg">{savedNote}</p>}
       <div className="flex flex-col gap-3">
         <label htmlFor="live-address" className="text-sm font-medium text-fg">
-          Store address
+          {copy.storeAddress}
         </label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input id="live-address" ref={field} readOnly value={address} className="min-w-0 flex-1" onFocus={(event) => event.currentTarget.select()} />
-          <Button variant="secondary" data-autofocus onClick={() => void copy()}>
-            Copy address
+          <Button variant="secondary" data-autofocus onClick={() => void copyTheAddress()}>
+            {copy.copyAddress}
           </Button>
         </div>
         <p role="status" className="min-h-5 text-sm text-fg-muted">
-          {note}
+          {note === "copied" ? copy.addressCopied : note === "blocked" ? copy.copyBlocked : null}
         </p>
       </div>
       <div className="flex flex-wrap gap-3">
         <ButtonLink href={address} target="_blank" rel="noopener noreferrer" variant="secondary" icon={<ExternalLinkIcon className="size-4" />}>
-          Open store
+          {copy.openStore}
         </ButtonLink>
-        <ButtonLink href={whatsappShareUrl(storeName, address)} target="_blank" rel="noopener noreferrer" variant="secondary">
-          Share on WhatsApp
+        <ButtonLink href={whatsappShareUrl(storeName, address, language)} target="_blank" rel="noopener noreferrer" variant="secondary">
+          {copy.shareWhatsapp}
         </ButtonLink>
       </div>
     </Dialog>

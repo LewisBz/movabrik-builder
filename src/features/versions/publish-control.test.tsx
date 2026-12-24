@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Store } from "@/contract";
 import { ToastProvider } from "@/components/ui";
+import type { Language } from "@/i18n/language";
+import { PageLanguage } from "@/i18n/language-context";
 import { PublishControl, type PublishControlProps } from "./publish-control";
 
 const store: Store = {
@@ -16,7 +18,7 @@ const store: Store = {
 };
 
 
-function renderControl(overrides: Partial<PublishControlProps> = {}) {
+function renderControl(overrides: Partial<PublishControlProps> = {}, language: Language = "en") {
   const props: PublishControlProps = {
     store,
     status: "Draft saved",
@@ -29,7 +31,9 @@ function renderControl(overrides: Partial<PublishControlProps> = {}) {
   };
   render(
     <ToastProvider>
-      <PublishControl {...props} />
+      <PageLanguage language={language}>
+        <PublishControl {...props} />
+      </PageLanguage>
     </ToastProvider>,
   );
   return props;
@@ -124,3 +128,12 @@ describe("PublishControl", () => {
   });
 });
 
+
+describe("PublishControl in Spanish", () => {
+  it("names the publish action in Spanish, and opens the live store in Spanish", async () => {
+    const user = userEvent.setup();
+    renderControl({ store: { ...store, draftRevId: "rev-3" } }, "es");
+    await user.click(screen.getByRole("button", { name: "Publicar" }));
+    expect(await screen.findByRole("heading", { name: "Tu tienda está en línea" })).toBeInTheDocument();
+  });
+});

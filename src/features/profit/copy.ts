@@ -13,6 +13,8 @@ export const PRICE_COPY = defineCopy({
     noCents: (currency: string, example: string) => `${currency} has no cents. Type whole units, for example ${example}.`,
     decimals: "Use at most two decimals, for example 92.50.",
     tooLarge: (limit: string) => `The price can be at most ${limit}.`,
+    targetRange: (min: number, max: number) => `Type a whole percentage from ${min} to ${max}.`,
+    targetAboveLimit: (limit: string) => `That margin needs a price above ${limit}. Try a lower margin.`,
   },
   es: {
     exampleWhole: "92.000 o 92000",
@@ -26,5 +28,7 @@ export const PRICE_COPY = defineCopy({
     noCents: (currency, example) => `${currency} no usa centavos. Escribe unidades enteras, por ejemplo ${example}.`,
     decimals: "Usa dos decimales como máximo, por ejemplo 92.50.",
     tooLarge: (limit) => `El precio puede ser de ${limit} como máximo.`,
+    targetRange: (min, max) => `Escribe un porcentaje entero de ${min} a ${max}.`,
+    targetAboveLimit: (limit) => `Ese margen necesita un precio superior a ${limit}. Prueba con un margen más bajo.`,
   },
 });

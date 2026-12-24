@@ -6,6 +6,8 @@ import type { Product } from "@/contract";
 import { GatewayProvider } from "@/features/gateway/provider";
 import { CurrentStoreProvider } from "@/features/shell/current-store";
 import { leaveOr } from "@/features/shell/leave-guard";
+import type { Language } from "@/i18n/language";
+import { PageLanguage } from "@/i18n/language-context";
 import { gatedDemo } from "@/test/price-gate";
 import { ProductsScreen } from "./products-screen";
 
@@ -189,5 +191,40 @@ describe("a background read that fails", () => {
     read.mockRestore();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.queryByText("The products could not be refreshed")).not.toBeInTheDocument());
+  });
+});
+
+// The language of the screen can change while a price is typed: the text the merchant typed keeps its value.
+describe("in Spanish", () => {
+  it("writes the screen in Spanish, and keeps a typed price when the language changes", async () => {
+    const demo = await gatedDemo();
+    const withLanguage = (language: Language) => (
+      <GatewayProvider gateway={demo.gateway}>
+        <CurrentStoreProvider>
+          <ToastProvider>
+            <PageLanguage language={language}>
+              <ProductsScreen />
+            </PageLanguage>
+          </ToastProvider>
+        </CurrentStoreProvider>
+      </GatewayProvider>
+    );
+    const { rerender } = render(withLanguage("es"));
+    await screen.findByRole("table", { name: "Productos" });
+    expect(screen.getByRole("heading", { name: "Productos" })).toBeInTheDocument();
+    expect(screen.getByText(/^Mostrando \d+ de \d+ productos$/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`Editar precio de ${AMBER}$`) }));
+    const input = screen.getAllByLabelText("Precio en COP").at(-1)!;
+    await userEvent.clear(input);
+    await userEvent.type(input, "200.000");
+    expect(screen.getByText("Se lee como 200.000 COP.")).toBeInTheDocument();
+
+    rerender(withLanguage("en"));
+    expect(screen.getByLabelText("Price in COP")).toHaveValue("200.000");
+    expect(screen.getByText("Reads as 200,000 COP.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save price" }));
+    await waitFor(() => expect(demo.writes).toHaveLength(1));
+    expect(demo.writes[0]!.price).toBe(200_000);
   });
 });

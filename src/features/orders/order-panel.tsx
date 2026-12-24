@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button, ButtonLink, IconButton, Money } from "@/components/ui";
+import { UI_COPY } from "@/components/ui/copy";
 import { CloseIcon } from "@/components/ui/icons";
 import type { Order, Store, StorefrontGateway } from "@/contract";
 import { useGatewayQuery } from "@/features/gateway/hooks";
@@ -9,9 +10,12 @@ import { buildMerchantMessage, buildWhatsappUrl } from "@/features/checkout/what
 import { copyAddress } from "@/features/versions/copy-address";
 import { formatPercent } from "@/features/profit/profit-summary";
 import { customerPhone } from "@/features/phone/customer-phone";
+import { useCopy, useLanguage } from "@/i18n/language-context";
+import { LOCALES } from "@/i18n/language";
 import { formatOrderTime } from "./format";
 import { lineProfit, orderMargin } from "./order-model";
 import { ProfitValue } from "./order-list";
+import { ORDER_PANEL_COPY } from "./order-panel-copy";
 
 export interface OrderPanelProps {
   readonly order: Order;
@@ -20,6 +24,10 @@ export interface OrderPanelProps {
 }
 
 export function OrderPanel({ order, store, onClose }: OrderPanelProps) {
+  // The language of the app: the screen's own words and the figures on it.
+  const appLanguage = useLanguage();
+  const copy = useCopy(ORDER_PANEL_COPY);
+  const ui = useCopy(UI_COPY);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     headingRef.current?.focus();
@@ -27,10 +35,10 @@ export function OrderPanel({ order, store, onClose }: OrderPanelProps) {
 
   const published = useGatewayQuery(`published-language:${store.slug}`, (client: StorefrontGateway) => client.getPublishedStore(store.slug));
   // The customer bought in the language of the published store. While it is not known, the chat opens empty: a
-  // text in the wrong language is worse than none.
+  // text in the wrong language is worse than none. The message is written in the store's language, not the app's.
   const language = published.data?.snapshot.language;
 
-  const phone = customerPhone(order.customer.phone, store.currency);
+  const phone = customerPhone(order.customer.phone, store.currency, appLanguage);
   const message =
     language === undefined
       ? ""
@@ -50,6 +58,7 @@ export function OrderPanel({ order, store, onClose }: OrderPanelProps) {
         });
   const whatsapp = phone.ok ? buildWhatsappUrl(phone.digits, message) : null;
   const ratio = orderMargin(order);
+  const locale = LOCALES[appLanguage];
 
   return (
     <aside
@@ -62,56 +71,60 @@ export function OrderPanel({ order, store, onClose }: OrderPanelProps) {
           <h2 id="order-panel-title" ref={headingRef} tabIndex={-1} className="font-display text-2xl font-semibold text-fg outline-none">
             {order.number}
           </h2>
-          <p className="text-sm text-fg-muted tabular-nums">{formatOrderTime(order.createdAt)} · <span>Cash on delivery</span></p>
+          <p className="text-sm text-fg-muted tabular-nums">
+            {formatOrderTime(order.createdAt, appLanguage)} · <span>{copy.cashOnDelivery}</span>
+          </p>
         </div>
-        <IconButton label="Close" icon={<CloseIcon />} variant="ghost" size="sm" onClick={onClose} />
+        <IconButton label={ui.close} icon={<CloseIcon />} variant="ghost" size="sm" onClick={onClose} />
       </header>
 
       <div className="flex flex-col gap-6 p-4 lg:p-5">
         <div className="flex flex-col gap-2">
           {whatsapp !== null ? (
             <ButtonLink href={whatsapp} target="_blank" rel="noopener noreferrer" variant="primary">
-              Message on WhatsApp
+              {copy.whatsapp}
             </ButtonLink>
           ) : null}
           {phone.ok ? null : (
-            <p className="text-sm text-fg-muted">{phone.message} Copy the phone and message the customer yourself.</p>
+            <p className="text-sm text-fg-muted">
+              {phone.message} {copy.copyNote}
+            </p>
           )}
           <div className="flex flex-wrap gap-2">
             {phone.ok ? (
               <ButtonLink href={`tel:+${phone.digits}`} variant="secondary" size="sm">
-                Call
+                {copy.call}
               </ButtonLink>
             ) : null}
-            <CopyButton label="Copy phone" text={order.customer.phone} />
-            <CopyButton label="Copy address" text={`${order.customer.address}, ${order.customer.city}`} />
+            <CopyButton label={copy.copyPhone} text={order.customer.phone} />
+            <CopyButton label={copy.copyAddress} text={`${order.customer.address}, ${order.customer.city}`} />
           </div>
         </div>
 
         <dl className="flex flex-wrap justify-between gap-x-6 gap-y-2 border-y border-border py-3 text-sm">
           <div className="flex flex-col">
-            <dt className="text-xs text-fg-muted">Total</dt>
+            <dt className="text-xs text-fg-muted">{copy.total}</dt>
             <dd className="font-display text-base font-semibold tabular-nums text-fg">
-              <Money amount={order.total} currency={store.currency} />
+              <Money amount={order.total} currency={store.currency} locale={locale} />
             </dd>
           </div>
           <div className="flex flex-col">
-            <dt className="text-xs text-fg-muted">Profit</dt>
+            <dt className="text-xs text-fg-muted">{copy.profit}</dt>
             <dd className="font-display text-base font-semibold">
               <ProfitValue amount={order.margin} currency={store.currency} />
             </dd>
           </div>
           <div className="flex flex-col">
-            <dt className="text-xs text-fg-muted">Margin</dt>
+            <dt className="text-xs text-fg-muted">{copy.margin}</dt>
             <dd className={`font-display text-base font-semibold tabular-nums ${order.margin < 0 ? "text-danger-text" : "text-success-text"}`}>
-              {ratio === null ? "–" : formatPercent(ratio)}
+              {ratio === null ? "–" : formatPercent(ratio, appLanguage)}
             </dd>
           </div>
         </dl>
 
         <section aria-labelledby="order-lines-title" className="flex flex-col gap-2">
           <h3 id="order-lines-title" className="text-sm font-medium text-fg">
-            Items
+            {copy.items}
           </h3>
           <ul className="flex flex-col divide-y divide-border border-y border-border">
             {order.items.map((item) => (
@@ -119,35 +132,36 @@ export function OrderPanel({ order, store, onClose }: OrderPanelProps) {
                 <span className="min-w-0 break-words text-fg">
                   {item.quantity} x {item.title}
                 </span>
-                <Money amount={item.unitPrice * item.quantity} currency={store.currency} className="text-right font-medium text-fg" />
+                <Money amount={item.unitPrice * item.quantity} currency={store.currency} locale={locale} className="text-right font-medium text-fg" />
                 <span className="text-xs text-fg-muted tabular-nums">
-                  <Money amount={item.unitPrice} currency={store.currency} /> each, cost <Money amount={item.unitCost} currency={store.currency} />
+                  <Money amount={item.unitPrice} currency={store.currency} locale={locale} /> {copy.each}, {copy.cost}{" "}
+                  <Money amount={item.unitCost} currency={store.currency} locale={locale} />
                 </span>
                 <span className="text-right text-xs tabular-nums">
-                  <span className="text-fg-muted">Profit </span>
+                  <span className="text-fg-muted">{copy.profit} </span>
                   <ProfitValue amount={lineProfit(item)} currency={store.currency} />
                 </span>
               </li>
             ))}
           </ul>
-          <p className="text-xs text-fg-muted">Costs and prices are the ones stored when the order was placed.</p>
+          <p className="text-xs text-fg-muted">{copy.costsNote}</p>
         </section>
 
         <section aria-labelledby="order-customer-title" className="flex flex-col gap-3">
           <h3 id="order-customer-title" className="text-sm font-medium text-fg">
-            Customer
+            {copy.customer}
           </h3>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
-            <dt className="text-fg-muted">Name</dt>
+            <dt className="text-fg-muted">{copy.name}</dt>
             <dd className="min-w-0 break-words text-fg">{order.customer.name}</dd>
-            <dt className="text-fg-muted">Phone</dt>
+            <dt className="text-fg-muted">{copy.phone}</dt>
             <dd className="min-w-0 break-words text-fg tabular-nums">{order.customer.phone}</dd>
-            <dt className="text-fg-muted">Address</dt>
+            <dt className="text-fg-muted">{copy.address}</dt>
             <dd className="min-w-0 break-words text-fg">{order.customer.address}</dd>
-            <dt className="text-fg-muted">City</dt>
+            <dt className="text-fg-muted">{copy.city}</dt>
             <dd className="min-w-0 break-words text-fg">{order.customer.city}</dd>
-            <dt className="text-fg-muted">Notes</dt>
-            <dd className="min-w-0 break-words whitespace-pre-line text-fg">{order.customer.notes === "" ? "None" : order.customer.notes}</dd>
+            <dt className="text-fg-muted">{copy.notes}</dt>
+            <dd className="min-w-0 break-words whitespace-pre-line text-fg">{order.customer.notes === "" ? copy.noNotes : order.customer.notes}</dd>
           </dl>
         </section>
       </div>
@@ -170,6 +184,7 @@ function keepFocusOnScreen(event: KeyboardEvent<HTMLElement>) {
 }
 
 function CopyButton({ label, text }: { readonly label: string; readonly text: string }) {
+  const texts = useCopy(ORDER_PANEL_COPY);
   const [result, setResult] = useState<"idle" | "copied" | "failed">("idle");
   async function copy() {
     const ok = await copyAddress(text);
@@ -181,7 +196,7 @@ function CopyButton({ label, text }: { readonly label: string; readonly text: st
         {label}
       </Button>
       <span role="status" className="text-xs text-fg-muted">
-        {result === "copied" ? "Copied" : result === "failed" ? "Copy blocked. Select the text instead." : ""}
+        {result === "copied" ? texts.copied : result === "failed" ? texts.copyBlocked : ""}
       </span>
     </span>
   );
