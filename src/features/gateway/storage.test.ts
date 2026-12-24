@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { createBrowserStorage } from "./storage";
+import { describe, expect, it, vi } from "vitest";
+import { createBrowserStorage, sharedBrowserStorage } from "./storage";
 
 function fakeLocalStorage(options: { readonly broken?: boolean; readonly failWrites?: boolean } = {}): Storage {
   const values = new Map<string, string>();
@@ -57,5 +57,18 @@ describe("createBrowserStorage", () => {
     };
     storage.setItem("state", "after-quota");
     expect(storage.getItem("state")).toBe("after-quota");
+  });
+});
+
+describe("sharedBrowserStorage", () => {
+  it("is one storage for the whole page, so a blocked browser keeps the session between route groups", () => {
+    const blocked = vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("Blocked", "SecurityError");
+    });
+
+    sharedBrowserStorage().setItem("key", "value");
+
+    expect(sharedBrowserStorage().getItem("key")).toBe("value");
+    blocked.mockRestore();
   });
 });

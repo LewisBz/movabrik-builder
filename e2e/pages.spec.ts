@@ -5,7 +5,9 @@ test("home page shows the headline and the brand", async ({ page }) => {
 
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("main")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: "Describe what you want to sell" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "From an idea to a store that sells, without anything breaking" }),
+  ).toBeVisible();
 });
 
 test("unknown URL shows the not-found page with a 404 status", async ({ page }) => {

@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { safeNextPath } from "./safe-next";
+
+describe("safeNextPath", () => {
+  it.each([undefined, null, ""])("falls back to the builder when next is %j", (raw) => {
+    expect(safeNextPath(raw)).toBe("/builder");
+  });
+
+  it("keeps an internal path, with its query and hash", () => {
+    expect(safeNextPath("/products")).toBe("/products");
+    expect(safeNextPath("/orders?status=new#list")).toBe("/orders?status=new#list");
+    expect(safeNextPath("/builder", "/products")).toBe("/builder");
+  });
+
+  it.each([
+    "//evil.com",
+    "///evil.com",
+    "/\\evil.com",
+    "\\\\evil.com",
+    "\\/evil.com",
+    "/%5Cevil.com",
+    "/%2F%2Fevil.com",
+    "%2F%2Fevil.com",
+    "%2f%2fevil.com",
+    "https://evil.com",
+    "http://evil.com/builder",
+    "javascript:alert(1)",
+    "evil.com",
+    " //evil.com",
+    "/\t/evil.com",
+    "/\n/evil.com",
+    "/%09/evil.com",
+    "/%E0%A4%A",
+  ])("refuses %j and uses the fallback", (raw) => {
+    expect(safeNextPath(raw, "/login")).toBe("/login");
+  });
+});

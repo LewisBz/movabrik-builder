@@ -36,6 +36,16 @@ export function createBrowserStorage(local: Storage | undefined): MockStorage {
   };
 }
 
+let shared: MockStorage | undefined;
+
+// One storage per page. Each route group creates its own gateway, and when the browser blocks storage they
+// must still read the same memory, or the session is lost on the first navigation between groups.
+export function sharedBrowserStorage(): MockStorage {
+  if (typeof window === "undefined") return createMemoryStorage();
+  shared ??= createBrowserStorage(browserLocalStorage());
+  return shared;
+}
+
 export function browserLocalStorage(): Storage | undefined {
   // During server rendering there is no browser storage, and reading it on the server warns.
   if (typeof window === "undefined") return undefined;

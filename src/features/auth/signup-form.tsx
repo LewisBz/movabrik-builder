@@ -1,0 +1,117 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Button, Field, Input, Notice } from "@/components/ui";
+import { describeError } from "@/config/errors";
+import { ROUTES } from "@/config/routes";
+import { settle } from "@/features/gateway/hooks";
+import { useGateway } from "@/features/gateway/provider";
+import { PasswordInput } from "./password-input";
+import { useFocusFirstError } from "./form-focus";
+import { useSession } from "./session-provider";
+import { validateSignUp, type FieldErrors, type SignUpFields } from "./validation";
+
+export function SignUpForm() {
+  const gateway = useGateway();
+  const { refresh } = useSession();
+  const router = useRouter();
+  const [values, setValues] = useState({ email: "", password: "" });
+  const [errors, setErrors] = useState<FieldErrors<SignUpFields>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [emailTaken, setEmailTaken] = useState(false);
+  const [failure, setFailure] = useState<{ title: string; action?: string } | null>(null);
+  const [pending, setPending] = useState(false);
+  const busy = useRef(false);
+  const [form, focusFirstError] = useFocusFirstError();
+
+  function edit(next: typeof values) {
+    setValues(next);
+    setEmailTaken(false);
+    if (submitted) {
+      const checked = validateSignUp(next);
+      setErrors(checked.ok ? {} : checked.errors);
+    }
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy.current) return;
+    setSubmitted(true);
+    const checked = validateSignUp(values);
+    if (!checked.ok) {
+      setErrors(checked.errors);
+      focusFirstError();
+      return;
+    }
+    setErrors({});
+    setFailure(null);
+    busy.current = true;
+    setPending(true);
+    const result = await settle(() => gateway.signUp(checked.data));
+    busy.current = false;
+    setPending(false);
+    if (!result.ok) {
+      if (result.error.code === "CONFLICT") {
+        setEmailTaken(true);
+        setErrors({ email: "An account already exists for this email." });
+        focusFirstError();
+        return;
+      }
+      const copy = describeError(result.error);
+      setFailure(copy);
+      return;
+    }
+    await refresh();
+    router.replace(ROUTES.createStore);
+  }
+
+  return (
+    <form ref={form} noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-6" aria-label="Create an account">
+      {failure ? (
+        <Notice tone="danger" title={failure.title}>
+          {failure.action}
+        </Notice>
+      ) : null}
+      <Field
+        label="Email"
+        required
+        error={errors.email && emailTaken ? (
+          <>
+            An account already exists for this email. <Link href={ROUTES.login} className="font-medium underline underline-offset-4">Sign in instead</Link>.
+          </>
+        ) : errors.email}
+      >
+        <Input
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          spellCheck={false}
+          value={values.email}
+          onChange={(event) => edit({ ...values, email: event.target.value })}
+        />
+      </Field>
+      <PasswordInput
+        label="Password"
+        autoComplete="new-password"
+        hint="At least 8 characters."
+        value={values.password}
+        error={errors.password}
+        onChange={(password) => edit({ ...values, password })}
+      />
+      <div>
+        <Button type="submit" loading={pending}>
+          Create account
+        </Button>
+      </div>
+      <p className="text-sm text-fg-muted">
+        Already have an account?{" "}
+        <Link href={ROUTES.login} className="font-medium text-fg underline underline-offset-4">
+          Sign in
+        </Link>
+      </p>
+    </form>
+  );
+}

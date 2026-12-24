@@ -1,4 +1,7 @@
-import { formatMoney, type Currency } from "@/contract";
+import type { Currency } from "@/contract/catalogs";
+// The module itself, not the contract index: client code reaches this through the shared UI index, and the
+// index would bring every schema with it.
+import { formatMoney } from "@/contract/money";
 import { cn } from "./cn";
 
 export function Money({

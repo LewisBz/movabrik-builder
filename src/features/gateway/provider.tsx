@@ -3,11 +3,10 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { StorefrontGateway } from "@/contract";
 import type { MockStorage } from "@/mocks/gateway-mock";
-import { createBrowserGateway } from "./adapter";
-import { browserLocalStorage, createBrowserStorage } from "./storage";
+import { createBrowserGateway, DEFAULT_LATENCY_MS } from "./adapter";
+import { sharedBrowserStorage } from "./storage";
 
-// Simulated latency of every browser call. Tests pass 0 through the latencyMs option.
-export const DEFAULT_LATENCY_MS = 400;
+export { DEFAULT_LATENCY_MS };
 
 const GatewayContext = createContext<StorefrontGateway | null>(null);
 
@@ -22,7 +21,7 @@ export interface GatewayProviderProps {
 
 export function GatewayProvider({ children, latencyMs = DEFAULT_LATENCY_MS, storage, gateway }: GatewayProviderProps) {
   const [created] = useState(() =>
-    gateway ?? createBrowserGateway({ storage: storage ?? createBrowserStorage(browserLocalStorage()), latencyMs }),
+    gateway ?? createBrowserGateway({ storage: storage ?? sharedBrowserStorage(), latencyMs }),
   );
   return <GatewayContext value={created}>{children}</GatewayContext>;
 }
