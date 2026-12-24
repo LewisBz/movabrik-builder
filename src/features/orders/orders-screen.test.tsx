@@ -359,6 +359,15 @@ describe("panel actions and figures", () => {
   });
 });
 
+describe("views", () => {
+  it("links to the customers of the store, and marks Orders as the current view", async () => {
+    await setup([order(0)]);
+    const views = screen.getByRole("navigation", { name: "Orders views" });
+    expect(within(views).getByRole("link", { name: "Orders" })).toHaveAttribute("aria-current", "page");
+    expect(within(views).getByRole("link", { name: "Customers" })).toHaveAttribute("href", "/orders/customers");
+  });
+});
+
 describe("in Spanish", () => {
   it("writes the title, the refresh button and the counts with numbers in Spanish", async () => {
     await setup(
