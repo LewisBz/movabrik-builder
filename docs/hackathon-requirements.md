@@ -6,7 +6,7 @@ Summary of the [official page and rules](https://builder.aws.com/build/hackathon
 
 ## Submission checklist
 
-- [ ] Amplify skill installed through the AWS Agent Toolkit (done) and used to build the app (evidence pending)
+- [ ] Amplify skill installed through the AWS Agent Toolkit (done) and used to build the app ([evidence](agent-toolkit.md#evidence-of-use), more screenshots pending)
 - [ ] Web app deployed on AWS Amplify, built on its free tier
 - [ ] App live at a public URL throughout judging. This is pass/fail
 - [ ] Public GitHub repository with the code and a README that lets others run it

@@ -6,9 +6,17 @@
 
 Describe what you want to sell and get a complete online store. The AI never writes HTML or CSS: it fills in a strictly validated JSON document that maps to pre-built, responsive blocks, so the store cannot break.
 
+![The builder: a request in Spanish, the change it made, the profit of each product and the store beside it](docs/images/builder.webp)
+
+1. **Describe** what you sell, in English or Spanish.
+2. **Adjust** texts, colours, fonts and sections. Every change is a version, and one click goes back.
+3. **Publish** and share the link. Orders arrive with their profit, paid on delivery and confirmed by WhatsApp.
+
+![The products with their cost, price, profit and margin](docs/images/products.webp)
+
 ## Status
 
-The landing page, sign-up, demo, builder, versions, publishing, public stores and cash-on-delivery orders work. Each business has its data apart from the others, in one database. There is a [preview](https://preview-3mbt--movabrik-builder.amplify.app) and no production yet, and prompts are answered by a keyword generator until Amazon Bedrock is connected.
+The landing page, sign-up, demo, builder, versions, publishing, public stores and cash-on-delivery orders work, in English and Spanish, on any screen from 320 px. Each business has its data apart from the others, in one database. There is a [preview](https://preview-3mbt--movabrik-builder.amplify.app) and no production yet, and prompts are answered by a keyword generator until Amazon Bedrock is connected.
 
 ## Run locally
 
