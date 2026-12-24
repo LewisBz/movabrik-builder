@@ -4,6 +4,7 @@ import { RequireSession } from "@/features/auth/require-session";
 import { SessionBoundary } from "@/features/auth/session-boundary";
 import { AppShell } from "@/features/shell/app-shell";
 import { AccountStore } from "@/features/shell/account-store";
+import { PreferredLanguage } from "@/i18n/language-context";
 
 // One day. Without a time, Amplify Hosting answers a link with the whole HTML page (see navigation-data.test.ts).
 export const revalidate = 86400;
@@ -15,12 +16,14 @@ export const metadata: Metadata = {
 
 export default function DashboardLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <SessionBoundary>
-      <RequireSession>
-        <AccountStore>
-          <AppShell>{children}</AppShell>
-        </AccountStore>
-      </RequireSession>
-    </SessionBoundary>
+    <PreferredLanguage>
+      <SessionBoundary>
+        <RequireSession>
+          <AccountStore>
+            <AppShell>{children}</AppShell>
+          </AccountStore>
+        </RequireSession>
+      </SessionBoundary>
+    </PreferredLanguage>
   );
 }

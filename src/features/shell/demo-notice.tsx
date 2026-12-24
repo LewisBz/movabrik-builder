@@ -1,5 +1,8 @@
 import { ButtonLink, CloseIcon, IconButton } from "@/components/ui";
 import { ROUTES } from "@/config/routes";
+import { useLanguage } from "@/i18n/language-context";
+import { localPath } from "@/i18n/paths";
+import { SHELL_COPY } from "./copy";
 
 const KEY = "movabrik.demo-notice-dismissed";
 
@@ -22,20 +25,22 @@ export function dismissDemoNotice(): void {
 
 // One line. The account menu says the same, so dismissing it loses nothing.
 export function DemoNotice({ fullBleed, onDismiss }: { readonly fullBleed: boolean; readonly onDismiss: () => void }) {
+  const language = useLanguage();
+  const copy = SHELL_COPY[language].notice;
   return (
     <div className="shrink-0 border-b border-border bg-accent-subtle">
       <div className={`flex items-center gap-2 px-4 text-xs text-fg sm:px-6 sm:py-0.5 sm:text-sm ${fullBleed ? "" : "mx-auto max-w-6xl"}`}>
         <p className="min-w-0 flex-1">
-          <span className="sm:hidden">Demo. Only in this browser.</span>
-          <span className="max-sm:hidden">Only this browser can open this demo. An account starts with a new store.</span>
+          <span className="sm:hidden">{copy.short}</span>
+          <span className="max-sm:hidden">{copy.long}</span>
         </p>
-        <ButtonLink href={ROUTES.signup} variant="ghost" size="sm" className="shrink-0 max-sm:px-2">
+        <ButtonLink href={localPath(ROUTES.signup, language)} variant="ghost" size="sm" className="shrink-0 max-sm:px-2">
           <span aria-hidden="true" className="sm:hidden">
-            Sign up
+            {copy.createShort}
           </span>
-          <span className="max-sm:sr-only">Create an account</span>
+          <span className="max-sm:sr-only">{copy.create}</span>
         </ButtonLink>
-        <IconButton label="Dismiss" icon={<CloseIcon />} size="sm" className="shrink-0" onClick={onDismiss} />
+        <IconButton label={copy.dismiss} icon={<CloseIcon />} size="sm" className="shrink-0" onClick={onDismiss} />
       </div>
     </div>
   );

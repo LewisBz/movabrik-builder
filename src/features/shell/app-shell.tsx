@@ -8,6 +8,9 @@ import { ExternalLinkIcon } from "@/components/ui/icons";
 import { ROUTES } from "@/config/routes";
 import { isSignedIn } from "@/features/auth/session-state";
 import { useSession } from "@/features/auth/session-provider";
+import { useCopy, useLanguage } from "@/i18n/language-context";
+import { localPath } from "@/i18n/paths";
+import { SHELL_COPY } from "./copy";
 import { useCurrentStore } from "./current-store";
 import { AccountMenu } from "./account-menu";
 import { DemoNotice, dismissDemoNotice, isDemoNoticeDismissed } from "./demo-notice";
@@ -19,12 +22,20 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   const current = useCurrentStore();
   const router = useRouter();
   const pathname = usePathname();
+  const language = useLanguage();
+  const copy = SHELL_COPY[language];
   const [noticeDismissed, setNoticeDismissed] = useState(isDemoNoticeDismissed);
 
   const hasNoStore = current.status === "none";
   useEffect(() => {
-    if (hasNoStore) router.replace(ROUTES.createStore);
-  }, [hasNoStore, router]);
+    if (hasNoStore) router.replace(localPath(ROUTES.createStore, language));
+  }, [hasNoStore, router, language]);
+
+  // The page names itself in English, because it is made before the language of the merchant is known.
+  const screen = NAV_ITEMS.find((item) => isCurrentPath(pathname, item.href))?.name;
+  useEffect(() => {
+    if (screen !== undefined) document.title = copy.nav[screen];
+  }, [screen, copy]);
 
   if (hasNoStore) return <ShellSkeleton />;
   if (current.status === "loading") return <ShellSkeleton />;
@@ -33,8 +44,8 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
       <main id="main" className="mx-auto w-full max-w-2xl flex-1 px-6 py-16">
         <ErrorState
           headingLevel={1}
-          title="We could not load your store"
-          text="Check your connection, then try again."
+          title={copy.loadFailed.title}
+          text={copy.loadFailed.text}
           onRetry={() => void current.refresh()}
         />
       </main>
@@ -50,10 +61,10 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     <div className={fullBleed ? "flex h-dvh flex-col" : "flex min-h-full flex-1 flex-col"}>
       <header className="shrink-0 border-b border-border bg-surface">
         <div className={`flex items-center gap-x-2 px-4 sm:gap-x-4 sm:px-6 sm:py-1 lg:gap-x-6 ${fullBleed ? "w-full" : "mx-auto max-w-6xl"}`}>
-          <Link href={ROUTES.builder} className="shrink-0" aria-label="Movabrik Builder, go to the builder">
+          <Link href={ROUTES.builder} className="shrink-0" aria-label={copy.logo}>
             <Logo className="text-base max-sm:[&>span]:hidden" />
           </Link>
-          <nav aria-label="Main" className="min-w-0">
+          <nav aria-label={copy.nav.label} className="min-w-0">
             <ul className="flex overflow-x-auto sm:gap-1">
               {NAV_ITEMS.map((item) => {
                 const active = isCurrentPath(pathname, item.href);
@@ -66,7 +77,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                         active ? "border-accent text-fg" : "border-transparent text-fg-muted hover:text-fg"
                       }`}
                     >
-                      {item.label}
+                      {copy.nav[item.name]}
                     </Link>
                   </li>
                 );
@@ -83,7 +94,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                 href={`/s/${store.slug}`}
                 className="inline-flex items-center justify-center gap-1.5 text-sm font-medium text-fg underline underline-offset-4 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >
-                <span className="max-sm:sr-only">View public store</span>
+                <span className="max-sm:sr-only">{copy.viewStore}</span>
                 <ExternalLinkIcon className="size-4" />
               </Link>
             ) : null}
@@ -114,8 +125,9 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
 }
 
 function ShellSkeleton() {
+  const copy = useCopy(SHELL_COPY);
   return (
-    <div role="status" aria-label="Loading your store" className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-10 sm:px-6">
+    <div role="status" aria-label={copy.loading} className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-10 sm:px-6">
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-72 w-full" />
     </div>
