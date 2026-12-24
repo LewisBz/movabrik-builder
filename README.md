@@ -8,7 +8,7 @@ Describe what you want to sell and get a complete online store. The AI never wri
 
 ## Status
 
-Frontend foundations are in place: a Next.js app with a home page, not-found and error pages, and the test setup. The app runs on mock data. **There is no backend or deployment yet.**
+The landing page, sign-up, demo, builder, versions, publishing, public stores and cash-on-delivery orders work. The server and its database are built and tested. **There is no deployment yet**, and prompts are answered by a keyword generator until Amazon Bedrock is connected.
 
 ## Run locally
 
@@ -16,17 +16,20 @@ Requires Node.js 22.12 or later.
 
 ```bash
 npm install
-npm run dev        # development server at http://localhost:3000
+npm run dev        # development server at http://localhost:3000, on simulated data
 npm run lint       # ESLint
 npm run typecheck  # TypeScript, strict mode
 npm run test       # unit tests (Vitest)
+npm run test:db    # server tests on a throwaway Postgres, see docs/architecture.md
 npm run build      # production build
 npm run test:e2e   # end-to-end tests (Playwright); run `npx playwright install chromium` once
 ```
 
-## Planned stack
+With Docker and the AWS CLI, `aws amplifygen3 local run` starts the app with its own local database and sign-in.
 
-Next.js (App Router, TypeScript), Tailwind CSS and Zod on AWS Amplify Gen 3, with Amazon Bedrock for prompt-to-JSON.
+## Stack
+
+Next.js (App Router, TypeScript), Tailwind CSS and Zod on AWS Amplify Gen 3 with its PostgreSQL backend. Amazon Bedrock for prompt-to-JSON is planned.
 
 ## Agent tooling
 
@@ -35,7 +38,7 @@ The repository includes the `aws-amplify` skill from the [Agent Toolkit for AWS]
 ## Documentation
 
 - [Hackathon requirements](docs/hackathon-requirements.md)
-- [Architecture and MVP scope](docs/architecture.md)
+- [Architecture](docs/architecture.md)
 - [Agent toolkit setup](docs/agent-toolkit.md)
 - [CI/CD, branches and releases](docs/ci-cd.md)
 

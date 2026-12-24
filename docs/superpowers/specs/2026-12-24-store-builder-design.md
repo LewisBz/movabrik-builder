@@ -1,8 +1,34 @@
 # Movabrik Builder: design
 
-Date: 2026-12-24. Status: **proposed, waiting for LewisG's approval**. Nothing described here is built yet.
+Date: 2026-12-24. Status: **approved by LewisG, in progress**.
 
 Lines marked **(call)** are choices made while writing this design. They are open to change.
+
+## What changed after approval
+
+The first version was written without the frontend that already existed in `dev`. The screens, the editor and the contract between screens and data stay as they are, and the data side is built to fit them. Where this section and the rest differ, this section wins. [Architecture](../../architecture.md) describes what is built.
+
+| Topic | First version | Now |
+|---|---|---|
+| Editor | Puck | The existing editor (`src/features/builder`): block list, forms and live preview. Drag and drop is added to its list |
+| Store document | `header`, `footer` and up to 20 sections | The snapshot of `src/contract`, version 1.0: up to 10 sections of five blocks, navigation bar and footer included |
+| Theme | One brand colour, the rest calculated | A closed list of palettes, fonts, text sizes and corners |
+| Drafts | Saved on their own | The owner saves a version. Every save is kept and can be restored |
+| Stores per user | Up to 3 | One |
+| Data access | Policies per table | Only the server reads the database. Browsers have no access to any table |
+| Product cost | A table of its own | A private column, since no visitor can query the table |
+| Prompt result | A proposal to accept or discard | Saved as a new draft version that can be restored. Nothing is published without the owner |
+
+Still to be built from this design: drag and drop, prompts on Amazon Bedrock with changes expressed as operations, uploads to S3, the product and order screens, a page to set a new password, the blocks `ImageText`, `Faq`, `Testimonials` and `CallToAction`, and the interface in Spanish.
+
+### Who does what
+
+| Area | Person |
+|---|---|
+| Brand, screens, editor and blocks | Viaña (`Davz31`) |
+| Data, sign-in, prompts, images, deployment | LewisG (`LewisBz`) |
+
+`src/contract` belongs to both: a change there is agreed first.
 
 ## Intent
 
