@@ -97,18 +97,19 @@ export function EditorWorkspace({
   const copy = useCopy(WORKSPACE_COPY);
   const bar = useCopy(TOP_BAR_COPY);
   const gateway = useGateway();
+  // A build started before the user left this page is still running: the editor comes back to it. It is kept from the
+  // first render, because it can end before the effect that follows it runs.
+  const [resumed] = useState(() => runningBuild(gateway, store.id));
   const [editor, dispatch] = useReducer(editorReducer, workspace, (loaded) => {
     const fresh = createEditorState(loaded);
-    // A build started before the user left this page is still running: the editor comes back to it.
-    const running = runningBuild(gateway, store.id);
-    return running === undefined
+    return resumed === undefined
       ? fresh
-      : { ...fresh, operation: { kind: "generating" as const, prompt: running.prompt, startedAt: running.startedAt } };
+      : { ...fresh, operation: { kind: "generating" as const, prompt: resumed.prompt, startedAt: resumed.startedAt } };
   });
   const [leftTab, setLeftTab] = useState<LeftTab>("assistant");
   const alive = useRef(true);
-  // The build that the effect below has already started or joined.
-  const followed = useRef<object | null>(null);
+  // The request this editor already took care of. Each new request is another object.
+  const handled = useRef<typeof editor.operation | null>(null);
   const restoreFlight = useRef(false);
   const publishing = useRef(false);
   const restoreToast = useRef<number | null>(null);
@@ -232,15 +233,18 @@ export function EditorWorkspace({
   const showToast = toast.show;
 
   // The reducer decides when a build starts; this effect performs the request, or follows the one that is already
-  // running for this store, once for each build. It runs again when the store changes, and that can be after the build has
-  // ended and before the screen knows it. Asking "is one running?" then would start the same build a second time.
+  // running for this store. It runs again when the store or the products change, also just after the build ended and
+  // before the screen knows it, so a request is remembered instead of a "running" mark: it is never sent twice.
   useEffect(() => {
-    if (operation.kind !== "generating" || followed.current === operation) return;
-    followed.current = operation;
+    if (operation.kind !== "generating" || handled.current === operation) return;
+    // Only the first request this editor takes care of can be the one it came back to.
+    const known = handled.current === null ? resumed : undefined;
+    handled.current = operation;
     const { prompt } = operation;
     const productIds = products.map((product) => product.id);
 
     const build =
+      known ??
       runningBuild(gateway, store.id) ??
       startBuild(gateway, store.id, prompt, async (onWritten) => {
         let accepted = false;
@@ -295,7 +299,7 @@ export function EditorWorkspace({
       if (!result.data.usedFallback) writePromptDraft(store.id, "");
       showToast({ tone: "success", title: text.readyToast, description: text.readyDescription });
     }
-  }, [operation, baseRevisionId, change, gateway, store.id, products, remember, onBuilt, showToast]);
+  }, [operation, resumed, baseRevisionId, change, gateway, store.id, products, remember, onBuilt, showToast]);
 
   // The draft moved in another tab, or while this page was away: the screen already shows it, so say so.
   const announced = useRef(draft.revisionId);
