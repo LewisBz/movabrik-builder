@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useState } from "react";
 import { AssetFallback } from "./asset-fallback";
 
-// The only client code in the asset module: it swaps to the fallback when the file fails to load.
+// The only client code in the asset module: it asks once more for a file that fails to load, because the first
+// request for a size can fail while the server prepares it, and then swaps to the fallback.
 export interface AssetPictureProps {
   readonly src: string;
   readonly alt: string;
@@ -16,12 +17,13 @@ export interface AssetPictureProps {
 }
 
 export function AssetPicture({ src, alt, sizes, priority, objectPosition, aspectRatio, className }: AssetPictureProps) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return <AssetFallback label={alt === "" ? null : alt} aspectRatio={aspectRatio} className={className} />;
+  const [failures, setFailures] = useState(0);
+  if (failures > 1) return <AssetFallback label={alt === "" ? null : alt} aspectRatio={aspectRatio} className={className} />;
 
   return (
     <div className={`relative w-full overflow-hidden ${className ?? ""}`} style={{ aspectRatio: aspectRatio ?? "4 / 3" }}>
       <Image
+        key={failures}
         src={src}
         alt={alt}
         fill
@@ -29,7 +31,7 @@ export function AssetPicture({ src, alt, sizes, priority, objectPosition, aspect
         preload={priority}
         className="object-cover"
         style={{ objectPosition }}
-        onError={() => setFailed(true)}
+        onError={() => setFailures((count) => count + 1)}
       />
     </div>
   );
