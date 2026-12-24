@@ -244,6 +244,7 @@ export function CartPanel({ slug, language, store, products, lines, notice, onCl
               </div>
             ) : null}
             <OrderForm
+              storeName={store.name}
               copy={copy}
               draft={draft}
               errors={errors}
@@ -300,6 +301,7 @@ export function CartPanel({ slug, language, store, products, lines, notice, onCl
 }
 
 interface OrderFormProps {
+  readonly storeName: string;
   readonly copy: (typeof CHECKOUT_COPY)[Language];
   readonly draft: CustomerDraft;
   readonly errors: Partial<Record<CustomerField, FieldError>>;
@@ -317,7 +319,7 @@ const INPUTS: Record<Exclude<CustomerField, "notes">, { readonly type: string; r
   city: { type: "text", autoComplete: "address-level2" },
 };
 
-function OrderForm({ copy, draft, errors, disabled, sending, refs, onChange, onSubmit }: OrderFormProps) {
+function OrderForm({ storeName, copy, draft, errors, disabled, sending, refs, onChange, onSubmit }: OrderFormProps) {
   const hasErrors = Object.keys(errors).length > 0;
   const setRef = (field: CustomerField) => (node: HTMLInputElement | HTMLTextAreaElement | null) => {
     refs.current[field] = node;
@@ -327,6 +329,9 @@ function OrderForm({ copy, draft, errors, disabled, sending, refs, onChange, onS
       <h3 className="text-lg font-bold" style={{ fontFamily: "var(--store-heading-font)" }}>
         {copy.details}
       </h3>
+      <p className="text-sm" style={{ color: "var(--store-text-muted)" }}>
+        {copy.dataUse(storeName)}
+      </p>
       {hasErrors ? (
         <p role="alert" className="text-sm font-bold">
           {copy.checkFields}

@@ -26,8 +26,8 @@ export function DemoNotice({ onDismiss }: { readonly onDismiss: () => void }) {
     <div className="shrink-0 border-b border-border bg-accent-subtle">
       <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 text-xs text-fg sm:px-6 sm:py-0.5 sm:text-sm">
         <p className="min-w-0 flex-1">
-          <span className="sm:hidden">Demo. Accounts start a new store.</span>
-          <span className="max-sm:hidden">This demo stays in this browser. Creating an account starts a new store; this one stays here.</span>
+          <span className="sm:hidden">Demo. Only in this browser.</span>
+          <span className="max-sm:hidden">Only this browser can open this demo. An account starts with a new store.</span>
         </p>
         <ButtonLink href={ROUTES.signup} variant="ghost" size="sm" className="shrink-0 max-sm:px-2">
           <span aria-hidden="true" className="sm:hidden">
