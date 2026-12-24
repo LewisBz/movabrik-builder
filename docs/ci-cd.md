@@ -4,7 +4,7 @@ GitHub Actions checks the code. AWS Amplify Gen 3 deploys it. No AWS key is stor
 
 | Event | GitHub Actions | Amplify |
 |---|---|---|
-| Pull request, any branch | Lint, types, unit tests, build and browser tests | Nothing |
+| Pull request, any branch | Lint, types, unit tests, database tests, build and browser tests | Nothing |
 | Merge into `dev` | The same checks | Deploys to `preview` |
 | Merge into `main` | The same checks | Deploys to `production` |
 
