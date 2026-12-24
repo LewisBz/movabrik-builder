@@ -1,5 +1,6 @@
 import type { Currency, Store, StoreRevision, StoreSnapshot } from "@/contract";
 import type { Queryable } from "@/server/shared/database";
+import type { OrganizationId } from "@/server/shared/organization";
 import type { OwnedStore, OwnedStoreId } from "@/server/shared/owned-store";
 
 interface StoreRow {
@@ -52,40 +53,42 @@ function toRevision(row: RevisionRow): StoreRevision {
   };
 }
 
-export async function findStoreByOwner(db: Queryable, ownerId: string): Promise<Store | null> {
-  const [row] = await db.query<StoreRow>(`select ${STORE_COLUMNS} from stores where owner_id = $1`, [ownerId]);
+// The policies already hide the stores of other organizations. The queries say it again, so the separation also
+// holds for a database role that policies do not apply to.
+const IN_ORGANIZATION = "organization_id = public.current_organization_id()";
+
+export async function findOnlyStore(db: Queryable): Promise<Store | null> {
+  const [row] = await db.query<StoreRow>(`select ${STORE_COLUMNS} from stores where ${IN_ORGANIZATION}`);
   return row ? toStore(row) : null;
 }
 
 // The ownership check of the whole server: the one place that turns an id into an OwnedStoreId.
 export async function findOwnedStore(
   db: Queryable,
-  ownerId: string,
   storeId: string,
   options: { readonly lock?: boolean } = {},
 ): Promise<OwnedStore | null> {
   const [row] = await db.query<StoreRow>(
-    `select ${STORE_COLUMNS} from stores where id = $1 and owner_id = $2${options.lock ? " for update" : ""}`,
-    [storeId, ownerId],
+    `select ${STORE_COLUMNS} from stores where id = $1 and ${IN_ORGANIZATION}${options.lock ? " for update" : ""}`,
+    [storeId],
   );
   return row ? (toStore(row) as OwnedStore) : null;
 }
 
 export interface NewStore {
   readonly id: string;
-  readonly ownerId: string;
   readonly slug: string;
   readonly name: string;
   readonly currency: Currency;
   readonly draftRevId: string;
 }
 
-// Returns null when the owner already has a store.
+// Returns null when the organization already has a store.
 export async function insertStore(db: Queryable, store: NewStore): Promise<OwnedStore | null> {
   const [row] = await db.query<StoreRow>(
-    `insert into stores (id, owner_id, slug, name, currency, draft_rev_id) values ($1, $2, $3, $4, $5, $6)
-     on conflict (owner_id) do nothing returning ${STORE_COLUMNS}`,
-    [store.id, store.ownerId, store.slug, store.name, store.currency, store.draftRevId],
+    `insert into stores (id, slug, name, currency, draft_rev_id) values ($1, $2, $3, $4, $5)
+     on conflict (organization_id) do nothing returning ${STORE_COLUMNS}`,
+    [store.id, store.slug, store.name, store.currency, store.draftRevId],
   );
   return row ? (toStore(row) as OwnedStore) : null;
 }
@@ -165,6 +168,15 @@ export interface PublishedRevision {
   readonly currency: Currency;
   readonly whatsappPhone: string | null;
   readonly snapshot: StoreSnapshot;
+}
+
+// Whose store is published at an address.
+export async function findOrganizationAt(db: Queryable, slug: string): Promise<OrganizationId | null> {
+  const [row] = await db.query<{ organization_id: OrganizationId }>(
+    "select organization_id from stores where slug = $1 and published_rev_id is not null",
+    [slug],
+  );
+  return row?.organization_id ?? null;
 }
 
 export async function findPublished(db: Queryable, slug: string): Promise<PublishedRevision | null> {

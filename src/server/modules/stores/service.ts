@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import {
-  CreateStoreSchema,
   RevisionRefSchema,
   SaveRevisionSchema,
   UpdateStoreSettingsSchema,
@@ -57,35 +56,31 @@ export function createStores({ db, listProductIds }: StoresDeps) {
     return revision;
   }
 
-  async function movePointer(userId: string, input: RevisionRef, pointer: RevisionPointer): Promise<Result<Store>> {
+  async function movePointer(input: RevisionRef, pointer: RevisionPointer): Promise<Result<Store>> {
     const parsed = RevisionRefSchema.safeParse(input);
     if (!parsed.success) return fail("VALIDATION");
-    const store = await repository.findOwnedStore(db, userId, parsed.data.storeId);
+    const store = await repository.findOwnedStore(db, parsed.data.storeId);
     if (!store) return fail("NOT_FOUND");
     const moved = await repository.movePointer(db, store.id, pointer, parsed.data.revisionId);
     return moved ? ok(moved) : fail("NOT_FOUND");
   }
 
   return {
-    async findMine(userId: string): Promise<Result<Store | null>> {
-      return ok(await repository.findStoreByOwner(db, userId));
+    async findMine(): Promise<Result<Store | null>> {
+      return ok(await repository.findOnlyStore(db));
     },
 
-    // Proves that the user owns the store. A store of someone else looks the same as one that does not exist.
-    async authorize(userId: string, storeId: string): Promise<Result<OwnedStore>> {
-      const store = await repository.findOwnedStore(db, userId, storeId);
+    // Proves that the store is one of this organization. Any other looks the same as one that does not exist.
+    async authorize(storeId: string): Promise<Result<OwnedStore>> {
+      const store = await repository.findOwnedStore(db, storeId);
       return store ? ok(store) : fail("NOT_FOUND");
     },
 
-    async create(userId: string, input: { readonly name: string }): Promise<Result<OwnedStore>> {
-      const parsed = CreateStoreSchema.safeParse(input);
-      if (!parsed.success) return fail("VALIDATION");
-      const { name } = parsed.data;
+    async create(name: string): Promise<Result<OwnedStore>> {
       return db.transact(async (tx) => {
         const draftRevId = randomUUID();
         const store = await repository.insertStore(tx, {
           id: randomUUID(),
-          ownerId: userId,
           slug: createSlug(name),
           name,
           currency: DEFAULT_CURRENCY,
@@ -106,15 +101,16 @@ export function createStores({ db, listProductIds }: StoresDeps) {
       });
     },
 
-    async updateSettings(
-      userId: string,
-      input: { readonly storeId: string; readonly name?: string; readonly whatsappPhone?: string | null },
-    ): Promise<Result<Store>> {
+    async updateSettings(input: {
+      readonly storeId: string;
+      readonly name?: string;
+      readonly whatsappPhone?: string | null;
+    }): Promise<Result<Store>> {
       const parsed = UpdateStoreSettingsSchema.safeParse(input);
       if (!parsed.success) return fail("VALIDATION");
       const { storeId, name, whatsappPhone } = parsed.data;
       return db.transact(async (tx) => {
-        const store = await repository.findOwnedStore(tx, userId, storeId, { lock: true });
+        const store = await repository.findOwnedStore(tx, storeId, { lock: true });
         if (!store) return fail("NOT_FOUND");
         const updated = await repository.updateSettings(tx, store.id, {
           name: name ?? store.name,
@@ -125,7 +121,6 @@ export function createStores({ db, listProductIds }: StoresDeps) {
     },
 
     async saveRevision(
-      userId: string,
       input: SaveRevisionInput,
       authorType: StoreRevision["authorType"] = "MANUAL",
     ): Promise<Result<StoreRevision>> {
@@ -134,7 +129,7 @@ export function createStores({ db, listProductIds }: StoresDeps) {
       const { storeId, parentRevId, snapshot, message } = parsed.data;
       return db.transact(async (tx) => {
         // The lock makes a second save wait, and then see that the draft has moved.
-        const store = await repository.findOwnedStore(tx, userId, storeId, { lock: true });
+        const store = await repository.findOwnedStore(tx, storeId, { lock: true });
         if (!store) return fail("NOT_FOUND");
         const checked = validateSnapshot(snapshot, await listProductIds(tx, store.id));
         if (!checked.ok) return fail("VALIDATION");
@@ -147,8 +142,8 @@ export function createStores({ db, listProductIds }: StoresDeps) {
       return ok(await repository.listRevisions(db, storeId));
     },
 
-    restoreRevision: (userId: string, input: RevisionRef) => movePointer(userId, input, "draft"),
-    publishRevision: (userId: string, input: RevisionRef) => movePointer(userId, input, "published"),
+    restoreRevision: (input: RevisionRef) => movePointer(input, "draft"),
+    publishRevision: (input: RevisionRef) => movePointer(input, "published"),
 
     findPublished: (slug: string): Promise<PublishedRevision | null> => repository.findPublished(db, slug),
   };

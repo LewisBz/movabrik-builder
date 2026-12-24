@@ -6,12 +6,12 @@ import { siteUrl } from "@/config/site";
 import { createGateway } from "./gateway/create-gateway";
 import { keywordGenerator } from "./modules/generation";
 import { createAmplifyProvider, type CookieJar } from "./modules/identity";
-import { createDatabase } from "./shared/database";
+import { createDatabases } from "./shared/database";
 import { sharedPool } from "./shared/pool";
 
 export { handleGatewayRequest } from "./gateway/http";
 
-const db = createDatabase(sharedPool);
+const databases = createDatabases(sharedPool);
 
 const NO_COOKIES: CookieJar = { getAll: () => [], set: () => undefined };
 
@@ -31,7 +31,7 @@ export function createPublicGateway(): StorefrontGateway {
 
 function build(cookieJar: CookieJar, clientAddress: string): StorefrontGateway {
   return createGateway({
-    db,
+    databases,
     identity: createAmplifyProvider({
       backendUrl: required("AMPLIFY_BACKEND_URL"),
       publishableKey: required("AMPLIFY_BACKEND_PUBLISHABLE_KEY"),

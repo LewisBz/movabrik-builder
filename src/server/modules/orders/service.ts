@@ -1,5 +1,4 @@
 import {
-  CreateOrderInputSchema,
   MONEY_MAX_MINOR,
   profit,
   type CreateOrderInput,
@@ -24,27 +23,21 @@ export interface OpenShop {
 
 export interface OrdersDeps {
   readonly db: Database;
-  readonly findOpenShop: (slug: string) => Promise<OpenShop | null>;
   readonly findSellable: (tx: Queryable, storeId: string, productIds: readonly string[]) => Promise<Product[]>;
 }
 
 export type Orders = ReturnType<typeof createOrders>;
 
-export function createOrders({ db, findOpenShop, findSellable }: OrdersDeps) {
+export function createOrders({ db, findSellable }: OrdersDeps) {
   return {
     // Prices come from the catalogue. The visitor only says which products and how many.
-    async create(input: CreateOrderInput): Promise<Result<OrderReceipt>> {
-      const parsed = CreateOrderInputSchema.safeParse(input);
-      if (!parsed.success) return fail("VALIDATION");
-      const shop = await findOpenShop(parsed.data.slug);
-      if (!shop) return fail("NOT_FOUND");
-
+    async create(shop: OpenShop, { items, customer }: CreateOrderInput): Promise<Result<OrderReceipt>> {
       return db.transact(async (tx) => {
-        const products = await findSellable(tx, shop.storeId, parsed.data.items.map((item) => item.productId));
-        const priced = priceOrder(parsed.data.items, products);
+        const products = await findSellable(tx, shop.storeId, items.map((item) => item.productId));
+        const priced = priceOrder(items, products);
         if (!priced) return fail("VALIDATION");
         const number = await repository.nextOrderNumber(tx, shop.storeId);
-        await repository.insertOrder(tx, { ...priced, number, storeId: shop.storeId, customer: parsed.data.customer });
+        await repository.insertOrder(tx, { ...priced, number, storeId: shop.storeId, customer });
         return ok({ number, total: priced.total, currency: shop.currency, whatsappPhone: shop.whatsappPhone });
       });
     },
