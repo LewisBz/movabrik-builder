@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GatewayError, Result, StorefrontGateway } from "@/contract";
-import { useGateway } from "./provider";
+import { useGateway } from "./gateway-context";
 
 export type GatewayCall<T> = (gateway: StorefrontGateway) => Promise<Result<T>>;
 
