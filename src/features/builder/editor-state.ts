@@ -22,68 +22,100 @@ export interface BuildOutcome {
   readonly usedFallback: boolean;
   // Counts successful builds in this editor, so a view can tell a new result from an old one.
   readonly sequence: number;
+  // The version the build made. The result is only shown while that version is the draft.
+  readonly revisionId: string;
 }
 
-export interface EditorState {
-  // The revision the working snapshot is based on. Every build and save sends it as the base.
+// An earlier version shown in the preview. It never changes the draft. `snapshot` is null when the version
+// no longer passes validation (for example it features a product that was removed), so it cannot be shown.
+export interface Viewing {
+  readonly revisionId: string;
+  readonly snapshot: StoreSnapshot | null;
+}
+
+export interface RestoreRequest {
+  readonly revisionId: string;
+  // The draft the store pointed at when the request was made. Undo returns to it.
+  readonly previousId: string;
+  // False for the undo itself, so an undo never offers another undo.
+  readonly undoable: boolean;
+}
+
+// A request that waits for the user to confirm it may replace unsaved changes.
+export type Confirming = { readonly kind: "build"; readonly prompt: string } | { readonly kind: "restore"; readonly request: RestoreRequest };
+
+// Work that moves the draft or the published version. Only one runs at a time.
+export type Transition = { readonly kind: "restoring"; readonly request: RestoreRequest } | { readonly kind: "publishing" };
+
+// Changes that exist only in this editor, and the version they started from.
+export interface LocalEdit {
   readonly baseRevisionId: string;
-  readonly savedSnapshot: StoreSnapshot;
-  readonly workingSnapshot: StoreSnapshot;
+  readonly snapshot: StoreSnapshot;
+}
+
+// What this editor is doing. The draft itself is not kept here: it comes from the pointer of the store.
+export interface EditorState {
+  readonly edit: LocalEdit | null;
   readonly operation: Operation;
-  // A build waiting for the user to confirm it may replace unsaved changes.
-  readonly confirming: { readonly prompt: string } | null;
+  readonly confirming: Confirming | null;
   readonly outcome: BuildOutcome | null;
+  readonly viewing: Viewing | null;
+  readonly transition: Transition | null;
 }
 
 export type EditorAction =
-  | { readonly type: "reset"; readonly revisionId: string; readonly snapshot: StoreSnapshot }
+  // The user chose the draft the gateway holds over what this editor has.
+  | { readonly type: "draft-reloaded" }
   | { readonly type: "build-requested"; readonly prompt: string }
   | { readonly type: "build-confirmed" }
-  | { readonly type: "build-cancelled" }
+  | { readonly type: "confirm-cancelled" }
   | {
       readonly type: "build-succeeded";
       readonly prompt: string;
       readonly revisionId: string;
-      readonly snapshot: StoreSnapshot;
       readonly summary: string;
       readonly usedFallback: boolean;
     }
-  | {
-      readonly type: "build-failed";
-      readonly prompt: string;
-      readonly failure: GenerationFailure;
-      readonly now: number;
-      // Set when the server already moved the draft pointer, so the next build uses the right base.
-      readonly revisionId?: string;
-    }
+  | { readonly type: "build-failed"; readonly prompt: string; readonly failure: GenerationFailure; readonly now: number }
   | { readonly type: "failure-dismissed" }
-  | { readonly type: "edited"; readonly snapshot: StoreSnapshot }
-  | { readonly type: "saved"; readonly revisionId: string };
+  // `saved` is the version the change is made on: an edit that returns to it is no edit.
+  | { readonly type: "edited"; readonly snapshot: StoreSnapshot; readonly saved: { readonly revisionId: string; readonly snapshot: StoreSnapshot } }
+  | { readonly type: "saved" }
+  | { readonly type: "view-opened"; readonly revisionId: string; readonly snapshot: StoreSnapshot | null }
+  | { readonly type: "view-closed" }
+  | { readonly type: "restore-requested"; readonly request: RestoreRequest }
+  | { readonly type: "restore-confirmed" }
+  | { readonly type: "restore-finished" }
+  | { readonly type: "publish-started" }
+  | { readonly type: "publish-finished" }
+  // A restore or publish that the gateway refused: nothing moved, so the transition simply ends.
+  | { readonly type: "transition-failed" };
 
-export type DraftStatus = "saved" | "unsaved" | "published-older";
+export type DraftStatus = "saved" | "unsaved" | "unpublished";
 
 const IDLE: Operation = { kind: "idle" };
 
-export function createEditorState(revisionId: string, snapshot: StoreSnapshot): EditorState {
-  return {
-    baseRevisionId: revisionId,
-    savedSnapshot: snapshot,
-    workingSnapshot: snapshot,
-    operation: IDLE,
-    confirming: null,
-    outcome: null,
-  };
+// `working` is what the editor shows when it differs from the loaded version.
+export function createEditorState(
+  loaded: { readonly revisionId: string; readonly snapshot: StoreSnapshot },
+  working: StoreSnapshot = loaded.snapshot,
+): EditorState {
+  return { edit: localEdit(loaded, working), operation: IDLE, confirming: null, outcome: null, viewing: null, transition: null };
 }
 
-// Dirty by comparison, never by a flag: the working snapshot differs from the saved one.
-export function isDirty(state: Pick<EditorState, "savedSnapshot" | "workingSnapshot">): boolean {
-  return snapshotKey(state.workingSnapshot) !== snapshotKey(state.savedSnapshot);
+// Dirty by comparison, never by a flag: an edit is only kept while it differs from the version it started from.
+function localEdit(saved: { readonly revisionId: string; readonly snapshot: StoreSnapshot }, snapshot: StoreSnapshot): LocalEdit | null {
+  return snapshotKey(snapshot) === snapshotKey(saved.snapshot) ? null : { baseRevisionId: saved.revisionId, snapshot };
+}
+
+export function isDirty(state: Pick<EditorState, "edit">): boolean {
+  return state.edit !== null;
 }
 
 // The text the top bar shows. Unsaved changes win over the publication state.
-export function draftStatus(state: EditorState, publishedRevisionId: string | null): DraftStatus {
+export function draftStatus(state: EditorState, draftRevisionId: string, publishedRevisionId: string | null): DraftStatus {
   if (isDirty(state)) return "unsaved";
-  if (publishedRevisionId !== null && publishedRevisionId !== state.baseRevisionId) return "published-older";
+  if (publishedRevisionId !== null && publishedRevisionId !== draftRevisionId) return "unpublished";
   return "saved";
 }
 
@@ -101,16 +133,12 @@ function sortObjectKeys(value: unknown): unknown {
   return value;
 }
 
-// What an editor does when the draft pointer of the store no longer matches the revision it works on.
-export type DraftMove = "none" | "follow" | "ask";
-
-export function draftMove(state: EditorState, draftRevisionId: string, keptRevisionId: string | null): DraftMove {
-  // While a request runs, the pointer moving is that request's own doing.
-  if (draftRevisionId === state.baseRevisionId || state.operation.kind === "generating") return "none";
+// Only unsaved changes can disagree with a draft that moved: the user chooses between the two.
+export function changedElsewhere(state: EditorState, draftRevisionId: string, keptRevisionId: string | null): boolean {
+  if (state.edit === null || state.edit.baseRevisionId === draftRevisionId) return false;
+  if (state.operation.kind === "generating" || state.transition !== null) return false;
   // A request that met the change already says so, and offers to load the latest.
-  if (failureCode(state.operation) === "CONFLICT") return "none";
-  if (!isDirty(state)) return "follow";
-  return draftRevisionId === keptRevisionId ? "none" : "ask";
+  return failureCode(state.operation) !== "CONFLICT" && draftRevisionId !== keptRevisionId;
 }
 
 function failureCode(operation: Operation): ErrorCode | null {
@@ -120,66 +148,97 @@ function failureCode(operation: Operation): ErrorCode | null {
 
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
-    case "reset": {
-      const fresh = createEditorState(action.revisionId, action.snapshot);
-      // A wait for the request limit still applies to the account, whichever revision is on screen.
-      return failureCode(state.operation) === "RATE_LIMITED" ? { ...fresh, operation: state.operation } : fresh;
-    }
+    case "draft-reloaded":
+      return {
+        ...state,
+        edit: null,
+        // A wait for the request limit still applies to the account, whichever version is on screen.
+        operation: failureCode(state.operation) === "RATE_LIMITED" ? state.operation : IDLE,
+        confirming: null,
+      };
 
     case "build-requested": {
-      if (state.operation.kind === "generating") return state;
-      if (isDirty(state)) return { ...state, confirming: { prompt: action.prompt } };
-      return { ...state, confirming: null, operation: { kind: "generating", prompt: action.prompt } };
+      if (state.operation.kind === "generating" || state.transition !== null) return state;
+      // Building from an earlier version starts from the draft, so the view returns to it first.
+      const base = { ...state, viewing: null };
+      if (isDirty(state)) return { ...base, confirming: { kind: "build", prompt: action.prompt } };
+      return { ...base, confirming: null, operation: { kind: "generating", prompt: action.prompt } };
     }
 
     case "build-confirmed": {
-      if (state.confirming === null || state.operation.kind === "generating") return state;
-      return {
-        ...state,
-        confirming: null,
-        operation: { kind: "generating", prompt: state.confirming.prompt },
-      };
+      if (state.confirming?.kind !== "build" || state.operation.kind === "generating" || state.transition !== null) return state;
+      return { ...state, confirming: null, operation: { kind: "generating", prompt: state.confirming.prompt } };
     }
 
-    case "build-cancelled":
+    case "confirm-cancelled":
       return state.confirming === null ? state : { ...state, confirming: null };
 
     case "build-succeeded":
       return {
         ...state,
-        baseRevisionId: action.revisionId,
-        savedSnapshot: action.snapshot,
-        workingSnapshot: action.snapshot,
+        edit: null,
         operation: IDLE,
         confirming: null,
+        viewing: null,
         outcome: {
           prompt: action.prompt,
           summary: action.summary,
           usedFallback: action.usedFallback,
           sequence: (state.outcome?.sequence ?? 0) + 1,
+          revisionId: action.revisionId,
         },
       };
 
     case "build-failed":
       return {
         ...state,
-        baseRevisionId: action.revisionId ?? state.baseRevisionId,
-        operation: {
-          kind: "failed",
-          prompt: action.prompt,
-          failure: action.failure,
-          retryUntil: retryUntilOf(action.failure, action.now),
-        },
+        operation: { kind: "failed", prompt: action.prompt, failure: action.failure, retryUntil: retryUntilOf(action.failure, action.now) },
       };
 
     case "failure-dismissed":
       return state.operation.kind === "failed" ? { ...state, operation: IDLE } : state;
 
     case "edited":
-      return { ...state, workingSnapshot: action.snapshot };
+      return { ...state, edit: localEdit(action.saved, action.snapshot) };
 
     case "saved":
-      return { ...state, baseRevisionId: action.revisionId, savedSnapshot: state.workingSnapshot };
+      return { ...state, edit: null };
+
+    case "view-opened":
+      if (state.transition?.kind === "restoring") return state;
+      return { ...state, viewing: { revisionId: action.revisionId, snapshot: action.snapshot } };
+
+    case "view-closed":
+      // The version being restored stays on screen until it is the draft.
+      return state.viewing === null || state.transition?.kind === "restoring" ? state : { ...state, viewing: null };
+
+    case "restore-requested": {
+      if (state.operation.kind === "generating" || state.transition !== null) return state;
+      // The version being restored stays on screen; any other one is closed.
+      const viewing = state.viewing?.revisionId === action.request.revisionId ? state.viewing : null;
+      if (isDirty(state)) return { ...state, viewing, confirming: { kind: "restore", request: action.request } };
+      return { ...state, viewing, confirming: null, transition: { kind: "restoring", request: action.request } };
+    }
+
+    case "restore-confirmed": {
+      if (state.confirming?.kind !== "restore" || state.operation.kind === "generating" || state.transition !== null) return state;
+      return { ...state, confirming: null, transition: { kind: "restoring", request: state.confirming.request } };
+    }
+
+    case "restore-finished":
+      if (state.transition?.kind !== "restoring") return state;
+      // The last build result no longer describes what the user sees.
+      return { ...state, edit: null, viewing: null, transition: null, outcome: null };
+
+    case "publish-started":
+      if (state.transition !== null || state.operation.kind === "generating") return state;
+      return { ...state, transition: { kind: "publishing" } };
+
+    case "publish-finished":
+      return state.transition?.kind === "publishing" ? { ...state, transition: null } : state;
+
+    case "transition-failed":
+      return state.transition === null ? state : { ...state, transition: null };
   }
 }
 

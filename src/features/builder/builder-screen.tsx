@@ -109,7 +109,7 @@ export function BuilderWorkspace({ store }: { readonly store: Store }) {
   return (
     <EditorWorkspace
       store={store}
-      workspace={{ revisionId: workspace.revisionId, snapshot: workspace.snapshot, products: workspace.products }}
+      workspace={{ ...workspace, snapshot: workspace.snapshot }}
       session={session}
     />
   );

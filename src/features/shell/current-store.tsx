@@ -26,12 +26,21 @@ export function CurrentStoreProvider({ children }: Readonly<{ children: ReactNod
   const [answer, setAnswer] = useState<Result<Store | null> | null>(null);
   // Only the newest read may be written: an older one that finishes late is ignored.
   const newest = useRef(0);
+  const newestRead = useRef<Promise<void>>(Promise.resolve());
 
-  const refresh = useCallback(async () => {
-    const ticket = ++newest.current;
-    const next = await settle(() => gateway.getMyStore());
-    if (ticket === newest.current) setAnswer((shown) => keepShown(shown, next));
-  }, [gateway]);
+  // Resolves once the newest read has been written, also when a later read overtakes this one.
+  const refresh = useCallback(
+    function read(): Promise<void> {
+      const ticket = ++newest.current;
+      const done = settle(() => gateway.getMyStore()).then((next) => {
+        if (ticket !== newest.current) return newestRead.current;
+        setAnswer((shown) => keepShown(shown, next));
+      });
+      newestRead.current = done;
+      return done;
+    },
+    [gateway],
+  );
 
   useEffect(() => {
     void refresh();

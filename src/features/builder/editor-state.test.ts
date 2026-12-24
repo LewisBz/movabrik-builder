@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultSnapshot, type StoreSnapshot } from "@/contract";
-import { createEditorState, draftStatus, draftMove, editorReducer, isDirty, snapshotKey, type EditorState } from "./editor-state";
+import { changedElsewhere, createEditorState, draftStatus, editorReducer, isDirty, snapshotKey, type EditorState } from "./editor-state";
 
 const base: StoreSnapshot = createDefaultSnapshot("Casa Luna");
 const next: StoreSnapshot = createDefaultSnapshot("Casa Luna Vintage");
 
+const loaded = { revisionId: "rev-1", snapshot: base };
+
 function start(): EditorState {
-  return createEditorState("rev-1", base);
+  return createEditorState(loaded);
 }
 
 describe("createEditorState", () => {
-  it("starts clean and idle, with the revision as the base", () => {
+  it("starts clean and idle", () => {
     const state = start();
-    expect(state.baseRevisionId).toBe("rev-1");
-    expect(state.workingSnapshot).toBe(base);
-    expect(state.savedSnapshot).toBe(base);
+    expect(state.edit).toBeNull();
     expect(state.operation).toEqual({ kind: "idle" });
     expect(state.confirming).toBeNull();
     expect(state.outcome).toBeNull();
@@ -24,9 +24,9 @@ describe("createEditorState", () => {
 
 describe("dirty flag by comparison", () => {
   it("is dirty only when the working snapshot differs from the saved one", () => {
-    const edited = editorReducer(start(), { type: "edited", snapshot: next });
-    expect(isDirty(edited)).toBe(true);
-    const restored = editorReducer(edited, { type: "edited", snapshot: structuredClone(base) });
+    const edited = editorReducer(start(), { type: "edited", snapshot: next, saved: loaded });
+    expect(edited.edit).toEqual({ baseRevisionId: "rev-1", snapshot: next });
+    const restored = editorReducer(edited, { type: "edited", snapshot: structuredClone(base), saved: loaded });
     expect(isDirty(restored)).toBe(false);
   });
 
@@ -37,28 +37,26 @@ describe("dirty flag by comparison", () => {
     expect(snapshotKey(swapped)).not.toBe(snapshotKey(base));
   });
 
-  it("saving makes the working snapshot the saved one and moves the base", () => {
-    const edited = editorReducer(start(), { type: "edited", snapshot: next });
-    const saved = editorReducer(edited, { type: "saved", revisionId: "rev-2" });
-    expect(saved.baseRevisionId).toBe("rev-2");
-    expect(isDirty(saved)).toBe(false);
-    expect(saved.savedSnapshot).toBe(next);
+  it("saving leaves nothing unsaved", () => {
+    const edited = editorReducer(start(), { type: "edited", snapshot: next, saved: loaded });
+    expect(isDirty(editorReducer(edited, { type: "saved" }))).toBe(false);
   });
 });
 
 describe("draftStatus", () => {
-  it("reports a saved draft when nothing differs and nothing newer is published", () => {
-    expect(draftStatus(start(), null)).toBe("saved");
-    expect(draftStatus(start(), "rev-1")).toBe("saved");
+  it("reports a saved draft when nothing differs and nothing else is published", () => {
+    expect(draftStatus(start(), "rev-1", null)).toBe("saved");
+    expect(draftStatus(start(), "rev-1", "rev-1")).toBe("saved");
   });
 
-  it("reports unsaved changes first, even when the published version is older", () => {
-    const edited = editorReducer(start(), { type: "edited", snapshot: next });
-    expect(draftStatus(edited, "rev-0")).toBe("unsaved");
+  it("reports unsaved changes first, even when another version is published", () => {
+    const edited = editorReducer(start(), { type: "edited", snapshot: next, saved: loaded });
+    expect(draftStatus(edited, "rev-1", "rev-0")).toBe("unsaved");
   });
 
-  it("reports a published version that is older than the draft", () => {
-    expect(draftStatus(start(), "rev-0")).toBe("published-older");
+  it("reports unpublished changes when the published version is not the draft, older or newer", () => {
+    expect(draftStatus(start(), "rev-1", "rev-0")).toBe("unpublished");
+    expect(draftStatus(start(), "rev-1", "rev-2")).toBe("unpublished");
   });
 });
 
@@ -70,14 +68,14 @@ describe("builds", () => {
   });
 
   it("asks for confirmation before a build replaces unsaved changes", () => {
-    const edited = editorReducer(start(), { type: "edited", snapshot: next });
+    const edited = editorReducer(start(), { type: "edited", snapshot: next, saved: loaded });
     const asked = editorReducer(edited, { type: "build-requested", prompt: "ropa de lino" });
     expect(asked.operation).toEqual({ kind: "idle" });
-    expect(asked.confirming).toEqual({ prompt: "ropa de lino" });
+    expect(asked.confirming).toEqual({ kind: "build", prompt: "ropa de lino" });
   });
 
   it("starts the confirmed build with the kept request", () => {
-    const edited = editorReducer(start(), { type: "edited", snapshot: next });
+    const edited = editorReducer(start(), { type: "edited", snapshot: next, saved: loaded });
     const asked = editorReducer(edited, { type: "build-requested", prompt: "ropa de lino" });
     const running = editorReducer(asked, { type: "build-confirmed" });
     expect(running.operation).toEqual({ kind: "generating", prompt: "ropa de lino" });
@@ -85,12 +83,12 @@ describe("builds", () => {
   });
 
   it("drops the confirmation when the user keeps editing", () => {
-    const edited = editorReducer(start(), { type: "edited", snapshot: next });
+    const edited = editorReducer(start(), { type: "edited", snapshot: next, saved: loaded });
     const asked = editorReducer(edited, { type: "build-requested", prompt: "x y z" });
-    const kept = editorReducer(asked, { type: "build-cancelled" });
+    const kept = editorReducer(asked, { type: "confirm-cancelled" });
     expect(kept.confirming).toBeNull();
-    expect(kept.workingSnapshot).toBe(next);
-    expect(editorReducer(kept, { type: "build-cancelled" })).toBe(kept);
+    expect(kept.edit?.snapshot).toBe(next);
+    expect(editorReducer(kept, { type: "confirm-cancelled" })).toBe(kept);
   });
 
   it("ignores a second request while one is running", () => {
@@ -99,21 +97,17 @@ describe("builds", () => {
     expect(editorReducer(running, { type: "build-confirmed" })).toBe(running);
   });
 
-  it("replaces the store, moves the base and records the outcome on success", () => {
+  it("records the outcome and the version it made on success", () => {
     const running = editorReducer(start(), { type: "build-requested", prompt: "perfumes" });
     const done = editorReducer(running, {
       type: "build-succeeded",
       prompt: "perfumes",
       revisionId: "rev-2",
-      snapshot: next,
       summary: "Created · 5 sections",
       usedFallback: false,
     });
     expect(done.operation).toEqual({ kind: "idle" });
-    expect(done.baseRevisionId).toBe("rev-2");
-    expect(done.workingSnapshot).toBe(next);
-    expect(done.savedSnapshot).toBe(next);
-    expect(done.outcome).toEqual({ prompt: "perfumes", summary: "Created · 5 sections", usedFallback: false, sequence: 1 });
+    expect(done.outcome).toEqual({ prompt: "perfumes", summary: "Created · 5 sections", usedFallback: false, sequence: 1, revisionId: "rev-2" });
   });
 
   it("counts successive outcomes so a view can tell a new result apart", () => {
@@ -124,7 +118,6 @@ describe("builds", () => {
         type: "build-succeeded",
         prompt,
         revisionId: `rev-${prompt}`,
-        snapshot: next,
         summary: "Edited 1 section",
         usedFallback: false,
       });
@@ -133,7 +126,7 @@ describe("builds", () => {
     expect(state.outcome?.prompt).toBe("d e f");
   });
 
-  it("keeps the previous store when a build fails, and remembers the request", () => {
+  it("remembers the request when a build fails", () => {
     const running = editorReducer(start(), { type: "build-requested", prompt: "perfumes" });
     const failed = editorReducer(running, {
       type: "build-failed",
@@ -141,8 +134,6 @@ describe("builds", () => {
       failure: { kind: "gateway", error: { code: "AI_UNAVAILABLE" } },
       now: 1_000,
     });
-    expect(failed.workingSnapshot).toBe(base);
-    expect(failed.baseRevisionId).toBe("rev-1");
     expect(failed.operation).toEqual({
       kind: "failed",
       prompt: "perfumes",
@@ -160,20 +151,6 @@ describe("builds", () => {
       now: 1_000,
     });
     expect(failed.operation.kind === "failed" && failed.operation.retryUntil).toBe(91_000);
-  });
-
-  it("moves the base when the server already took a revision that was not shown", () => {
-    const running = editorReducer(start(), { type: "build-requested", prompt: "perfumes" });
-    const rejected = editorReducer(running, {
-      type: "build-failed",
-      prompt: "perfumes",
-      failure: { kind: "invalid-output" },
-      now: 0,
-      revisionId: "rev-9",
-    });
-    expect(rejected.baseRevisionId).toBe("rev-9");
-    expect(rejected.workingSnapshot).toBe(base);
-    expect(rejected.operation.kind).toBe("failed");
   });
 
   it("clears a failure only when asked to, and a new build replaces it", () => {
@@ -195,7 +172,6 @@ describe("builds", () => {
       type: "build-succeeded",
       prompt: "a b c",
       revisionId: "rev-2",
-      snapshot: next,
       summary: "Created",
       usedFallback: true,
     });
@@ -209,57 +185,174 @@ describe("builds", () => {
   });
 });
 
-describe("reset", () => {
-  it("replaces the whole state with the latest revision", () => {
-    const failed = editorReducer(start(), {
-      type: "build-failed",
-      prompt: "perfumes",
-      failure: { kind: "gateway", error: { code: "CONFLICT" } },
-      now: 0,
-    });
-    const reset = editorReducer(failed, { type: "reset", revisionId: "rev-7", snapshot: next });
-    expect(reset).toEqual(createEditorState("rev-7", next));
-  });
-});
+describe("a draft that moved elsewhere", () => {
+  const edited = () => editorReducer(start(), { type: "edited", snapshot: next, saved: loaded });
 
-describe("draftMove", () => {
-  const edited = () => editorReducer(start(), { type: "edited", snapshot: next });
-
-  it("does nothing while the draft is the one the editor works on", () => {
-    expect(draftMove(start(), start().baseRevisionId, null)).toBe("none");
-  });
-
-  it("follows when nothing is unsaved, and asks when something is", () => {
-    expect(draftMove(start(), "rev-9", null)).toBe("follow");
-    expect(draftMove(edited(), "rev-9", null)).toBe("ask");
+  it("only asks when something is unsaved", () => {
+    expect(changedElsewhere(start(), "rev-9", null)).toBe(false);
+    expect(changedElsewhere(edited(), "rev-1", null)).toBe(false);
+    expect(changedElsewhere(edited(), "rev-9", null)).toBe(true);
   });
 
   it("stays quiet about a move the user chose to keep their changes over, and speaks of the next one", () => {
-    expect(draftMove(edited(), "rev-9", "rev-9")).toBe("none");
-    expect(draftMove(edited(), "rev-10", "rev-9")).toBe("ask");
+    expect(changedElsewhere(edited(), "rev-9", "rev-9")).toBe(false);
+    expect(changedElsewhere(edited(), "rev-10", "rev-9")).toBe(true);
   });
 
   it("waits while a request runs, and leaves a conflict to its own message", () => {
-    const generating = editorReducer(start(), { type: "build-requested", prompt: "perfumes" });
-    expect(draftMove(generating, "rev-9", null)).toBe("none");
-    const conflicted = editorReducer(generating, {
+    const publishing = editorReducer(edited(), { type: "publish-started" });
+    expect(changedElsewhere(publishing, "rev-9", null)).toBe(false);
+    const conflicted = editorReducer(edited(), {
       type: "build-failed",
       prompt: "perfumes",
       failure: { kind: "gateway", error: { code: "CONFLICT" } },
       now: 0,
     });
-    expect(draftMove(conflicted, "rev-9", null)).toBe("none");
+    expect(changedElsewhere(conflicted, "rev-9", null)).toBe(false);
   });
 
-  it("keeps the wait for the request limit when the newer draft is taken in", () => {
-    const limited = editorReducer(start(), {
-      type: "build-failed",
-      prompt: "perfumes",
-      failure: { kind: "gateway", error: { code: "RATE_LIMITED", retryAfter: 60 } },
-      now: 0,
-    });
-    const reset = editorReducer(limited, { type: "reset", revisionId: "rev-9", snapshot: next });
-    expect(reset.operation).toEqual(limited.operation);
-    expect(reset.baseRevisionId).toBe("rev-9");
+  it("drops the changes and the conflict when the latest is loaded, but keeps the wait for the request limit", () => {
+    const failed = (code: "CONFLICT" | "RATE_LIMITED") =>
+      editorReducer(edited(), { type: "build-failed", prompt: "perfumes", failure: { kind: "gateway", error: { code, retryAfter: 60 } }, now: 0 });
+    const reloaded = editorReducer(failed("CONFLICT"), { type: "draft-reloaded" });
+    expect(reloaded).toEqual(start());
+    const limited = failed("RATE_LIMITED");
+    expect(editorReducer(limited, { type: "draft-reloaded" }).operation).toEqual(limited.operation);
   });
+});
+
+const request = { revisionId: "rev-old", previousId: "rev-1", undoable: true };
+
+describe("viewing an earlier version", () => {
+  it("shows a version without touching unsaved changes", () => {
+    const viewing = editorReducer(start(), { type: "view-opened", revisionId: "rev-0", snapshot: next });
+    expect(viewing.viewing).toEqual({ revisionId: "rev-0", snapshot: next });
+    expect(viewing.edit).toBeNull();
+  });
+
+  it("keeps a version that cannot be shown as a null snapshot", () => {
+    const viewing = editorReducer(start(), { type: "view-opened", revisionId: "rev-0", snapshot: null });
+    expect(viewing.viewing).toEqual({ revisionId: "rev-0", snapshot: null });
+  });
+
+  it("goes back to the draft when the view is closed, and closing twice changes nothing", () => {
+    const viewing = editorReducer(start(), { type: "view-opened", revisionId: "rev-0", snapshot: next });
+    const closed = editorReducer(viewing, { type: "view-closed" });
+    expect(closed.viewing).toBeNull();
+    expect(editorReducer(closed, { type: "view-closed" })).toBe(closed);
+  });
+
+  it("returns to the draft first when a build is requested from an earlier version", () => {
+    const viewing = editorReducer(start(), { type: "view-opened", revisionId: "rev-0", snapshot: next });
+    const building = editorReducer(viewing, { type: "build-requested", prompt: "perfumes" });
+    expect(building.viewing).toBeNull();
+    expect(building.operation).toEqual({ kind: "generating", prompt: "perfumes" });
+  });
+
+  it("drops the view when a build result arrives", () => {
+    const viewing = editorReducer(start(), { type: "view-opened", revisionId: "rev-0", snapshot: next });
+    const done = editorReducer(
+      editorReducer(viewing, { type: "build-requested", prompt: "perfumes" }),
+      { type: "build-succeeded", prompt: "perfumes", revisionId: "rev-2", summary: "Edited 1 section", usedFallback: false },
+    );
+    expect(done.viewing).toBeNull();
+  });
+
+  it("is not opened while a restore is running", () => {
+    const restoring = editorReducer(start(), { type: "restore-requested", request });
+    expect(editorReducer(restoring, { type: "view-opened", revisionId: "rev-0", snapshot: next })).toBe(restoring);
+  });
+});
+
+describe("restoring a version", () => {
+  it("starts at once and keeps the version being restored on screen until it is done", () => {
+    const viewing = editorReducer(start(), { type: "view-opened", revisionId: "rev-old", snapshot: next });
+    const restoring = editorReducer(viewing, { type: "restore-requested", request });
+    expect(restoring.transition).toEqual({ kind: "restoring", request });
+    expect(restoring.confirming).toBeNull();
+    expect(restoring.viewing).toBe(viewing.viewing);
+    expect(editorReducer(restoring, { type: "view-closed" })).toBe(restoring);
+    expect(editorReducer(restoring, { type: "restore-finished" }).viewing).toBeNull();
+  });
+
+  it("closes another version that was open when an undo starts", () => {
+    const viewing = editorReducer(start(), { type: "view-opened", revisionId: "rev-other", snapshot: next });
+    expect(editorReducer(viewing, { type: "restore-requested", request }).viewing).toBeNull();
+  });
+
+  it("asks first when there are unsaved changes, and starts after the confirmation", () => {
+    const edited = editorReducer(start(), { type: "edited", snapshot: next, saved: loaded });
+    const asked = editorReducer(edited, { type: "restore-requested", request });
+    expect(asked.transition).toBeNull();
+    expect(asked.confirming).toEqual({ kind: "restore", request });
+    const restoring = editorReducer(asked, { type: "restore-confirmed" });
+    expect(restoring.transition).toEqual({ kind: "restoring", request });
+    expect(restoring.confirming).toBeNull();
+  });
+
+  it("does nothing when the user keeps the unsaved changes", () => {
+    const edited = editorReducer(start(), { type: "edited", snapshot: next, saved: loaded });
+    const asked = editorReducer(edited, { type: "restore-requested", request });
+    const kept = editorReducer(asked, { type: "confirm-cancelled" });
+    expect(kept.confirming).toBeNull();
+    expect(kept.transition).toBeNull();
+    expect(kept.edit?.snapshot).toBe(next);
+  });
+
+  it("leaves nothing unsaved and drops the last build result when it finishes", () => {
+    const built = editorReducer(start(), {
+      type: "build-succeeded",
+      prompt: "perfumes",
+      revisionId: "rev-2",
+      summary: "Edited 1 section",
+      usedFallback: false,
+    });
+    const restoring = editorReducer(built, { type: "restore-requested", request: { ...request, previousId: "rev-2" } });
+    const done = editorReducer(restoring, { type: "restore-finished" });
+    expect(done.transition).toBeNull();
+    expect(done.outcome).toBeNull();
+    expect(isDirty(done)).toBe(false);
+  });
+
+  it("ends the transition without moving anything when the gateway refuses", () => {
+    const restoring = editorReducer(start(), { type: "restore-requested", request });
+    const failed = editorReducer(restoring, { type: "transition-failed" });
+    expect(failed.transition).toBeNull();
+    expect(editorReducer(failed, { type: "transition-failed" })).toBe(failed);
+  });
+
+  it("never runs two restores at once, even when clicked twice", () => {
+    const restoring = editorReducer(start(), { type: "restore-requested", request });
+    expect(editorReducer(restoring, { type: "restore-requested", request: { ...request, revisionId: "rev-other" } })).toBe(restoring);
+  });
+
+  it("is refused while a build runs, and a build is refused while a restore runs", () => {
+    const building = editorReducer(start(), { type: "build-requested", prompt: "uno" });
+    expect(editorReducer(building, { type: "restore-requested", request })).toBe(building);
+    const restoring = editorReducer(start(), { type: "restore-requested", request });
+    expect(editorReducer(restoring, { type: "build-requested", prompt: "dos" })).toBe(restoring);
+  });
+
+});
+
+describe("publishing", () => {
+  it("starts once and blocks a second start until it finishes", () => {
+    const publishing = editorReducer(start(), { type: "publish-started" });
+    expect(publishing.transition).toEqual({ kind: "publishing" });
+    expect(editorReducer(publishing, { type: "publish-started" })).toBe(publishing);
+    expect(editorReducer(publishing, { type: "publish-finished" }).transition).toBeNull();
+  });
+
+  it("does not start while a restore or a build runs", () => {
+    const restoring = editorReducer(start(), { type: "restore-requested", request });
+    expect(editorReducer(restoring, { type: "publish-started" })).toBe(restoring);
+    const building = editorReducer(start(), { type: "build-requested", prompt: "uno" });
+    expect(editorReducer(building, { type: "publish-started" })).toBe(building);
+  });
+
+  it("does not let a publish end a restore", () => {
+    const restoring = editorReducer(start(), { type: "restore-requested", request });
+    expect(editorReducer(restoring, { type: "publish-finished" })).toBe(restoring);
+  });
+
 });

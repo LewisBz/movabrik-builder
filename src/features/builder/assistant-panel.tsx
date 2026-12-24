@@ -30,6 +30,8 @@ export interface AssistantPanelProps {
   readonly importing: boolean;
   readonly onImport: () => void;
   readonly onSubmit: (text: string) => void;
+  // A restore or a publication is running, so a new build has to wait for it.
+  readonly blocked: boolean;
   readonly onLoadLatest: () => void;
   // The draft moved somewhere else while this editor holds unsaved changes, so the user has to choose.
   readonly changedElsewhere: boolean;
@@ -72,7 +74,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
   function sendFromKeyboard(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
-    if (!generating && !waiting) submit(prompt);
+    if (!generating && !waiting && !props.blocked) submit(prompt);
   }
 
   const status =
@@ -122,7 +124,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
   );
 
   const send = (
-    <Button size={hasBuilt ? "md" : "lg"} loading={generating} disabled={generating || waiting} onClick={() => submit(prompt)}>
+    <Button size={hasBuilt ? "md" : "lg"} loading={generating} disabled={generating || waiting || props.blocked} onClick={() => submit(prompt)}>
       {hasBuilt ? "Apply changes" : "Build my store"}
     </Button>
   );
@@ -130,7 +132,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
   return (
     <section
       aria-label="Assistant"
-      className={`flex min-h-0 flex-col border-border bg-surface lg:border-r ${hasBuilt ? "overflow-hidden" : "overflow-y-auto"} ${className}`}
+      className={`flex min-h-0 flex-col bg-surface ${hasBuilt ? "overflow-hidden" : "overflow-y-auto"} ${className}`}
     >
       {outcome !== null ? (
         // A new result starts again at the top.

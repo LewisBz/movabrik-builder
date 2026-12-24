@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { Button, ButtonLink, UserIcon } from "@/components/ui";
+import { useId, useState } from "react";
+import { Button, ButtonLink, UserIcon, useDisclosure } from "@/components/ui";
 import { ROUTES } from "@/config/routes";
 import { useSession } from "@/features/auth/session-provider";
 import { isSignedIn } from "@/features/auth/session-state";
@@ -9,29 +9,9 @@ import { isSignedIn } from "@/features/auth/session-state";
 // A disclosure with the account and sign out. Escape or a press outside closes it and returns focus to the trigger.
 export function AccountMenu({ storeName }: { readonly storeName: string }) {
   const { state, signOut } = useSession();
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, root, trigger } = useDisclosure();
   const [failed, setFailed] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      trigger.current?.focus();
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
 
   if (!isSignedIn(state)) return null;
   const isDemo = state.status === "demo";

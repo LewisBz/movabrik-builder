@@ -32,6 +32,9 @@ export function Dialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<Element | null>(null);
+  // False until a new click sequence starts inside the dialog: until then a second click still belongs to the
+  // double click that opened it, wherever it lands.
+  const ownClicksRef = useRef(false);
   const openRef = useRef(open);
   const dismissibleRef = useRef(dismissible);
   const onCloseRef = useRef(onClose);
@@ -72,6 +75,7 @@ export function Dialog({
 
     if (open && !dialog.hasAttribute("open")) {
       openerRef.current = document.activeElement;
+      ownClicksRef.current = false;
       dialog.showModal();
       const first =
         dialog.querySelector<HTMLElement>("[data-autofocus]") ??
@@ -83,6 +87,16 @@ export function Dialog({
     }
   }, [open]);
 
+  const handleMouseDown = (event: MouseEvent<HTMLDialogElement>) => {
+    if (event.detail <= 1) ownClicksRef.current = true;
+  };
+
+  const ignoreOpeningClicks = (event: MouseEvent<HTMLDialogElement>) => {
+    if (event.detail <= 1 || ownClicksRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   const handleBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
     if (dismissible && event.target === event.currentTarget) onClose();
   };
@@ -92,6 +106,8 @@ export function Dialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
+      onMouseDownCapture={handleMouseDown}
+      onClickCapture={ignoreOpeningClicks}
       onClick={handleBackdropClick}
       className={cn(
         "m-auto w-[calc(100%-2rem)] max-w-lg rounded-card border border-border bg-surface p-0 text-fg shadow-overlay",

@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Button } from "./button";
 import { cn } from "./cn";
 import { IconButton } from "./icon-button";
 import { AlertIcon, CheckIcon, CloseIcon } from "./icons";
@@ -22,6 +23,8 @@ export type ToastOptions = {
   description?: ReactNode;
   // Milliseconds. Errors have no default duration and stay until dismissed.
   duration?: number;
+  // One action next to the text, such as "Undo". Choosing it also dismisses the toast.
+  action?: { readonly label: string; readonly onClick: () => void };
 };
 
 type ToastRecord = ToastOptions & { id: number; tone: ToastTone };
@@ -119,6 +122,20 @@ function ToastView({ toast, onDismiss }: Readonly<{ toast: ToastRecord; onDismis
       <div className="flex min-w-0 flex-1 flex-col gap-1 wrap-break-word">
         <p className="text-base font-medium text-fg">{toast.title}</p>
         {toast.description ? <p className="text-sm text-fg-muted">{toast.description}</p> : null}
+        {toast.action ? (
+          <div className="pt-1">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                toast.action?.onClick();
+                onDismiss(toast.id);
+              }}
+            >
+              {toast.action.label}
+            </Button>
+          </div>
+        ) : null}
       </div>
       {/* As tall as one title line, so the larger button stays centred on it, touch size included. */}
       <div className="-mr-1 flex h-6 items-center">
