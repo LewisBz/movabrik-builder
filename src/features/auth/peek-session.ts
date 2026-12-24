@@ -7,8 +7,8 @@ import { MOCK_STORAGE_KEY } from "@/mocks/storage-key";
 // Null when it cannot be told from here, and the caller asks the gateway instead.
 export async function peekSession(): Promise<boolean | null> {
   if (isAmplifySource()) {
-    const result = await createHttpGateway().getSession();
-    return result.ok && result.data !== null;
+    if (recent === null || Date.now() - recent.at > SHARED_MS) recent = { at: Date.now(), answer: askServer() };
+    return recent.answer;
   }
   if (!isSimulatedSource()) return null;
   try {
@@ -20,4 +20,14 @@ export async function peekSession(): Promise<boolean | null> {
     // Storage is blocked, or holds something else: the gateway knows what it does then.
     return null;
   }
+}
+
+// A page has several of these buttons, and each one looks again when the visitor points at it. They share one answer
+// for a few seconds, so the server is asked once.
+const SHARED_MS = 10_000;
+let recent: { readonly at: number; readonly answer: Promise<boolean> } | null = null;
+
+async function askServer(): Promise<boolean> {
+  const result = await createHttpGateway().getSession();
+  return result.ok && result.data !== null;
 }
