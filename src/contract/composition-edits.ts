@@ -93,15 +93,15 @@ export function editComposition(props: CompositionProps, edit: CompositionEdit):
   const index = layers.findIndex(({ id }) => id === edit.id);
   const layer = layers[index];
   if (layer === undefined) return { ok: false, reason: "missing" };
-  const replace = (next: object) => commit({ ...props, layers: layers.with(index, next as Layer) });
+  const replace = (next: object) => commit({ ...props, layers: splice(layers, index, 1, next as Layer) });
 
   switch (edit.op) {
     case "removeLayer":
-      return commit({ ...props, layers: layers.toSpliced(index, 1) });
+      return commit({ ...props, layers: splice(layers, index, 1) });
     case "duplicateLayer": {
       const { at } = layer;
       const copy: Layer = { ...layer, id: nextLayerId(layers, layer.kind), at: insideGrid({ ...at, col: at.col + 1, row: at.row + 1 }) };
-      return commit({ ...props, layers: layers.toSpliced(index + 1, 0, copy) });
+      return commit({ ...props, layers: splice(layers, index + 1, 0, copy) });
     }
     case "moveLayer":
       return replace({ ...layer, at: insideGrid({ ...layer.at, col: edit.col, row: edit.row }) });
@@ -109,7 +109,7 @@ export function editComposition(props: CompositionProps, edit: CompositionEdit):
       return replace({ ...layer, at: cutToGrid(edit.at) });
     case "restackLayer": {
       const target = { front: layers.length - 1, forward: index + 1, backward: Math.max(0, index - 1), back: 0 }[edit.to];
-      return commit({ ...props, layers: layers.toSpliced(index, 1).toSpliced(target, 0, layer) });
+      return commit({ ...props, layers: splice(splice(layers, index, 1), target, 0, layer) });
     }
     case "setLayerText":
       return replace({ ...layer, text: edit.text });
@@ -137,6 +137,11 @@ function commit(props: CompositionProps): CompositionEditResult {
   if (checked.success) return { ok: true, props: checked.data };
   const empty = checked.error.issues.some(({ path }) => path.length === 1 && path[0] === "layers");
   return { ok: false, reason: empty ? "empty" : "invalid" };
+}
+
+// Array.prototype.toSpliced, which Firefox has only since version 115.
+function splice(layers: readonly Layer[], start: number, removed: number, ...added: Layer[]): Layer[] {
+  return [...layers.slice(0, start), ...added, ...layers.slice(start + removed)];
 }
 
 // Keeps the size and moves the layer back inside.
