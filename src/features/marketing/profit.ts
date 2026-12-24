@@ -1,4 +1,6 @@
-import { formatMoney, marginRatio, profit, type Product } from "@/contract";
+import type { Product } from "@/contract";
+// The money helpers come from their own module, so the landing page does not load the whole contract.
+import { formatMoney, marginRatio, profit } from "@/contract/money";
 
 export interface ProfitRow {
   readonly id: string;

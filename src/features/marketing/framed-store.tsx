@@ -1,4 +1,4 @@
-import { toPublicProduct } from "@/contract";
+import { toStorefrontProduct } from "./public-product";
 import { StorePreview } from "@/features/store-preview/store-preview";
 import type { ExampleStore } from "./examples";
 
@@ -8,7 +8,7 @@ export function FramedStore({ example, className = "" }: { readonly example: Exa
     <StorePreview
       snapshot={example.snapshot}
       store={example.store}
-      products={example.products.map(toPublicProduct)}
+      products={example.products.map(toStorefrontProduct)}
       device="responsive"
       fit="clip"
       className={className}

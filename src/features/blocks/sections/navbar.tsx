@@ -1,7 +1,7 @@
 import { DisclosureMenu } from "../client/disclosure-menu";
 import type { BlockProps, PropsOf } from "../block-context";
 import { STORE_COPY } from "../copy";
-import { GUTTER, LINK } from "./styles";
+import { CONTENT, GUTTER, LINK } from "./styles";
 
 type NavbarProps = PropsOf<"Navbar">;
 
@@ -13,7 +13,7 @@ export function Navbar({ props, ctx }: BlockProps<NavbarProps>) {
 
   return (
     <header className="@container border-b border-(--store-divider) bg-(--store-background)">
-      <div className={`flex items-center justify-between gap-4 ${GUTTER} py-4 @min-[34rem]:flex-wrap @min-[34rem]:items-baseline @min-[34rem]:gap-y-2`}>
+      <div className={`flex items-center justify-between gap-4 ${CONTENT} ${GUTTER} py-4 @min-[34rem]:flex-wrap @min-[34rem]:items-baseline @min-[34rem]:gap-y-2`}>
         <Name
           className="min-w-0 wrap-anywhere @min-[34rem]:flex-[1_0_14rem]"
           style={{ fontFamily: "var(--store-heading-font)", fontSize: "var(--store-size-h3)", lineHeight: 1.2 }}
