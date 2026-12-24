@@ -30,6 +30,14 @@ export function InfoIcon(props: IconProps) {
   );
 }
 
+export function GripIcon(props: IconProps) {
+  return (
+    <Icon strokeWidth={2.5} {...props}>
+      <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
+    </Icon>
+  );
+}
+
 export function EyeOffIcon(props: IconProps) {
   return (
     <Icon {...props}>

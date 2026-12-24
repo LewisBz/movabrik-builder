@@ -1,7 +1,11 @@
+import { REFUSED_ERROR } from "@/config/refused";
 import type { GatewayOperation, Result, StorefrontGateway } from "@/contract";
 
 // Amplify ends a request after 60 seconds, so an answer that takes longer will not come.
 export const HTTP_TIMEOUT_MS = 65_000;
+
+// The operations that send words someone typed. Only there can the firewall object to a text.
+const SENDS_TEXT: ReadonlySet<GatewayOperation> = new Set(["signUp", "createStore", "updateStoreSettings", "generateStore", "saveRevision", "createOrder"]);
 
 export type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -22,7 +26,8 @@ export function createHttpGateway(send: Fetcher = (url, init) => fetch(url, init
       return { ok: false, error: { code: "NETWORK" } };
     }
     const body: unknown = await response.json().catch(() => null);
-    return isResult<T>(body) ? body : { ok: false, error: { code: "UNKNOWN" } };
+    if (isResult<T>(body)) return body;
+    return { ok: false, error: response.status === 403 && SENDS_TEXT.has(operation) ? REFUSED_ERROR : { code: "UNKNOWN" } };
   }
 
   return {

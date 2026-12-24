@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowDownIcon, ArrowUpIcon, Button, ChevronDownIcon, IconButton, Notice, PlusIcon, TrashIcon } from "@/components/ui";
+import { ArrowDownIcon, ArrowUpIcon, Button, ChevronDownIcon, GripIcon, IconButton, Notice, PlusIcon, TrashIcon } from "@/components/ui";
 import { BLOCK_REGISTRY } from "@/features/blocks/block-registry";
 import { SECTION_LABELS } from "@/features/blocks/section-labels";
 import { MAX_SECTIONS, SECTION_TYPES, type Product, type Section, type SectionType, type StoreSnapshot } from "@/contract";
@@ -11,7 +11,18 @@ import { SectionForm, type FormContext } from "./section-form";
 import { fieldLabel } from "./section-form-copy";
 import { MANUAL_EDITS_COPY } from "./manual-edits-copy";
 import { SECTIONS_COPY } from "./sections-copy";
-import { addBlockedReason, addSection, moveBlockedReason, moveSection, nextSectionId, sectionHint, type Direction } from "./manual-edits";
+import {
+  addBlockedReason,
+  addSection,
+  movableRange,
+  moveBlockedReason,
+  moveSection,
+  moveSectionTo,
+  nextSectionId,
+  sectionHint,
+  type Direction,
+} from "./manual-edits";
+import { useSectionDrag } from "./use-section-drag";
 import { fieldProblemText, type InvalidDraft } from "./field-rules";
 
 export interface SectionsPanelProps extends Omit<FormContext, "snapshot" | "products" | "currency"> {
@@ -78,6 +89,26 @@ export function SectionsPanel(props: SectionsPanelProps) {
     pendingFocus.current = `${section.id}:${direction < 0 ? "up" : "down"}`;
     announce((lang) => SECTIONS_COPY[lang].moved(SECTION_LABELS[lang][section.type], index + direction + 1, snapshot.sections.length));
   }
+
+  // Dropped where the pointer left it. The arrows do the same one place at a time, without a pointer.
+  function drop(id: string, place: number) {
+    const section = snapshot.sections.find((item) => item.id === id);
+    if (section === undefined) return;
+    const result = props.edit((current) => moveSectionTo(current, id, place, productIds, language));
+    if (!result.ok) {
+      refuse(() => result.reason);
+      return;
+    }
+    setRefusal(null);
+    announce((lang) => SECTIONS_COPY[lang].moved(SECTION_LABELS[lang][section.type], place + 1, snapshot.sections.length));
+  }
+
+  const drag = useSectionDrag({
+    ids: snapshot.sections.map((section) => section.id),
+    range: movableRange(snapshot),
+    enabled: !locked,
+    onDrop: drop,
+  });
 
   function refuse(say: Say) {
     setRefusal(() => say);
@@ -158,19 +189,41 @@ export function SectionsPanel(props: SectionsPanelProps) {
               <p className="text-sm text-fg-muted">{copy.chooseHint}</p>
             </div>
             <ol className="flex flex-col gap-2">
-              {snapshot.sections.map((section) => {
+              {snapshot.sections.map((section, index) => {
                 const label = names[section.type];
                 // The Navbar and the Footer never move, so they offer no arrows at all.
                 const fixed = BLOCK_REGISTRY[section.type].placement !== "any";
                 const hint = sectionHint(section).trim();
                 const needsFix = invalid.some((draft) => draft.sectionId === section.id);
                 return (
-                  <li key={section.id} className="flex items-center gap-1 rounded-card border border-border bg-surface p-1 hover:border-border-strong">
+                  <li
+                    key={section.id}
+                    ref={drag.row(section.id)}
+                    style={drag.styleOf(index)}
+                    className={`flex items-center gap-1 rounded-card border bg-surface p-1 ${
+                      drag.draggedId === section.id ? "relative z-10 border-ink shadow-float" : "border-border hover:border-border-strong"
+                    }`}
+                  >
+                    {/* For the pointer only: the arrows beside it are what a keyboard and a screen reader use. */}
+                    {fixed ? (
+                      <span className="w-6 shrink-0" />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        title={copy.drag}
+                        {...drag.handle(section.id)}
+                        className={`flex min-h-11 w-6 shrink-0 touch-none items-center justify-center rounded-control text-fg-subtle select-none pointer-coarse:w-8 ${
+                          locked ? "opacity-35" : drag.draggedId === null ? "cursor-grab hover:text-fg" : "cursor-grabbing text-fg"
+                        }`}
+                      >
+                        <GripIcon className="size-4" />
+                      </span>
+                    )}
                     <button
                       ref={(element) => setButton(buttons.current, `${section.id}:open`, element)}
                       type="button"
                       onClick={() => onSelect(section.id)}
-                      className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center rounded-control px-2 py-1 text-left"
+                      className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center rounded-control px-1 py-1 text-left"
                     >
                       <span className="text-sm font-medium text-fg">{label}</span>
                       <span className={`line-clamp-2 w-full text-sm break-words ${needsFix ? "text-warning-text" : "text-fg-muted"}`}>

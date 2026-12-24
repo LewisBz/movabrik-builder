@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { REFUSED_ERROR } from "@/config/refused";
 import { classifyOrderFailure } from "./order-failure";
 import {
   clearDraft,
@@ -14,11 +15,12 @@ import { emptyCustomerDraft } from "./customer-form";
 
 describe("order failures", () => {
   it("maps each gateway code to what the form shows", () => {
-    expect(classifyOrderFailure("NETWORK")).toBe("NETWORK");
-    expect(classifyOrderFailure("VALIDATION")).toBe("VALIDATION");
-    expect(classifyOrderFailure("NOT_FOUND")).toBe("NOT_FOUND");
-    expect(classifyOrderFailure("UNKNOWN")).toBe("UNKNOWN");
-    expect(classifyOrderFailure("RATE_LIMITED")).toBe("UNKNOWN");
+    expect(classifyOrderFailure({ code: "NETWORK" })).toBe("NETWORK");
+    expect(classifyOrderFailure({ code: "VALIDATION" })).toBe("VALIDATION");
+    expect(classifyOrderFailure({ code: "NOT_FOUND" })).toBe("NOT_FOUND");
+    expect(classifyOrderFailure(REFUSED_ERROR)).toBe("REFUSED");
+    expect(classifyOrderFailure({ code: "UNKNOWN" })).toBe("UNKNOWN");
+    expect(classifyOrderFailure({ code: "RATE_LIMITED" })).toBe("UNKNOWN");
   });
 });
 

@@ -32,6 +32,7 @@ export interface CheckoutCopy {
   readonly networkError: string;
   readonly validationError: string;
   readonly notFoundError: string;
+  readonly refusedError: string;
   readonly unknownError: string;
   readonly removedNotice: (count: number) => string;
   readonly pricesNotice: string;
@@ -84,6 +85,7 @@ export const CHECKOUT_COPY = {
       "The connection failed. Send the order again without changing it: if the store already has it, it will not be repeated.",
     validationError: "A product in your cart is no longer available. We refreshed your cart, so check it before you order.",
     notFoundError: "This store is no longer taking orders.",
+    refusedError: "The security filter blocked your details. Remove symbols such as < and >, or web addresses, then try again.",
     unknownError: "Something went wrong. Your details are still here. Try again.",
     removedNotice: (count) =>
       count === 1
@@ -137,6 +139,7 @@ export const CHECKOUT_COPY = {
       "Falló la conexión. Envía el pedido otra vez sin cambiarlo: si la tienda ya lo tiene, no se repetirá.",
     validationError: "Un producto de tu carrito ya no está disponible. Actualizamos tu carrito; revísalo antes de pedir.",
     notFoundError: "Esta tienda ya no recibe pedidos.",
+    refusedError: "El filtro de seguridad bloqueó tus datos. Quita símbolos como < y >, o direcciones web, e inténtalo de nuevo.",
     unknownError: "Algo salió mal. Tus datos siguen aquí. Inténtalo de nuevo.",
     removedNotice: (count) =>
       count === 1

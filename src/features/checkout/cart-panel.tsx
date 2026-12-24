@@ -146,7 +146,7 @@ export function CartPanel({ slug, language, store, products, lines, notice, onCl
       });
       return;
     }
-    const failure = classifyOrderFailure(response.error.code);
+    const failure = classifyOrderFailure(response.error);
     if (failure === "VALIDATION") {
       const fresh = await settle(() => gateway.getPublishedStore(slug));
       if (fresh.ok) onProductsRefreshed(fresh.data.products);
@@ -158,6 +158,7 @@ export function CartPanel({ slug, language, store, products, lines, notice, onCl
     if (failure === "NETWORK") return copy.networkError;
     if (failure === "VALIDATION") return copy.validationError;
     if (failure === "NOT_FOUND") return copy.notFoundError;
+    if (failure === "REFUSED") return copy.refusedError;
     return copy.unknownError;
   };
 

@@ -1,3 +1,5 @@
+import { describeError } from "@/config/errors";
+import { wasRefused } from "@/config/refused";
 import { LIMITS, type ErrorCode } from "@/contract";
 import { defineCopy } from "@/i18n/copy";
 import type { Language } from "@/i18n/language";
@@ -65,6 +67,10 @@ export function describeFailure(failure: GenerationFailure, secondsLeft = 0, lan
   const copy = FAILURE_COPY[language];
   if (failure.kind === "invalid-output") {
     return { title: copy.invalidTitle, text: copy.invalidText, action: "retry" };
+  }
+  if (wasRefused(failure.error)) {
+    const { title, action: text } = describeError(failure.error, language);
+    return { title, text, action: "retry" };
   }
   return describeCode(failure.error.code, secondsLeft, language);
 }

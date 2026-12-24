@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, ConfirmDialog, Dialog, Field, Input, Notice } from "@/components/ui";
+import { wasRefused } from "@/config/refused";
 import { LIMITS, type Result } from "@/contract";
 import { useLanguage } from "@/i18n/language-context";
 import { checkText } from "./field-rules";
@@ -26,7 +27,7 @@ export interface SaveVersionProps {
   readonly onSettled: () => void;
 }
 
-type Problem = { readonly kind: "conflict" } | { readonly kind: "failed" } | null;
+type Problem = { readonly kind: "conflict" } | { readonly kind: "failed"; readonly refused: boolean } | null;
 
 // The save controls of the top bar, there only while something is unsaved. Save version opens a dialog with an
 // optional note; Discard changes asks first. A narrow screen shows the first word of each.
@@ -61,7 +62,7 @@ export function SaveVersion(props: SaveVersionProps) {
       onSettled();
       return;
     }
-    setProblem(result.error.code === "CONFLICT" ? { kind: "conflict" } : { kind: "failed" });
+    setProblem(result.error.code === "CONFLICT" ? { kind: "conflict" } : { kind: "failed", refused: wasRefused(result.error) });
   }
 
   return (
@@ -134,7 +135,7 @@ export function SaveVersion(props: SaveVersionProps) {
           ) : null}
           {problem?.kind === "failed" ? (
             <Notice tone="danger" title={copy.failedTitle}>
-              <p>{copy.failedText}</p>
+              <p>{problem.refused ? copy.refusedText : copy.failedText}</p>
               <div className="mt-3">
                 <Button size="sm" variant="secondary" onClick={() => void run(onSave)} disabled={disabled}>
                   {copy.tryAgain}
