@@ -23,7 +23,7 @@ export interface ProductTableProps {
 // On a wide screen this is a table with fixed columns, so that opening an editor moves none of them. On a phone
 // each row stacks into a grid: the product and its cost on top, then price, profit and margin in one line.
 const ROW_LAYOUT =
-  "grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)] gap-x-2 py-3 " +
+  "grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)] gap-x-2 gap-y-2 py-3 " +
   "[grid-template-areas:'prod_prod_cost'_'price_profit_margin'] md:table-row md:[grid-template-areas:none] md:[&>*]:border-b md:[&>*]:border-border";
 
 const HEAD_CELL = "sticky top-0 z-10 border-b border-border-strong bg-canvas px-3 py-2 font-medium";

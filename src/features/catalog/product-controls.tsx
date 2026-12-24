@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { Button, Checkbox, Dialog, EmptyState, Field, Input, Notice, Select, useDisclosure } from "@/components/ui";
+import { Button, Checkbox, Dialog, EmptyState, Field, InfoIcon, Input, Notice, Select, useDisclosure } from "@/components/ui";
 import { describeError } from "@/config/errors";
 import type { GatewayError } from "@/contract";
 import { formatPercent } from "@/features/profit/profit-summary";
@@ -88,12 +88,12 @@ function Help({ published }: { readonly published: boolean }) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex size-10 items-center justify-center rounded-control border border-border-strong bg-surface text-sm font-semibold text-fg hover:bg-surface-sunken pointer-coarse:size-11"
+        className="inline-flex size-9 items-center justify-center rounded-control text-fg-muted pressable hover:bg-surface-sunken hover:text-fg pointer-coarse:size-11"
       >
-        ?
+        <InfoIcon aria-hidden="true" className="size-5" />
       </button>
       {open ? (
-        <div id={panelId} className="absolute right-0 z-20 mt-2 flex w-72 flex-col gap-3 rounded-card border border-border bg-surface p-4 text-sm text-fg-muted shadow-float">
+        <div id={panelId} className="absolute right-0 z-20 mt-2 flex w-72 origin-top-right flex-col gap-3 rounded-card panel-in border border-border bg-surface p-4 text-sm text-fg-muted shadow-float">
           <p>Margin is the part of each price you keep after the supplier cost: (price − cost) ÷ price.</p>
           <p>Average margin is the total profit divided by the total price of the priced products.</p>
           <p>Prices are not part of versions, so restoring a version keeps the current prices.</p>

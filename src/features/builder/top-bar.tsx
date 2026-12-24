@@ -15,9 +15,9 @@ const DEVICES: readonly { readonly value: DeviceChoice; readonly label: string; 
 ];
 
 const SEGMENT =
-  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-control px-3 text-sm font-medium transition-colors duration-fast ease-out pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+  "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-control border px-3 text-sm font-medium transition-colors duration-fast ease-out pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
-const segment = (pressed: boolean) => `${SEGMENT} ${pressed ? "bg-ink text-on-ink" : "text-fg-muted hover:bg-surface-sunken hover:text-fg"}`;
+const segment = (pressed: boolean) => `${SEGMENT} ${pressed ? "border-ink bg-surface text-fg" : "border-transparent text-fg-muted hover:text-fg"}`;
 
 // One bar for the whole editor: the title, the state of the draft and the actions on it. On a narrow screen the
 // size switch floats over the preview, above the bottom bar.
@@ -50,7 +50,7 @@ export function TopBar({
       <div
         role="group"
         aria-label="Preview size"
-        className={`inline-flex rounded-control border border-border-strong bg-surface p-0.5 max-lg:fixed max-lg:bottom-[4.5rem] max-lg:left-1/2 max-lg:z-20 max-lg:-translate-x-1/2 max-lg:shadow-float lg:ml-auto ${
+        className={`inline-flex rounded-[8px] bg-surface-sunken p-0.5 max-lg:fixed max-lg:bottom-[4.5rem] max-lg:left-1/2 max-lg:z-20 max-lg:-translate-x-1/2 max-lg:shadow-float lg:ml-auto ${
           previewShown ? "" : "max-lg:hidden"
         }`}
       >

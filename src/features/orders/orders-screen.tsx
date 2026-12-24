@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Button, ButtonLink, EmptyState, ErrorState, Input, Notice, Skeleton, cn } from "@/components/ui";
+import { Button, ButtonLink, EmptyState, ErrorState, Input, Notice, TableSkeleton, choiceClassName, cn } from "@/components/ui";
 import { describeError } from "@/config/errors";
 import { ROUTES } from "@/config/routes";
 import type { Order, Store } from "@/contract";
@@ -275,15 +275,15 @@ function OrdersWorkspace({ store }: { readonly store: Store }) {
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div role="group" aria-label="Period" className="flex flex-wrap gap-1">
                 {PERIODS.map((period) => (
-                  <Button
+                  <button
                     key={period}
-                    variant={address.period === period ? "primary" : "secondary"}
-                    size="sm"
+                    type="button"
                     aria-pressed={address.period === period}
                     onClick={() => choosePeriod(period)}
+                    className={choiceClassName(address.period === period)}
                   >
                     {PERIOD_LABELS[period]}
-                  </Button>
+                  </button>
                 ))}
               </div>
               <div className="md:w-72">
@@ -448,9 +448,6 @@ function Figure({ label, children }: { readonly label: string; readonly children
 
 function OrdersLoading() {
   return (
-    <div role="status" aria-label="Loading orders" className="flex flex-col gap-3">
-      <Skeleton className="h-16" />
-      <Skeleton className="h-64" />
-    </div>
+    <TableSkeleton label="Loading orders" />
   );
 }

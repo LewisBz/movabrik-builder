@@ -120,10 +120,15 @@ export function AssistantPanel(props: AssistantPanelProps) {
 
   const featured = <FeaturedNotice {...featuredProblems(snapshot, products)} />;
 
+  // The last request is already shown with its result.
+  const earlier = history.filter((request) => request !== outcome?.prompt);
   const suggestions = (
     <>
-      <RequestList id="examples-title" title="Try an example" items={REQUEST_EXAMPLES.map((example) => example.text)} disabled={generating} onPick={fill} boxed />
-      {history.length > 0 ? <RequestList id="history-title" title="Recent requests" items={history} disabled={generating} onPick={fill} /> : null}
+      {/* Examples help to start. After the first build they would only push the result out of view. */}
+      {hasBuilt ? null : (
+        <RequestList id="examples-title" title="Try an example" items={REQUEST_EXAMPLES.map((example) => example.text)} disabled={generating} onPick={fill} boxed />
+      )}
+      {earlier.length > 0 ? <RequestList id="history-title" title="Earlier requests" items={earlier} disabled={generating} onPick={fill} /> : null}
     </>
   );
 
@@ -231,7 +236,7 @@ function RequestList({
       <h2 id={id} className="text-sm font-semibold text-fg">
         {title}
       </h2>
-      <ul className="flex flex-col gap-2">
+      <ul className={`flex flex-col gap-2 ${boxed ? "" : "-mx-3"}`}>
         {items.map((item) => (
           <li key={item}>
             <button

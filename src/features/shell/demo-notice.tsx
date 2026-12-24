@@ -21,10 +21,10 @@ export function dismissDemoNotice(): void {
 }
 
 // One line. The account menu says the same, so dismissing it loses nothing.
-export function DemoNotice({ onDismiss }: { readonly onDismiss: () => void }) {
+export function DemoNotice({ fullBleed, onDismiss }: { readonly fullBleed: boolean; readonly onDismiss: () => void }) {
   return (
     <div className="shrink-0 border-b border-border bg-accent-subtle">
-      <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 text-xs text-fg sm:px-6 sm:py-0.5 sm:text-sm">
+      <div className={`flex items-center gap-2 px-4 text-xs text-fg sm:px-6 sm:py-0.5 sm:text-sm ${fullBleed ? "" : "mx-auto max-w-6xl"}`}>
         <p className="min-w-0 flex-1">
           <span className="sm:hidden">Demo. Only in this browser.</span>
           <span className="max-sm:hidden">Only this browser can open this demo. An account starts with a new store.</span>

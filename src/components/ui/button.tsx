@@ -9,6 +9,8 @@ export type ButtonProps = ComponentPropsWithRef<"button"> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
+  // What the button says while it works. Its room is kept from the start, so the button never changes size.
+  loadingLabel?: string;
   icon?: ReactNode;
 };
 
@@ -16,6 +18,7 @@ export function Button({
   variant = "primary",
   size = "md",
   loading = false,
+  loadingLabel,
   icon,
   className,
   type = "button",
@@ -45,13 +48,25 @@ export function Button({
       })}
     >
       {loading ? (
-        <span className="absolute inset-0 flex items-center justify-center">
-          <Spinner label="Loading" />
+        <span className="absolute inset-0 flex items-center justify-center gap-2">
+          <Spinner label={loadingLabel === undefined ? "Loading" : ""} />
+          {loadingLabel}
         </span>
       ) : null}
-      <span className={cn("inline-flex items-center gap-2", loading && "opacity-0")}>
-        {icon}
-        {children}
+      <span className="grid justify-items-center">
+        <span
+          aria-hidden={(loading && loadingLabel !== undefined) || undefined}
+          className={cn("col-start-1 row-start-1 inline-flex items-center gap-2", loading && "opacity-0")}
+        >
+          {icon}
+          {children}
+        </span>
+        {loadingLabel === undefined || loading ? null : (
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 inline-flex h-0 gap-2 overflow-hidden">
+            <span className="w-5" />
+            {loadingLabel}
+          </span>
+        )}
       </span>
     </button>
   );

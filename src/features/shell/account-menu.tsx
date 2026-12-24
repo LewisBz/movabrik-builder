@@ -31,13 +31,13 @@ export function AccountMenu({ storeName }: { readonly storeName: string }) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-control border border-border-strong bg-surface text-sm font-medium text-fg hover:bg-surface-sunken sm:px-3 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-control border border-border-strong bg-surface text-sm font-medium text-fg pressable hover:bg-surface-sunken sm:px-3 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
         <UserIcon className="sm:hidden" />
         <span className="max-sm:sr-only">Account</span>
       </button>
       {open ? (
-        <div id={panelId} className="absolute right-0 z-20 mt-2 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-4 rounded-card border border-border bg-surface p-4 shadow-float">
+        <div id={panelId} className="absolute right-0 z-20 mt-2 flex w-72 max-w-[calc(100vw-2rem)] origin-top-right flex-col gap-4 rounded-card panel-in border border-border bg-surface p-4 shadow-float">
           <p className="text-sm font-medium break-words text-fg md:hidden">{storeName}</p>
           <p className="text-sm text-fg-muted">
             {isDemo ? "Demo account. Only this browser can open it." : <>Signed in as <span className="break-all font-medium text-fg">{state.session.email}</span></>}

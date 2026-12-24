@@ -129,7 +129,7 @@ function ToastView({ toast, onDismiss }: Readonly<{ toast: ToastRecord; onDismis
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
       }}
-      className="pointer-events-auto flex w-full gap-3 rounded-card border border-border bg-surface p-4 shadow-float motion-safe:animate-toast-in"
+      className="pointer-events-auto flex w-full gap-3 rounded-card border border-border bg-surface p-4 shadow-float message-in"
     >
       <Icon aria-hidden="true" className={cn("mt-0.5 size-5", iconClass[toast.tone])} />
       <div className="flex min-w-0 flex-1 flex-col gap-1 wrap-break-word">

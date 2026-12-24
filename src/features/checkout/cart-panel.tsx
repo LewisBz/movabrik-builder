@@ -5,7 +5,7 @@ import { AssetImage } from "@/features/assets";
 import { formatMoney, type Customer, type Language, type OrderReceipt, type PublicProduct, type PublicStore } from "@/contract";
 import { settle } from "@/features/gateway/hooks";
 import { useGateway } from "@/features/gateway/gateway-context";
-import { AlertIcon, CashIcon, CloseIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { AlertIcon, CashIcon, CloseIcon, PlusIcon } from "@/components/ui/icons";
 import { cartSummary, changeQuantity, removeFromCart, type CartLine, type CartRow } from "./cart-model";
 import { cartStore } from "./cart-store";
 import { CHECKOUT_COPY } from "./checkout-copy";
@@ -202,7 +202,7 @@ export function CartPanel({ slug, language, store, products, lines, notice, onCl
                       <p className="text-sm" style={{ color: "var(--store-text-muted)" }}>
                         {money(row.unitPrice)}
                       </p>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <div className="inline-flex items-center" style={{ border: "1px solid var(--store-border)", borderRadius: "var(--store-radius-control)" }}>
                           <button type="button" aria-label={copy.decrease(row.title)} onClick={() => changeLine(row.productId, -1)} className={`flex size-11 items-center justify-center text-xl ${FOCUS}`}>
                             <span aria-hidden="true">−</span>
@@ -218,12 +218,12 @@ export function CartPanel({ slug, language, store, products, lines, notice, onCl
                             <PlusIcon aria-hidden="true" className="size-4" />
                           </button>
                         </div>
-                        <p className="font-bold tabular-nums">{money(row.lineTotal)}</p>
+                        {/* Next to the quantity, so the form below is reached sooner on a phone. */}
+                        <button type="button" aria-label={copy.remove(row.title)} onClick={() => removeLine(row.productId)} className={`inline-flex min-h-11 items-center px-1 text-sm underline underline-offset-4 ${FOCUS}`}>
+                          {copy.removeShort}
+                        </button>
+                        <p className="ml-auto font-bold tabular-nums">{money(row.lineTotal)}</p>
                       </div>
-                      <button type="button" aria-label={copy.remove(row.title)} onClick={() => removeLine(row.productId)} className={`inline-flex min-h-11 items-center gap-2 self-start text-sm underline underline-offset-4 ${FOCUS}`}>
-                        <TrashIcon aria-hidden="true" className="size-4" />
-                        {copy.removeShort}
-                      </button>
                     </div>
                   </li>
                 );
@@ -265,7 +265,7 @@ export function CartPanel({ slug, language, store, products, lines, notice, onCl
     <dialog
       ref={dialogRef}
       aria-label={copy.cartPanel}
-      className="m-0 flex h-[92dvh] max-h-none w-full max-w-none flex-col overflow-hidden border-0 p-0 backdrop:bg-black/40 md:inset-y-0 md:right-0 md:left-auto md:h-dvh md:w-[min(28rem,100vw)] md:rounded-none"
+      className="[--dialog-away:translateY(100%)] [--dialog-duration:var(--transition-duration-drawer)] md:[--dialog-away:translateX(100%)] ease-drawer! m-0 flex h-[92dvh] max-h-none w-full max-w-none flex-col overflow-hidden border-0 p-0 backdrop:bg-black/40 md:inset-y-0 md:right-0 md:left-auto md:h-dvh md:w-[min(28rem,100vw)] md:rounded-none"
       style={{
         backgroundColor: "var(--store-background)",
         color: "var(--store-text)",
@@ -275,7 +275,7 @@ export function CartPanel({ slug, language, store, products, lines, notice, onCl
         marginTop: "auto",
       }}
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-5">
+      <div className="flex min-h-0 flex-1 scroll-py-8 flex-col gap-6 overflow-y-auto p-5">
         {header}
         {body}
       </div>

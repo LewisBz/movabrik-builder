@@ -53,9 +53,6 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
           <Link href={ROUTES.builder} className="shrink-0" aria-label="Movabrik Builder, go to the builder">
             <Logo className="text-base max-sm:[&>span]:hidden" />
           </Link>
-          <p className="hidden max-w-48 min-w-0 truncate text-sm font-medium text-fg-muted lg:block" title={store.name}>
-            {store.name}
-          </p>
           <nav aria-label="Main" className="min-w-0">
             <ul className="flex overflow-x-auto sm:gap-1">
               {NAV_ITEMS.map((item) => {
@@ -65,7 +62,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                     <Link
                       href={item.href}
                       aria-current={active ? "page" : undefined}
-                      className={`inline-flex min-h-11 items-center border-b-2 px-2 text-sm font-medium whitespace-nowrap sm:min-h-10 sm:px-3 pointer-coarse:min-h-11 ${
+                      className={`inline-flex min-h-11 items-center border-b-2 px-2 text-sm font-medium whitespace-nowrap transition-colors duration-fast ease-out sm:min-h-10 sm:px-3 pointer-coarse:min-h-11 ${
                         active ? "border-accent text-fg" : "border-transparent text-fg-muted hover:text-fg"
                       }`}
                     >
@@ -77,6 +74,9 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
             </ul>
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-4">
+            <p className="hidden max-w-48 min-w-0 truncate text-sm text-fg-muted lg:block" title={store.name}>
+              {store.name}
+            </p>
             {/* The builder has its own link to the store, next to Publish. */}
             {store.publishedRevId !== null && !fullBleed ? (
               <Link
@@ -93,6 +93,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
       </header>
       {isDemo && !noticeDismissed ? (
         <DemoNotice
+          fullBleed={fullBleed}
           onDismiss={() => {
             dismissDemoNotice();
             setNoticeDismissed(true);

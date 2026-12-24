@@ -203,8 +203,20 @@ describe("first use and sending", () => {
 
     expect(screen.getByRole("button", { name: "Apply changes" })).toBeInTheDocument();
     expect(requestBox()).toHaveValue("");
-    expect(screen.getByRole("heading", { level: 2, name: "Recent requests" })).toBeInTheDocument();
     expect(screen.getAllByText(/New store ready in the preview/).length).toBeGreaterThan(0);
+  });
+
+  it("lists the requests before the last one, which is already shown with its result", async () => {
+    await renderWorkspace(await demoHarness());
+    await buildWith(PERFUME_REQUEST);
+    await screen.findByRole("heading", { level: 2, name: "Last change" });
+    expect(screen.queryByRole("heading", { name: "Earlier requests" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Try an example" })).not.toBeInTheDocument();
+
+    await userEvent.type(requestBox(), "tienda de tecnología oscura");
+    await userEvent.click(buildButton("Apply changes"));
+    const heading = await screen.findByRole("heading", { level: 2, name: "Earlier requests" });
+    expect(within(heading.closest("section") as HTMLElement).getAllByRole("button").map((item) => item.textContent)).toEqual([PERFUME_REQUEST]);
   });
 
   it("sends with Ctrl + Enter", async () => {

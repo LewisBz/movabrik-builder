@@ -137,6 +137,12 @@ export function PublishControl(props: PublishControlProps) {
 
   return (
     <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 max-lg:hidden">
+        {viewStore()}
+        <Button variant="secondary" size="sm" onClick={() => openDialog("settings")}>
+          Store settings
+        </Button>
+      </div>
       {action.kind === "published" ? (
         <span className="inline-flex min-h-8 items-center gap-1.5 px-1 text-sm font-medium text-success-text max-sm:gap-1 max-sm:px-0 max-sm:text-xs pointer-coarse:min-h-11">
           <CheckIcon aria-hidden="true" className="size-4" />
@@ -145,12 +151,6 @@ export function PublishControl(props: PublishControlProps) {
       ) : (
         mainButton()
       )}
-      <div className="flex items-center gap-2 max-lg:hidden">
-        {viewStore()}
-        <Button variant="secondary" size="sm" onClick={() => openDialog("settings")}>
-          Store settings
-        </Button>
-      </div>
       <div ref={menuRoot} className="relative lg:hidden">
         <IconButton
           ref={menuTrigger}
@@ -163,7 +163,7 @@ export function PublishControl(props: PublishControlProps) {
           onClick={() => setMenuOpen((value) => !value)}
         />
         {menuOpen ? (
-          <div id={menuId} className="absolute right-0 z-30 mt-2 flex w-64 flex-col items-stretch gap-2 rounded-card border border-border bg-surface p-3 shadow-float">
+          <div id={menuId} className="absolute right-0 z-30 mt-2 flex w-64 origin-top-right flex-col items-stretch gap-2 rounded-card panel-in border border-border bg-surface p-3 shadow-float">
             <p className="px-1 text-sm text-fg-muted">{status}</p>
             {viewStore()}
             <Button

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Button, ConfirmDialog, EmptyState, ErrorState, Notice, Skeleton, useToast } from "@/components/ui";
+import { Button, ConfirmDialog, EmptyState, ErrorState, Notice, TableSkeleton, useToast } from "@/components/ui";
 import type { Product, Store, StorefrontGateway } from "@/contract";
 import { describeError } from "@/config/errors";
 import { useCurrentStore } from "@/features/shell/current-store";
@@ -179,10 +179,7 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
     return (
       <section aria-labelledby="products-title" className="flex flex-col gap-6">
         <PageTitle />
-        <div role="status" aria-label="Loading products" className="flex flex-col gap-3">
-          <Skeleton className="h-24" />
-          <Skeleton className="h-64" />
-        </div>
+        <TableSkeleton label="Loading products" picture />
       </section>
     );
   }

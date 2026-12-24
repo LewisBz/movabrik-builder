@@ -104,8 +104,8 @@ export function VersionsPanel({ rows, error, onRetry, viewingId, onSelect }: Ver
                       data-version-row
                       aria-current={selected ? "true" : undefined}
                       onClick={() => onSelect(row)}
-                      className={`flex w-full min-w-0 flex-col gap-1.5 rounded-control border-y border-r px-3 py-2.5 text-left transition-colors duration-fast ease-out hover:bg-surface-sunken pointer-coarse:min-h-11 ${
-                        selected ? "border-l-2 border-l-accent border-y-border-strong border-r-border-strong bg-surface-sunken" : "border-l-2 border-l-transparent border-y-transparent border-r-transparent"
+                      className={`flex w-full min-w-0 flex-col gap-1.5 rounded-control border px-3 py-2.5 text-left transition-colors duration-fast ease-out hover:bg-surface-sunken pointer-coarse:min-h-11 ${
+                        selected ? "border-ink bg-surface-sunken" : "border-transparent"
                       }`}
                     >
                       {/* Time and author always on the left, the state of the version always on the right. */}

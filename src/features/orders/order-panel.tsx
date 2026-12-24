@@ -91,19 +91,19 @@ export function OrderPanel({ order, store, onClose }: OrderPanelProps) {
         <dl className="flex flex-wrap justify-between gap-x-6 gap-y-2 border-y border-border py-3 text-sm">
           <div className="flex flex-col">
             <dt className="text-xs text-fg-muted">Total</dt>
-            <dd className="font-display text-lg font-semibold tabular-nums text-fg">
+            <dd className="font-display text-base font-semibold tabular-nums text-fg">
               <Money amount={order.total} currency={store.currency} />
             </dd>
           </div>
           <div className="flex flex-col">
             <dt className="text-xs text-fg-muted">Profit</dt>
-            <dd className="font-display text-lg font-semibold">
+            <dd className="font-display text-base font-semibold">
               <ProfitValue amount={order.margin} currency={store.currency} />
             </dd>
           </div>
           <div className="flex flex-col">
             <dt className="text-xs text-fg-muted">Margin</dt>
-            <dd className={`font-display text-lg font-semibold tabular-nums ${order.margin < 0 ? "text-danger-text" : "text-success-text"}`}>
+            <dd className={`font-display text-base font-semibold tabular-nums ${order.margin < 0 ? "text-danger-text" : "text-success-text"}`}>
               {ratio === null ? "–" : formatPercent(ratio)}
             </dd>
           </div>
@@ -119,11 +119,11 @@ export function OrderPanel({ order, store, onClose }: OrderPanelProps) {
                 <span className="min-w-0 break-words text-fg">
                   {item.quantity} x {item.title}
                 </span>
-                <Money amount={item.unitPrice * item.quantity} currency={store.currency} className="font-medium text-fg" />
+                <Money amount={item.unitPrice * item.quantity} currency={store.currency} className="text-right font-medium text-fg" />
                 <span className="text-xs text-fg-muted tabular-nums">
                   <Money amount={item.unitPrice} currency={store.currency} /> each, cost <Money amount={item.unitCost} currency={store.currency} />
                 </span>
-                <span className="text-xs tabular-nums">
+                <span className="text-right text-xs tabular-nums">
                   <span className="text-fg-muted">Profit </span>
                   <ProfitValue amount={lineProfit(item)} currency={store.currency} />
                 </span>

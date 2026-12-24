@@ -58,7 +58,7 @@ export function FirstPublishDialog({
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={() => void submit()}>
+          <Button loading={busy} loadingLabel="Publishing" onClick={() => void submit()}>
             Publish store
           </Button>
         </>
@@ -144,7 +144,7 @@ export function StoreSettingsDialog({
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={() => void submit()}>
+          <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
             Save settings
           </Button>
         </>

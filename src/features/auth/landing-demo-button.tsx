@@ -89,11 +89,12 @@ export function LandingDemoButton({ size = "lg", variant = "primary", loadRuntim
         variant={variant}
         size={size}
         loading={pending}
+        loadingLabel="Starting"
         onPointerEnter={readSession}
         onFocus={readSession}
         onClick={() => void start()}
       >
-        {pending ? "Starting the demo" : "Try the demo"}
+        Try the demo
       </Button>
       {copy !== null ? (
         <p role="alert" className="text-sm text-danger-text">
