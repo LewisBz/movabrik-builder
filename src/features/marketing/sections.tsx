@@ -16,10 +16,7 @@ export function Hero() {
         Describe what you sell. Movabrik Builder turns it into a complete online store with cash on delivery and
         WhatsApp orders.
       </p>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <LandingDemoButton size="lg" />
-        <p className="text-sm text-fg-muted">No sign-up needed</p>
-      </div>
+      <LandingDemoButton size="lg" note="No sign-up needed" />
     </div>
   );
   return (

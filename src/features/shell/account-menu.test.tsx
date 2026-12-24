@@ -22,7 +22,7 @@ async function openMenu() {
     <PreferredLanguage>
       <GatewayProvider gateway={gateway}>
         <SessionProvider>
-          <AccountMenu storeName="Casa Luna" />
+          <AccountMenu storeName="Casa Luna" storeHref="/s/casa-luna" />
         </SessionProvider>
       </GatewayProvider>
     </PreferredLanguage>,
@@ -41,6 +41,7 @@ describe("language in the account menu", () => {
     expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Español" })).toHaveAttribute("aria-pressed", "true");
     expect(document.documentElement.lang).toBe("es");
+    expect(screen.getByRole("link", { name: "Ver la tienda" })).toHaveAttribute("href", "/s/casa-luna");
     // The sign-up page has an address for each language.
     expect(screen.getByRole("link", { name: "Crear una cuenta" })).toHaveAttribute("href", "/es/signup");
   });

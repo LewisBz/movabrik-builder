@@ -7,7 +7,7 @@ export function SiteHeader() {
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
-        <Link href={ROUTES.home} aria-label="Movabrik Builder, home" className="inline-block shrink-0">
+        <Link href={ROUTES.home} aria-label="Movabrik Builder, home" className="inline-flex min-h-11 min-w-11 shrink-0 items-center">
           <Logo className="text-base max-sm:[&>span]:hidden" />
         </Link>
         <nav aria-label="Account" className="flex items-center gap-2">

@@ -62,7 +62,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     <div className={fullBleed ? "flex h-dvh flex-col" : "flex min-h-full flex-1 flex-col"}>
       <header className="shrink-0 border-b border-border bg-surface">
         <div className={`flex items-center gap-x-2 px-4 sm:gap-x-4 sm:px-6 sm:py-1 lg:gap-x-6 ${fullBleed ? "w-full" : "mx-auto max-w-6xl"}`}>
-          <Link href={ROUTES.builder} className="shrink-0" aria-label={copy.logo}>
+          <Link href={ROUTES.builder} className="inline-flex min-h-11 shrink-0 items-center max-sm:min-w-9" aria-label={copy.logo}>
             <Logo className="text-base max-sm:[&>span]:hidden" />
           </Link>
           <nav aria-label={copy.nav.label} className="min-w-0">
@@ -91,15 +91,16 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
             </p>
             {/* The builder has its own link to the store, next to Publish. */}
             {store.publishedRevId !== null && !fullBleed ? (
+              // A phone has no room for it here: it is in the account menu.
               <Link
                 href={`/s/${store.slug}`}
-                className="inline-flex items-center justify-center gap-1.5 text-sm font-medium text-fg underline underline-offset-4 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                className="inline-flex min-h-9 items-center justify-center gap-1.5 text-sm font-medium text-fg underline underline-offset-4 max-sm:hidden pointer-coarse:min-h-11"
               >
-                <span className="max-sm:sr-only">{copy.viewStore}</span>
+                <span>{copy.viewStore}</span>
                 <ExternalLinkIcon className="size-4" />
               </Link>
             ) : null}
-            <AccountMenu storeName={store.name} />
+            <AccountMenu storeName={store.name} storeHref={store.publishedRevId === null ? null : `/s/${store.slug}`} />
           </div>
         </div>
       </header>

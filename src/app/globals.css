@@ -120,7 +120,8 @@
   --color-mark-soft: #c2cdc8;
 }
 
-:focus-visible {
+/* A heading takes the focus so that a screen reader starts there. It is not a control, so it draws no ring. */
+:focus-visible:not(:is(h1, h2, h3)[tabindex="-1"]) {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }

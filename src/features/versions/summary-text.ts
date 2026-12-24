@@ -16,6 +16,13 @@ const RULES: readonly (readonly [RegExp, (count: number) => string])[] = [
 
 const sections = (count: number) => (count === 1 ? "1 sección" : `${count} secciones`);
 
+// The notes the server writes by itself. The words of the merchant inside them stay as they were typed.
+export function noteText(note: string, language: Language): string {
+  if (language === "en") return note;
+  if (note === "Initial draft") return "Primer borrador";
+  return note.replace(/^Generated: /, "Petición: ");
+}
+
 export function summaryText(summary: string, language: Language): string {
   if (language === "en") return summary;
   return summary

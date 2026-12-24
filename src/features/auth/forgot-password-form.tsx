@@ -76,7 +76,7 @@ export function ForgotPasswordForm() {
         <Button type="submit" loading={pending} disabled={!ready} className={WAITING_BUTTON}>
           Send reset link
         </Button>
-        <Link href={ROUTES.login} className="text-sm font-medium text-fg underline underline-offset-4">
+        <Link href={ROUTES.login} className="inline-flex min-h-8 items-center text-sm font-medium pointer-coarse:min-h-11 text-fg underline underline-offset-4">
           Back to sign in
         </Link>
       </div>

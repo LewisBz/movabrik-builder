@@ -35,7 +35,7 @@ function PaletteSample({ palette }: { readonly palette: Palette }) {
   return (
     <span className="flex w-full flex-col gap-1.5 rounded-control p-2" style={{ backgroundColor: palette.background, color: palette.text }}>
       <span className="text-xs font-semibold">{copy.headingSample}</span>
-      <span className="flex items-center gap-2 text-[11px]">
+      <span className="flex items-center gap-2 text-xs">
         <span
           className="rounded-control px-2 py-0.5 font-medium"
           style={{ backgroundColor: palette.primary, color: readableOn(palette.primary) }}

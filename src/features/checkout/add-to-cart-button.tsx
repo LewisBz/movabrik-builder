@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { addToCart, changeQuantity, quantityOf } from "./cart-model";
 import { cartStore } from "./cart-store";
 import { CHECKOUT_COPY } from "./checkout-copy";
-import { useCartLines, useMounted } from "./use-cart";
+import { useEarlyPress } from "@/features/early-press/use-early-press";
+import { useCartLines } from "./use-cart";
 import { type Language } from "@/contract";
 
 export interface AddToCartButtonProps {
@@ -24,7 +25,6 @@ const CONTROL = {
 // The card's own button. With no quantity it says "Add to cart"; once the product is in the cart it becomes the
 // quantity with plus and minus, so the card always shows what the visitor has.
 export function AddToCartButton({ slug, language, productId, title }: AddToCartButtonProps) {
-  const mounted = useMounted();
   const lines = useCartLines(slug);
   const [announcement, setAnnouncement] = useState("");
   const addRef = useRef<HTMLButtonElement>(null);
@@ -41,8 +41,6 @@ export function AddToCartButton({ slug, language, productId, title }: AddToCartB
     (inCart ? increaseRef : addRef).current?.focus();
   }, [inCart]);
 
-  if (!mounted) return null;
-
   const add = () => {
     const result = addToCart(cartStore().read(slug), productId);
     if (result.status === "full") return setAnnouncement(copy.cartFull);
@@ -51,6 +49,8 @@ export function AddToCartButton({ slug, language, productId, title }: AddToCartB
     cartStore().write(slug, result.lines);
     setAnnouncement(copy.addedToCart(title));
   };
+
+  const early = useEarlyPress(add);
 
   const change = (delta: number) => {
     const next = changeQuantity(cartStore().read(slug), productId, delta);
@@ -65,6 +65,7 @@ export function AddToCartButton({ slug, language, productId, title }: AddToCartB
         <button
           ref={addRef}
           type="button"
+          {...early}
           onClick={add}
           className="inline-flex items-center justify-center px-5 py-2.5 outline-offset-2 forced-colors:border focus-visible:outline-2 focus-visible:outline-(--store-focus)"
           style={{ ...CONTROL, backgroundColor: "var(--store-primary)", color: "var(--store-on-primary)" }}

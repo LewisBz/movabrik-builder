@@ -37,9 +37,14 @@ beforeEach(() => {
 });
 
 describe("cart controls without JavaScript", () => {
-  it("render nothing on the server, so a catalogue page has no dead buttons", () => {
-    expect(renderToStaticMarkup(<AddToCartButton slug={SLUG} language="en" productId="p-1" title="Amber oud" />)).toBe("");
-    expect(renderToStaticMarkup(<CartButton slug={SLUG} language="en" productIds={["p-1"]} />)).toBe("");
+  it("are drawn by the server and marked, so a page without scripts can hide them", () => {
+    cartStore().write(SLUG, [{ productId: "p-1", quantity: 2 }]);
+    const add = renderToStaticMarkup(<AddToCartButton slug={SLUG} language="en" productId="p-1" title="Amber oud" />);
+    const cart = renderToStaticMarkup(<CartButton slug={SLUG} language="en" productIds={["p-1"]} />);
+    expect(add).toMatch(/<button[^>]* data-early-press="[^"]+"[^>]*>Add to cart<\/button>/);
+    expect(cart).toMatch(/<button[^>]* data-early-press="[^"]+"/);
+    // What the visitor has in the cart is not known on the server.
+    expect(cart).toContain('aria-label="Cart"');
     expect(renderToStaticMarkup(<CartRoot language="en" store={store} theme={theme} products={products} navbarCart={false} />)).toBe("");
   });
 });

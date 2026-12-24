@@ -101,7 +101,8 @@ export function PreviewPane({
                 selectedId={selectedId}
                 onPick={onPick}
                 pane={pane}
-                className="min-h-0 flex-1 rounded-card border border-border bg-surface"
+                // The store is drawn 1200 px wide at most. On a wider screen it stays in the middle.
+                className="mx-auto min-h-0 w-full max-w-[76.5rem] flex-1 rounded-card border border-border bg-surface"
               />
             )}
           </div>

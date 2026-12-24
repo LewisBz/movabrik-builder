@@ -7,6 +7,7 @@ import { ButtonLink } from "@/components/ui/button-link";
 import { describeError } from "@/config/errors";
 import { ROUTES } from "@/config/routes";
 import type { GatewayError } from "@/contract";
+import { useEarlyPress } from "@/features/early-press/use-early-press";
 import type { DemoRuntime } from "./demo-runtime";
 import { peekSession } from "./peek-session";
 
@@ -15,6 +16,8 @@ const loadBrowserRuntime = () => import("./demo-runtime").then((module) => modul
 interface LandingDemoButtonProps {
   readonly size?: ButtonProps["size"];
   readonly variant?: ButtonProps["variant"];
+  // A short text beside the button, for visitors without a session.
+  readonly note?: string;
   // Replace the on-demand import and the light session read, for tests.
   readonly loadRuntime?: () => Promise<DemoRuntime>;
   readonly peek?: () => Promise<boolean | null>;
@@ -22,7 +25,7 @@ interface LandingDemoButtonProps {
 
 // The demo button of the public pages. It works from the first paint; an open session, read when the browser is
 // idle, turns it into a link to the builder. The gateway arrives when the visitor points at the button.
-export function LandingDemoButton({ size = "lg", variant = "primary", loadRuntime = loadBrowserRuntime, peek = peekSession }: LandingDemoButtonProps) {
+export function LandingDemoButton({ size = "lg", variant = "primary", note, loadRuntime = loadBrowserRuntime, peek = peekSession }: LandingDemoButtonProps) {
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
   const [pending, setPending] = useState(false);
@@ -81,6 +84,8 @@ export function LandingDemoButton({ size = "lg", variant = "primary", loadRuntim
     setError(reason);
   }
 
+  const early = useEarlyPress(() => void start());
+
   if (signedIn) {
     return (
       <ButtonLink href={ROUTES.builder} variant={variant} size={size}>
@@ -93,17 +98,21 @@ export function LandingDemoButton({ size = "lg", variant = "primary", loadRuntim
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <Button
-        variant={variant}
-        size={size}
-        loading={pending}
-        loadingLabel="Starting"
-        onPointerEnter={prepare}
-        onFocus={prepare}
-        onClick={() => void start()}
-      >
-        Try the demo
-      </Button>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button
+          {...early}
+          variant={variant}
+          size={size}
+          loading={pending}
+          loadingLabel="Starting"
+          onPointerEnter={prepare}
+          onFocus={prepare}
+          onClick={() => void start()}
+        >
+          Try the demo
+        </Button>
+        {note === undefined ? null : <p className="text-sm text-fg-muted">{note}</p>}
+      </div>
       {copy !== null ? (
         <p role="alert" className="text-sm text-danger-text">
           {copy.title}. {copy.action ?? ""}

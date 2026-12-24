@@ -23,7 +23,7 @@ export const TOP_BAR_COPY = defineCopy({
     phoneWidth: "390 px de ancho",
     desktopWidth: "1200 px de ancho",
     show: "Mostrar",
-    views: { assistant: "Asistente", sections: "Secciones", design: "Diseño", versions: "Versiones", preview: "Vista previa" },
+    views: { assistant: "Asistente", sections: "Secciones", design: "Diseño", versions: "Versiones", preview: "Vista" },
     panels: "Paneles del editor",
   },
 });

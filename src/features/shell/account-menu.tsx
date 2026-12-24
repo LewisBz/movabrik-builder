@@ -12,10 +12,11 @@ import { SHELL_COPY } from "./copy";
 import { leaveOr } from "./leave-guard";
 
 // A disclosure with the account and sign out. Escape or a press outside closes it and returns focus to the trigger.
-export function AccountMenu({ storeName }: { readonly storeName: string }) {
+// `storeHref` is the public store, or null while there is none.
+export function AccountMenu({ storeName, storeHref }: { readonly storeName: string; readonly storeHref: string | null }) {
   const { state, signOut } = useSession();
   const language = useLanguage();
-  const copy = SHELL_COPY[language].account;
+  const { account: copy, viewStore } = SHELL_COPY[language];
   const { open, setOpen, root, trigger } = useDisclosure();
   const [failed, setFailed] = useState(false);
   const panelId = useId();
@@ -50,6 +51,11 @@ export function AccountMenu({ storeName }: { readonly storeName: string }) {
               {isDemo ? copy.demo : <>{copy.signedInAs} <span className="font-medium break-all text-fg">{state.session.email}</span></>}
             </p>
           </div>
+          {storeHref === null ? null : (
+            <ButtonLink href={storeHref} variant="secondary" size="sm" className="self-start sm:hidden">
+              {viewStore}
+            </ButtonLink>
+          )}
           {isDemo ? (
             <div className="flex flex-col items-start gap-2">
               <p className="text-sm text-fg-muted">{copy.newStore}</p>

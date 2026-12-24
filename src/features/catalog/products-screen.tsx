@@ -295,7 +295,7 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
 function PageTitle() {
   const copy = useCopy(PRODUCTS_COPY);
   return (
-    <h1 id="products-title" className="font-display text-2xl font-semibold text-fg md:text-3xl">
+    <h1 id="products-title" className="font-display text-3xl font-semibold text-fg">
       {copy.title}
     </h1>
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { summarizeDiff } from "@/contract";
 import { createMemoryStorage, createMockGateway } from "@/mocks/gateway-mock";
-import { summaryText } from "./summary-text";
+import { noteText, summaryText } from "./summary-text";
 
 async function draft() {
   const gateway = createMockGateway({ storage: createMemoryStorage(), latencyMs: 0 });
@@ -36,5 +36,14 @@ describe("summaryText", () => {
 
   it("keeps a sentence it does not know", () => {
     expect(summaryText("Imported from a file · Theme updated", "es")).toBe("Imported from a file · Cambió el diseño");
+  });
+});
+
+describe("noteText", () => {
+  it("translates what the server wrote and keeps what the merchant wrote", () => {
+    expect(noteText("Generated: quiero vender perfumes", "es")).toBe("Petición: quiero vender perfumes");
+    expect(noteText("Initial draft", "es")).toBe("Primer borrador");
+    expect(noteText("Rebajas de enero", "es")).toBe("Rebajas de enero");
+    expect(noteText("Generated: dark perfume shop", "en")).toBe("Generated: dark perfume shop");
   });
 });

@@ -18,8 +18,8 @@ export default function AuthLayout({ children }: Readonly<{ children: ReactNode 
       <SessionBoundary>
         <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <div className="flex min-w-0 flex-col">
-            <header className="px-6 py-5">
-              <Link href={ROUTES.home} aria-label="Movabrik Builder, back to the start page" className="inline-block">
+            <header className="px-6 py-3">
+              <Link href={ROUTES.home} aria-label="Movabrik Builder, back to the start page" className="inline-flex min-h-11 items-center">
                 <Logo />
               </Link>
             </header>

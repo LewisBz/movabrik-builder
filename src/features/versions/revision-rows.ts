@@ -1,7 +1,7 @@
 import type { StoreRevision, StoreSnapshot } from "@/contract";
 import { LOCALES, type Language } from "@/i18n/language";
 import { ROW_COPY } from "./row-copy";
-import { summaryText } from "./summary-text";
+import { noteText, summaryText } from "./summary-text";
 import { featuredProblems, readStoredSnapshot } from "@/features/blocks/stored-snapshot";
 
 export interface VersionRow {
@@ -36,7 +36,7 @@ export function buildVersionRows({ revisions, draftRevId, publishedRevId, produc
       return {
         id: revision.id,
         summary: summaryText(revision.diffSummary, language),
-        message: revision.message,
+        message: noteText(revision.message, language),
         authorType: revision.authorType,
         createdAt: revision.createdAt,
         time,

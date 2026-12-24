@@ -93,7 +93,7 @@ export function LoginForm({ next }: { readonly next: string }) {
         <Button type="submit" loading={pending} disabled={!ready} className={WAITING_BUTTON}>
           Sign in
         </Button>
-        <Link href={ROUTES.forgotPassword} className="text-sm font-medium text-fg underline underline-offset-4">
+        <Link href={ROUTES.forgotPassword} className="inline-flex min-h-8 items-center text-sm font-medium pointer-coarse:min-h-11 text-fg underline underline-offset-4">
           Forgot your password?
         </Link>
       </div>
