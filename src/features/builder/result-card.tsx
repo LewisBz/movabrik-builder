@@ -1,7 +1,7 @@
 import { Button, Notice } from "@/components/ui";
 import type { Currency } from "@/contract";
 import type { BuildOutcome } from "./editor-state";
-import type { ProfitSummary } from "./profit-summary";
+import type { ProfitSummary } from "@/features/profit/profit-summary";
 import { ProfitTable } from "./profit-table";
 
 // What the last build did: the request, the change the revision records, and the margins of the products it chose.

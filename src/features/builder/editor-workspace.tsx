@@ -544,7 +544,15 @@ export function EditorWorkspace({
     });
   }
 
+  // Choosing the Sections tab while it is already shown closes an open block form and returns to the list.
+  function chooseLeftTab(tab: LeftTab) {
+    if (tab === "sections" && leftTab === "sections") setSelectedId(null);
+    setLeftTab(tab);
+  }
+
   function showView(view: EditorView) {
+    const sectionsShown = session.pane !== "preview" && leftTab === "sections";
+    if (view === "sections" && sectionsShown) setSelectedId(null);
     if (view !== "preview") setLeftTab(view);
     session.onPaneChange(view === "preview" ? "preview" : "assistant");
   }
@@ -606,7 +614,7 @@ export function EditorWorkspace({
             label="Editor panels"
             items={LEFT_TABS}
             value={leftTab}
-            onValueChange={(value) => setLeftTab(value as LeftTab)}
+            onValueChange={(value) => chooseLeftTab(value as LeftTab)}
             className="flex min-h-0 flex-1 flex-col"
             tabClassName="px-2.5 text-sm sm:px-3"
             // A narrow screen switches panels from the bottom bar instead.
