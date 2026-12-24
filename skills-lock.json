@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "aws-amplify": {
+      "commit": "854f7d923d2a5f61457c5df69d52f254afc3e476",
+      "computedHash": "9c1285cd0de29114220a0c0dac985a6b5312318e3c0eedc76362e9dc95e63787",
+      "installMode": "copy",
+      "skillPath": "skills/core-skills/aws-amplify/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
