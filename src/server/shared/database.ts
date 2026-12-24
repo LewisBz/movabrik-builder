@@ -12,7 +12,8 @@ export interface Database extends Queryable {
   transact<T>(work: (tx: Queryable) => Promise<Result<T>>): Promise<Result<T>>;
 }
 
-// The same Postgres seen from three places. The policies of the tables read the scope each one sets.
+// The same Postgres seen from three places. The queries and the policies of the tables read the scope each one sets.
+// On Amplify the role of the app skips the policies, so a query without its own filter sees every business.
 export interface Databases {
   // Accounts, memberships and usage limits. The rows of every business are hidden here.
   readonly platform: Database;
