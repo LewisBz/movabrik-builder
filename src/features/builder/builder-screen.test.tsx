@@ -385,6 +385,8 @@ describe("states of a build", () => {
     await buildWith(PERFUME_REQUEST);
     expect(await screen.findByText("The new store did not pass our checks")).toBeInTheDocument();
     expect(requestBox()).toHaveValue(PERFUME_REQUEST);
+    // The gateway kept that version, and the editor reads it a moment later. It is still not shown as a result.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
     expect(screen.queryByRole("heading", { level: 2, name: "Last change" })).toBeNull();
   });
 

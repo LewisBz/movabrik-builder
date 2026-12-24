@@ -637,7 +637,9 @@ export function EditorWorkspace({
   const viewingRow = viewing === null ? undefined : rows.find((row) => row.id === viewing.revisionId);
   const confirm = editor.confirming;
   const restoring = transition?.kind === "restoring";
-  const outcome = generating || editor.outcome?.revisionId === draft.revisionId ? editor.outcome : buildOf(draft.revision);
+  // A version that did not pass the checks of this page is not a result, although the gateway kept it.
+  const refused = editor.operation.kind === "failed" && editor.operation.failure.kind === "invalid-output";
+  const outcome = generating || editor.outcome?.revisionId === draft.revisionId ? editor.outcome : refused ? null : buildOf(draft.revision);
 
   const publish = (
     <div className="flex flex-wrap items-center justify-end gap-2">
