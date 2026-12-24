@@ -29,7 +29,7 @@ export function BuildFailure({
         {buttons.tryAgain}
       </Button>
     ) : copy.action === "sign-in" ? (
-      <ButtonLink href={signInHref(ROUTES.builder)} variant="secondary" size="sm">
+      <ButtonLink href={signInHref(ROUTES.builder, language)} variant="secondary" size="sm">
         {buttons.signIn}
       </ButtonLink>
     ) : copy.action === "load-latest" ? (

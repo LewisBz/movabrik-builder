@@ -10,4 +10,14 @@ describe("NotFound", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
   });
+
+  it("speaks Spanish, with a link to the Spanish start page, when the visitor chose it", () => {
+    window.localStorage.setItem("movabrik.language", "es");
+
+    render(<NotFound />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Página no encontrada" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", "/es");
+    window.localStorage.clear();
+  });
 });

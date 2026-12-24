@@ -1,4 +1,6 @@
 import { ROUTES } from "@/config/routes";
+import type { Language } from "@/i18n/language";
+import { localPath } from "@/i18n/paths";
 
 const BASE = "http://internal.invalid";
 
@@ -24,7 +26,8 @@ export function safeNextPath(raw: string | null | undefined, fallback: string = 
   return new URL(path, BASE).origin === BASE ? path : fallback;
 }
 
-// Sign-in link that returns the visitor to the path they asked for, after the safety rule above.
-export function signInHref(path: string): string {
-  return `${ROUTES.login}?next=${encodeURIComponent(safeNextPath(path, ROUTES.builder))}`;
+// Sign-in link that returns the visitor to the path they asked for, after the safety rule above. The sign-in page of
+// the language is the one that opens: "/login" in English, "/es/login" in Spanish.
+export function signInHref(path: string, language: Language = "en"): string {
+  return `${localPath(ROUTES.login, language)}?next=${encodeURIComponent(safeNextPath(path, ROUTES.builder))}`;
 }

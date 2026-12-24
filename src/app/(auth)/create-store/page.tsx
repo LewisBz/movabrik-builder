@@ -1,19 +1,10 @@
 import type { Metadata } from "next";
-import { CreateStoreForm } from "@/features/auth/create-store-form";
-import { RequireSession } from "@/features/auth/require-session";
+import { authMetadata } from "@/features/auth/page-metadata";
+import { CreateStoreScreen } from "@/features/auth/screens";
 
-export const metadata: Metadata = { title: "Name your store", robots: { index: false, follow: false } };
+// Private: the store of the account is not for search engines.
+export const metadata: Metadata = { ...authMetadata("createStore", "en"), robots: { index: false, follow: false } };
 
 export default function CreateStorePage() {
-  return (
-    <RequireSession>
-      <div className="flex flex-col gap-8">
-        <div className="flex flex-col gap-3">
-          <h1 className="font-display text-3xl font-semibold text-fg">Name your store</h1>
-          <p className="text-fg-muted">We will load the supplier products into it so you can start the draft.</p>
-        </div>
-        <CreateStoreForm />
-      </div>
-    </RequireSession>
-  );
+  return <CreateStoreScreen language="en" />;
 }

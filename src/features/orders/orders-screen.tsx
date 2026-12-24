@@ -229,7 +229,7 @@ function OrdersWorkspace({ store }: { readonly store: Store }) {
             title={copy.signedOut}
             text={copy.signedOutText}
             action={
-              <ButtonLink href={signInHref(pathname)} variant="primary">
+              <ButtonLink href={signInHref(pathname, language)} variant="primary">
                 {copy.signIn}
               </ButtonLink>
             }

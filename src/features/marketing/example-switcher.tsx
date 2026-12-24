@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { choiceClassName } from "@/components/ui/button-styles";
+import { useCopy } from "@/i18n/language-context";
+import { CHROME_COPY } from "./copy";
 
 export interface SwitcherExample {
   readonly key: string;
@@ -29,6 +31,7 @@ function motionAllowed(): boolean {
 
 // The first screen of the landing: the pitch and the example requests on one side, the store on the other.
 export function ExampleSwitcher({ intro, examples }: { readonly intro: ReactNode; readonly examples: readonly SwitcherExample[] }) {
+  const copy = useCopy(CHROME_COPY).switcher;
   const [requested, setRequested] = useState(0);
   const [shown, setShown] = useState(0);
   const timer = useRef<number | undefined>(undefined);
@@ -56,7 +59,7 @@ export function ExampleSwitcher({ intro, examples }: { readonly intro: ReactNode
       <div className="px-6 lg:pr-0 lg:pl-(--hero-gutter)">{intro}</div>
 
       <div className="flex flex-col gap-3 px-6 lg:mt-6 lg:pr-0 lg:pl-(--hero-gutter)">
-        <div role="group" aria-label="Example requests" className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+        <div role="group" aria-label={copy.requests} className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
           {examples.map((item, position) => (
             <button
               key={item.key}
@@ -89,8 +92,7 @@ export function ExampleSwitcher({ intro, examples }: { readonly intro: ReactNode
       </div>
 
       <p className="px-6 text-sm text-fg-muted lg:col-start-1 lg:row-start-3 lg:pr-0 lg:pl-(--hero-gutter)">
-        An example request and the store built from it with the builder&apos;s own blocks. It is a preview: its links and
-        buttons do not work.
+        {copy.note}
       </p>
     </div>
   );

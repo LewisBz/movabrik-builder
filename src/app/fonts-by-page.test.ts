@@ -4,6 +4,11 @@ import { describe, expect, it } from "vitest";
 
 const APP = join(process.cwd(), "src/app");
 const read = (...parts: string[]) => readFileSync(join(APP, ...parts), "utf8");
+// The groups of pages in English, and the same groups again under src/app/es for Spanish.
+const groups = [
+  ...readdirSync(APP).filter((name) => name.startsWith("(")),
+  ...readdirSync(join(APP, "es")).filter((name) => name.startsWith("(")).map((group) => join("es", group)),
+];
 
 // A font imported by a file is downloaded first by every page under it, whether the page uses it or not.
 describe("the fonts of the app", () => {
@@ -13,9 +18,7 @@ describe("the fonts of the app", () => {
     }
   });
 
-  it("are in every group of app pages", () => {
-    for (const group of readdirSync(APP).filter((name) => name.startsWith("("))) {
-      expect([group, read(group, "layout.tsx").includes("<AppFonts>")]).toEqual([group, true]);
-    }
+  it.each(groups)("are in every group of app pages, %s included", (group) => {
+    expect([group, read(group, "layout.tsx").includes("<AppFonts>")]).toEqual([group, true]);
   });
 });
