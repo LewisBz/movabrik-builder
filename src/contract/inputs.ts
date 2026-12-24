@@ -1,0 +1,72 @@
+import { z } from "zod";
+import { LIMITS, MAX_ORDER_LINES, QUANTITY_RANGE } from "./limits";
+import { CustomerSchema } from "./entities";
+import { idSchema, moneySchema, textSchema, whatsappPhoneSchema } from "./primitives";
+import { StoreSnapshotSchema } from "./snapshot";
+
+const emailSchema = z.string().trim().toLowerCase().pipe(z.email().min(LIMITS.email.min).max(LIMITS.email.max));
+
+export const CredentialsSchema = z.strictObject({
+  email: emailSchema,
+  password: z.string().min(1).max(LIMITS.password.max),
+});
+
+export const SignUpSchema = z.strictObject({
+  email: emailSchema,
+  password: z.string().min(LIMITS.password.min).max(LIMITS.password.max),
+});
+
+export const PasswordResetSchema = z.strictObject({ email: emailSchema });
+
+export const CreateStoreSchema = z.strictObject({ name: textSchema(LIMITS.storeName) });
+
+export const UpdateStoreSettingsSchema = z.strictObject({
+  storeId: idSchema,
+  name: textSchema(LIMITS.storeName).optional(),
+  whatsappPhone: whatsappPhoneSchema.nullable().optional(),
+});
+
+export const GenerateStoreSchema = z.strictObject({
+  storeId: idSchema,
+  prompt: textSchema(LIMITS.prompt),
+  baseRevId: idSchema,
+});
+
+export const SaveRevisionSchema = z.strictObject({
+  storeId: idSchema,
+  parentRevId: idSchema,
+  snapshot: StoreSnapshotSchema,
+  message: textSchema(LIMITS.revisionMessage),
+});
+
+export const RevisionRefSchema = z.strictObject({
+  storeId: idSchema,
+  revisionId: idSchema,
+});
+
+export const UpdateProductPriceSchema = z.strictObject({
+  storeId: idSchema,
+  productId: idSchema,
+  price: moneySchema,
+});
+
+export const CreateOrderInputSchema = z.strictObject({
+  slug: z.string().min(LIMITS.slug.min).max(LIMITS.slug.max),
+  items: z
+    .array(
+      z.strictObject({
+        productId: idSchema,
+        quantity: z.number().int().min(QUANTITY_RANGE.min).max(QUANTITY_RANGE.max),
+      }),
+    )
+    .min(1)
+    .max(MAX_ORDER_LINES)
+    .refine((items) => new Set(items.map((item) => item.productId)).size === items.length, "A product can appear once"),
+  customer: CustomerSchema,
+});
+
+export type Credentials = z.infer<typeof CredentialsSchema>;
+export type SignUpInput = z.infer<typeof SignUpSchema>;
+export type CreateOrderInput = z.infer<typeof CreateOrderInputSchema>;
+export type GenerateStoreInput = z.infer<typeof GenerateStoreSchema>;
+export type SaveRevisionInput = z.infer<typeof SaveRevisionSchema>;
