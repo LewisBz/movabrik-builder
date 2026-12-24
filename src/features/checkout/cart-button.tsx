@@ -6,7 +6,8 @@ import { type Language } from "@/contract";
 import { cartCount } from "./cart-model";
 import { CHECKOUT_COPY } from "./checkout-copy";
 import { openCart } from "./cart-session";
-import { useCartLines, useMounted } from "./use-cart";
+import { useEarlyPress } from "@/features/early-press/use-early-press";
+import { useCartLines } from "./use-cart";
 
 export interface CartButtonProps {
   readonly slug: string;
@@ -15,12 +16,12 @@ export interface CartButtonProps {
   readonly productIds: readonly string[];
 }
 
-// The cart control in the Navbar. It shows the item count and opens the cart panel.
+// The cart control in the Navbar. It shows the item count and opens the cart panel. It is in the server's markup, so
+// nothing moves when the scripts arrive; the count, which only this browser knows, comes then.
 export function CartButton({ slug, language, productIds }: CartButtonProps) {
-  const mounted = useMounted();
   const lines = useCartLines(slug);
   const known = useMemo(() => new Set(productIds), [productIds]);
-  if (!mounted) return null;
+  const early = useEarlyPress(() => openCart(slug));
 
   const count = cartCount(lines.filter((line) => known.has(line.productId)));
   const copy = CHECKOUT_COPY[language];
@@ -28,6 +29,7 @@ export function CartButton({ slug, language, productIds }: CartButtonProps) {
   return (
     <button
       type="button"
+      {...early}
       aria-haspopup="dialog"
       aria-label={count > 0 ? copy.cartWithCount(count) : copy.cart}
       onClick={() => openCart(slug)}
@@ -39,7 +41,7 @@ export function CartButton({ slug, language, productIds }: CartButtonProps) {
       {count > 0 ? (
         <span
           aria-hidden="true"
-          className="inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-sm font-bold tabular-nums"
+          className="inline-flex min-w-6 items-center justify-center rounded-full forced-colors:border px-1.5 text-sm font-bold tabular-nums"
           style={{ backgroundColor: "var(--store-primary)", color: "var(--store-on-primary)" }}
         >
           {count}

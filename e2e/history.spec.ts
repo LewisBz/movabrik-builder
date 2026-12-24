@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 // The preview, the badges, the status and the stored state have to tell the same story at every moment.
 
@@ -256,7 +256,7 @@ test.describe("hostile use", () => {
     });
     await expect(page).toHaveURL("/");
     await page.waitForTimeout(1500);
-    await expect(notifications(page)).not.toContainText("Not published");
+    await expect(page.getByText("Not published")).toHaveCount(0);
     await expect(undoButton(page)).toHaveCount(0);
   });
 

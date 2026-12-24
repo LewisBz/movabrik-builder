@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Button, CheckIcon, Notice } from "@/components/ui";
 import type { PublicProduct, PublicStore, StoreSnapshot } from "@/contract";
+import { useCopy } from "@/i18n/language-context";
+import { PREVIEW_COPY } from "./preview-copy";
 import { SelectablePreview } from "./selectable-preview";
 import type { DeviceChoice } from "./editor-workspace";
 
@@ -18,6 +20,7 @@ export function PreviewPane({
   selectedId,
   onPick,
   pane,
+  version,
 }: {
   readonly className: string;
   // Null when the version on show cannot be previewed.
@@ -37,10 +40,12 @@ export function PreviewPane({
   readonly onPick: ((sectionId: string) => void) | undefined;
   // Which pane a narrow screen shows: a hidden preview cannot scroll to the selection until it is shown.
   readonly pane: string;
+  readonly version: string;
 }) {
+  const copy = useCopy(PREVIEW_COPY);
   const dimmed = busy !== null;
   return (
-    <section aria-label="Preview" className={`flex min-h-0 flex-col bg-canvas ${className}`}>
+    <section aria-label={copy.panel} className={`flex min-h-0 flex-col bg-canvas ${className}`}>
       {/* On a wide screen the result is already in the panel beside the preview. */}
       {notice !== null && viewingBar === null ? (
         <div className="flex items-center gap-2 border-b border-border bg-surface px-4 py-1 text-xs text-fg lg:sr-only">
@@ -49,7 +54,7 @@ export function PreviewPane({
             {notice}
           </p>
           <Button variant="ghost" size="sm" className="shrink-0 lg:hidden" onClick={onSeeResult}>
-            See result
+            {copy.seeResult}
           </Button>
         </div>
       ) : null}
@@ -58,8 +63,8 @@ export function PreviewPane({
 
       {snapshot === null ? (
         <div className="p-4 sm:p-6">
-          <Notice tone="warning" title="This version cannot be previewed">
-            It uses something that is no longer in your store, such as a removed product. Go back to the draft, or choose another version.
+          <Notice tone="warning" title={copy.cannotTitle}>
+            {copy.cannotText}
           </Notice>
         </div>
       ) : (
@@ -78,11 +83,12 @@ export function PreviewPane({
                   products={products}
                   device="phone"
                   fit="scroll"
-                  label="Store preview. Use the arrow keys to scroll."
+                  label={copy.storeLabel}
                   revealKey={revealKey}
                   selectedId={selectedId}
                   onPick={onPick}
                   pane={pane}
+                  version={version}
                   className="min-h-0 flex-1"
                 />
               </div>
@@ -93,12 +99,14 @@ export function PreviewPane({
                 products={products}
                 device="desktop"
                 fit="scroll"
-                label="Store preview. Use the arrow keys to scroll."
+                label={copy.storeLabel}
                 revealKey={revealKey}
                 selectedId={selectedId}
                 onPick={onPick}
                 pane={pane}
-                className="min-h-0 flex-1 rounded-card border border-border bg-surface"
+                  version={version}
+                // The store is drawn 1200 px wide at most. On a wider screen it stays in the middle.
+                className="mx-auto min-h-0 w-full max-w-[76.5rem] flex-1 rounded-card border border-border bg-surface"
               />
             )}
           </div>

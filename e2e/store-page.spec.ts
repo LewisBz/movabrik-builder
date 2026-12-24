@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const ESENCIA = "/s/casa-esencia";
 const URBANO = "/s/hilo-urbano";

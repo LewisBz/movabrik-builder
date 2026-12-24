@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from "react";
+import { useCopy } from "@/i18n/language-context";
 import { cn } from "./cn";
+import { UI_COPY } from "./copy";
 import { IconButton } from "./icon-button";
 import { CloseIcon } from "./icons";
 
@@ -29,6 +31,7 @@ export function Dialog({
   children,
   className,
 }: DialogProps) {
+  const copy = useCopy(UI_COPY);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<Element | null>(null);
@@ -58,7 +61,13 @@ export function Dialog({
       if (openRef.current) onCloseRef.current();
       const opener = openerRef.current;
       openerRef.current = null;
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) {
+        opener.focus();
+        if (document.activeElement === opener) return;
+      }
+      // The control that opened it is gone, for example a save button after saving. Rather than dropping the focus
+      // at the top of the page, the screen can name a place for it.
+      document.querySelector<HTMLElement>("[data-focus-home]")?.focus({ preventScroll: true });
     };
 
     dialog.addEventListener("cancel", handleCancel);
@@ -127,7 +136,7 @@ export function Dialog({
             ) : null}
           </div>
           {dismissible ? (
-            <IconButton label="Close" icon={<CloseIcon />} variant="ghost" size="sm" onClick={() => onClose()} />
+            <IconButton label={copy.close} icon={<CloseIcon />} variant="ghost" size="sm" onClick={() => onClose()} />
           ) : null}
         </div>
         <div ref={bodyRef} className="flex flex-col gap-4">

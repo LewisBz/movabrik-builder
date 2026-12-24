@@ -1,14 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import type { Store } from "@/contract";
+import type { Store, StorefrontGateway } from "@/contract";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import { useGatewayQuery } from "@/features/gateway/hooks";
 import { useCurrentStore } from "@/features/shell/current-store";
-import { EditorWorkspace, type DeviceChoice, type PaneChoice, type WorkspaceSession } from "./editor-workspace";
+import { useCopy } from "@/i18n/language-context";
+import { EditorWorkspace, type BuildNotice, type DeviceChoice, type PaneChoice, type WorkspaceSession } from "./editor-workspace";
 import { loadWorkspace } from "./load-draft";
 import { addToHistory } from "./prompt-rules";
-import { readPromptDraft, writePromptDraft } from "./prompt-draft";
+import { createPromptBox } from "./prompt-draft";
+import { TOP_BAR_COPY } from "./top-bar-copy";
+import { WORKSPACE_COPY } from "./workspace-copy";
 
 export function BuilderScreen() {
   const { store } = useCurrentStore();
@@ -27,21 +30,24 @@ function startingDevice(): DeviceChoice {
 // Loads the editor once, and owns what outlives a change of draft: the typed request, the session history and
 // the view choices. A newer draft is taken in by the editor itself, so nothing here is mounted again.
 export function BuilderWorkspace({ store }: { readonly store: Store }) {
-  const query = useGatewayQuery(`workspace:${store.id}`, loadWorkspace);
-  const [prompt, setPrompt] = useState(() => readPromptDraft(store.id));
+  const query = useGatewayQuery(`workspace:${store.id}`, (client: StorefrontGateway) => loadWorkspace(client, store));
+  const copy = useCopy(WORKSPACE_COPY);
+  const title = useCopy(TOP_BAR_COPY).title;
+  const [box] = useState(() => createPromptBox(store.id));
   const [history, setHistory] = useState<readonly string[]>([]);
   // A narrow screen starts on the phone layout, so the store is readable without zooming it down.
   const [device, setDevice] = useState<DeviceChoice>(startingDevice);
   const [pane, setPane] = useState<PaneChoice>("assistant");
-  const [notice, setNotice] = useState<string | null>(null);
+  // What happened on the last build. Its words are written when the notice is shown, so a change of language follows it.
+  const [notice, setNotice] = useState<BuildNotice | null>(null);
 
   if (query.status === "loading") {
     return (
       <section aria-labelledby="builder-title" className="flex min-h-0 flex-1 flex-col gap-4">
         <h1 id="builder-title" className="font-display text-2xl font-semibold text-fg">
-          Builder
+          {title}
         </h1>
-        <div role="status" aria-label="Loading the store" className="flex min-h-0 flex-1 flex-col">
+        <div role="status" aria-label={copy.loadingStore} className="flex min-h-0 flex-1 flex-col">
           <Skeleton className="min-h-64 flex-1" />
         </div>
       </section>
@@ -52,13 +58,9 @@ export function BuilderWorkspace({ store }: { readonly store: Store }) {
     return (
       <section aria-labelledby="builder-title" className="flex flex-col gap-4">
         <h1 id="builder-title" className="font-display text-2xl font-semibold text-fg">
-          Builder
+          {title}
         </h1>
-        <ErrorState
-          title="The draft could not be loaded"
-          text="Check your connection, then try again."
-          onRetry={query.retry}
-        />
+        <ErrorState title={copy.draftFailed} text={copy.draftFailedText} onRetry={query.retry} />
       </section>
     );
   }
@@ -70,33 +72,24 @@ export function BuilderWorkspace({ store }: { readonly store: Store }) {
     return (
       <section aria-labelledby="builder-title" className="flex flex-col gap-4">
         <h1 id="builder-title" className="font-display text-2xl font-semibold text-fg">
-          Builder
+          {title}
         </h1>
-        <EmptyState title="This store has no draft yet" text="A draft is written from a description of what you sell." />
+        <EmptyState title={copy.noDraft} text={copy.noDraftText} />
       </section>
     );
   }
 
   const session: WorkspaceSession = {
-    prompt,
-    onPromptChange: (text) => {
-      setPrompt(text);
-      writePromptDraft(store.id, text);
-    },
+    box,
     history,
     onBuilt: ({ prompt: request, usedFallback, summary }) => {
       setHistory((current) => addToHistory(current, request));
       // A fallback keeps the request in the box, so the user can try again with it.
       if (!usedFallback) {
-        setPrompt("");
-        writePromptDraft(store.id, "");
+        box.write("");
       }
       setPane("preview");
-      setNotice(
-        usedFallback
-          ? "The request could not be turned into a store. A safe template is in the preview."
-          : `New store ready in the preview. ${summary}.`,
-      );
+      setNotice(usedFallback ? { kind: "fallback" } : { kind: "built", summary });
     },
     device,
     onDeviceChange: setDevice,

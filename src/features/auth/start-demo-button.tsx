@@ -7,6 +7,9 @@ import { describeError } from "@/config/errors";
 import { ROUTES } from "@/config/routes";
 import type { GatewayError } from "@/contract";
 import { useGateway } from "@/features/gateway/provider";
+import { useCopy, useLanguage } from "@/i18n/language-context";
+import { saveLanguage } from "@/i18n/preference";
+import { AUTH_COPY } from "./copy";
 import { isSignedIn } from "./session-state";
 import { useSession } from "./session-provider";
 import { startDemoOnce } from "./start-demo";
@@ -22,6 +25,8 @@ export function StartDemoButton({ size = "lg", variant = "primary", className }:
   const gateway = useGateway();
   const { state, refresh } = useSession();
   const router = useRouter();
+  const language = useLanguage();
+  const copy = useCopy(AUTH_COPY).demo;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<GatewayError | null>(null);
   // A ref, not state: a second click in the same frame must not start a second demo.
@@ -29,8 +34,8 @@ export function StartDemoButton({ size = "lg", variant = "primary", className }:
 
   if (isSignedIn(state)) {
     return (
-      <ButtonLink href={ROUTES.builder} variant={variant} size={size} className={className}>
-        Continue editing
+      <ButtonLink href={ROUTES.builder} variant={variant} size={size} className={className} onClick={() => saveLanguage(language)}>
+        {copy.continue}
       </ButtonLink>
     );
   }
@@ -47,11 +52,12 @@ export function StartDemoButton({ size = "lg", variant = "primary", className }:
       setError(result.error);
       return;
     }
+    saveLanguage(language);
     await refresh();
     router.push(ROUTES.builder);
   }
 
-  const copy = error === null ? null : describeError(error);
+  const failure = error === null ? null : describeError(error, language);
 
   return (
     <div className={className ? `flex flex-col items-start gap-2 ${className}` : "flex flex-col items-start gap-2"}>
@@ -59,16 +65,17 @@ export function StartDemoButton({ size = "lg", variant = "primary", className }:
         variant={variant}
         size={size}
         loading={pending}
+        loadingLabel={copy.starting}
         disabled={state.status === "loading"}
         onClick={() => void start()}
       >
-        {pending ? "Starting the demo" : "Try the demo"}
+        {copy.start}
       </Button>
-      {copy !== null ? (
+      {failure !== null ? (
         <p role="alert" className="text-sm text-danger-text">
-          {copy.title}. {copy.action ?? ""}{" "}
+          {failure.title}. {failure.action ?? ""}{" "}
           <button type="button" onClick={() => void start()} className="font-medium underline underline-offset-4">
-            Try again
+            {copy.retry}
           </button>
         </p>
       ) : null}

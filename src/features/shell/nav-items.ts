@@ -1,14 +1,15 @@
 import { ROUTES } from "@/config/routes";
 
 export interface NavItem {
-  readonly label: string;
+  // Its text is in SHELL_COPY.nav.
+  readonly name: "builder" | "products" | "orders";
   readonly href: string;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { label: "Builder", href: ROUTES.builder },
-  { label: "Products", href: ROUTES.products },
-  { label: "Orders", href: ROUTES.orders },
+  { name: "builder", href: ROUTES.builder },
+  { name: "products", href: ROUTES.products },
+  { name: "orders", href: ROUTES.orders },
 ];
 
 // A link is current on its own path and on the paths below it.

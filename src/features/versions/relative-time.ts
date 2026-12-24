@@ -1,8 +1,11 @@
+import { LOCALES, type Language } from "@/i18n/language";
+
 // "5 minutes ago" for recent versions, the date once a week has passed. `now` is passed in, so tests fix the clock.
-export function relativeTime(time: number, now: number, locale = "en-US"): string {
+export function relativeTime(time: number, now: number, language: Language = "en"): string {
+  const locale = LOCALES[language];
   const seconds = Math.round((time - now) / 1000);
   const elapsed = -seconds;
-  if (elapsed < 60) return "just now";
+  if (elapsed < 60) return language === "es" ? "hace un momento" : "just now";
   const format = new Intl.RelativeTimeFormat(locale, { numeric: "always", style: "long" });
   const minutes = Math.round(elapsed / 60);
   if (minutes < 60) return format.format(-minutes, "minute");
@@ -14,6 +17,6 @@ export function relativeTime(time: number, now: number, locale = "en-US"): strin
 }
 
 // The exact date and time, for the tooltip and the viewing bar.
-export function exactDate(time: number, locale = "en-US"): string {
-  return new Date(time).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
+export function exactDate(time: number, language: Language = "en"): string {
+  return new Date(time).toLocaleString(LOCALES[language], { dateStyle: "medium", timeStyle: "short" });
 }

@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  memo,
   useContext,
   useId,
   useRef,
@@ -102,7 +103,7 @@ export function Tabs({ label, items, value, defaultValue, onValueChange, childre
                 onKeyDown={(event) => handleKeyDown(event, index)}
                 className={cn(
                   "-mb-px min-h-11 border-b-2 px-3 text-base font-medium whitespace-nowrap transition-colors duration-fast ease-out sm:px-4",
-                  selected ? "border-ink text-fg" : "border-transparent text-fg-muted hover:text-fg",
+                  selected ? "border-ink text-fg forced-colors:border-[Highlight]" : "border-transparent text-fg-muted hover:text-fg forced-colors:border-[Canvas]",
                   item.disabled && "cursor-not-allowed opacity-50",
                   tabClassName,
                 )}
@@ -119,6 +120,15 @@ export function Tabs({ label, items, value, defaultValue, onValueChange, childre
 }
 
 // Panels keep their padding unless "flush" is set, for a tab whose content lays out its own edges.
+// A panel that is not on screen keeps what it had and catches up when it is chosen, so typing in one panel does not
+// draw the others again.
+const WhileShown = memo(
+  function WhileShown({ children }: { readonly shown: boolean; readonly children: ReactNode }) {
+    return children;
+  },
+  (_, next) => !next.shown,
+);
+
 export function TabPanel({
   value,
   children,
@@ -138,7 +148,7 @@ export function TabPanel({
       hidden={!selected}
       className={cn(!flush && "py-6", className)}
     >
-      {children}
+      <WhileShown shown={selected}>{children}</WhileShown>
     </div>
   );
 }

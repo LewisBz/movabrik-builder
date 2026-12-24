@@ -7,11 +7,18 @@ const gatewaySource = process.env.NEXT_PUBLIC_GATEWAY_SOURCE ?? (process.env.AMP
 const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_GATEWAY_SOURCE: gatewaySource },
   poweredByHeader: false,
+  // Groups the styles by route. The default puts the faces of every font in one file, and with it a public store
+  // downloads the fonts of the app first.
+  experimental: { cssChunking: "graph" },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") }];
   },
   turbopack: {
-    resolveAlias: gatewaySource === "amplify" ? { "@/mocks/gateway-mock": "./src/features/gateway/no-simulation.ts" } : {},
+    resolveAlias: {
+      // The trial render of each block needs react-dom/server, which the browser must not download.
+      "@/features/blocks/client/server-probe": { browser: "./src/features/blocks/client/server-probe.browser.ts" },
+      ...(gatewaySource === "amplify" ? { "@/mocks/gateway-mock": "./src/features/gateway/no-simulation.ts" } : {}),
+    },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

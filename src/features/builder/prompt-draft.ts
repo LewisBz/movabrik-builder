@@ -19,3 +19,28 @@ export function writePromptDraft(storeId: string, text: string): void {
     // Blocked storage: the request is still kept while the page is open.
   }
 }
+
+// The text of the request box, kept apart from the state of the editor: a letter typed in it draws the box again, and
+// not the whole editor with its preview.
+export interface PromptBox {
+  readonly read: () => string;
+  readonly write: (text: string) => void;
+  readonly subscribe: (listener: () => void) => () => void;
+}
+
+export function createPromptBox(storeId: string): PromptBox {
+  let text = readPromptDraft(storeId);
+  const listeners = new Set<() => void>();
+  return {
+    read: () => text,
+    write: (next) => {
+      text = next;
+      writePromptDraft(storeId, next);
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}

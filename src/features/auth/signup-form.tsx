@@ -3,13 +3,19 @@
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Field, Input, Notice } from "@/components/ui";
+import { Button, Input, Notice } from "@/components/ui";
 import { describeError } from "@/config/errors";
 import { ROUTES } from "@/config/routes";
 import { settle } from "@/features/gateway/hooks";
 import { useGateway } from "@/features/gateway/provider";
+import { useCopy, useLanguage } from "@/i18n/language-context";
+import { localPath } from "@/i18n/paths";
+import { saveLanguage } from "@/i18n/preference";
+import { AuthField } from "./auth-field";
+import { AUTH_COPY } from "./copy";
 import { PasswordInput } from "./password-input";
 import { useFocusFirstError } from "./form-focus";
+import { useEarlyInput, WAITING_BUTTON } from "./use-early-input";
 import { useSession } from "./session-provider";
 import { validateSignUp, type FieldErrors, type SignUpFields } from "./validation";
 
@@ -17,6 +23,8 @@ export function SignUpForm() {
   const gateway = useGateway();
   const { refresh } = useSession();
   const router = useRouter();
+  const language = useLanguage();
+  const copy = useCopy(AUTH_COPY);
   const [values, setValues] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState<FieldErrors<SignUpFields>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -25,12 +33,13 @@ export function SignUpForm() {
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const [form, focusFirstError] = useFocusFirstError();
+  const ready = useEarlyInput(form, (typed) => setValues((current) => ({ ...current, ...typed })));
 
   function edit(next: typeof values) {
     setValues(next);
     setEmailTaken(false);
     if (submitted) {
-      const checked = validateSignUp(next);
+      const checked = validateSignUp(next, language);
       setErrors(checked.ok ? {} : checked.errors);
     }
   }
@@ -39,7 +48,7 @@ export function SignUpForm() {
     event.preventDefault();
     if (busy.current) return;
     setSubmitted(true);
-    const checked = validateSignUp(values);
+    const checked = validateSignUp(values, language);
     if (!checked.ok) {
       setErrors(checked.errors);
       focusFirstError();
@@ -55,61 +64,75 @@ export function SignUpForm() {
     if (!result.ok) {
       if (result.error.code === "CONFLICT") {
         setEmailTaken(true);
-        setErrors({ email: "An account already exists for this email." });
+        setErrors({ email: copy.signup.taken });
         focusFirstError();
         return;
       }
-      const copy = describeError(result.error);
-      setFailure(copy);
+      setFailure(describeError(result.error, language));
       return;
     }
+    saveLanguage(language);
     await refresh();
-    router.replace(ROUTES.createStore);
+    router.replace(localPath(ROUTES.createStore, language));
   }
 
   return (
-    <form ref={form} noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-6" aria-label="Create an account">
+    <form ref={form} method="post" noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-5" aria-label={copy.signup.form}>
       {failure ? (
         <Notice tone="danger" title={failure.title}>
           {failure.action}
         </Notice>
       ) : null}
-      <Field
-        label="Email"
+      <AuthField
+        label={copy.field.email}
         required
-        error={errors.email && emailTaken ? (
-          <>
-            An account already exists for this email. <Link href={ROUTES.login} className="font-medium underline underline-offset-4">Sign in instead</Link>.
-          </>
-        ) : errors.email}
+        error={
+          errors.email && emailTaken ? (
+            <>
+              {copy.signup.taken}{" "}
+              <Link href={localPath(ROUTES.login, language)} className="font-medium underline underline-offset-4">
+                {copy.signup.signInInstead}
+              </Link>
+              .
+            </>
+          ) : (
+            errors.email
+          )
+        }
       >
-        <Input
-          name="email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          spellCheck={false}
-          value={values.email}
-          onChange={(event) => edit({ ...values, email: event.target.value })}
-        />
-      </Field>
+        {({ id, invalid, describedBy }) => (
+          <Input
+            id={id}
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            spellCheck={false}
+            required
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
+            value={values.email}
+            onChange={(event) => edit({ ...values, email: event.target.value })}
+          />
+        )}
+      </AuthField>
       <PasswordInput
-        label="Password"
+        label={copy.field.password}
         autoComplete="new-password"
-        hint="At least 8 characters."
+        hint={copy.field.passwordHint}
         value={values.password}
         error={errors.password}
         onChange={(password) => edit({ ...values, password })}
       />
       <div>
-        <Button type="submit" loading={pending}>
-          Create account
+        <Button type="submit" loading={pending} disabled={!ready} className={`${WAITING_BUTTON} w-full sm:w-auto`}>
+          {copy.signup.submit}
         </Button>
       </div>
       <p className="text-sm text-fg-muted">
-        Already have an account?{" "}
-        <Link href={ROUTES.login} className="font-medium text-fg underline underline-offset-4">
-          Sign in
+        {copy.signup.haveAccount}{" "}
+        <Link href={localPath(ROUTES.login, language)} className="font-medium text-fg underline underline-offset-4">
+          {copy.signup.signIn}
         </Link>
       </p>
     </form>

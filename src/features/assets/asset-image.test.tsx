@@ -12,14 +12,31 @@ describe("AssetImage", () => {
     expect(screen.getByAltText(ALT)).toBeInTheDocument();
   });
 
+  it("describes the picture in the language of the store", () => {
+    const { rerender } = render(<AssetImage assetId={KNOWN} sizes="100vw" language="es" />);
+    expect(screen.getByAltText("Frasco de perfume de vidrio oscuro sobre piedra negra")).toBeInTheDocument();
+    rerender(<AssetImage assetId="missing-id" sizes="100vw" language="es" />);
+    expect(screen.getByRole("img", { name: "Imagen no disponible" })).toBeInTheDocument();
+  });
+
   it("shows a labelled fallback for an unknown id, never a broken image", () => {
     const { container } = render(<AssetImage assetId="missing-id" sizes="100vw" />);
     expect(screen.getByRole("img", { name: "Image unavailable" })).toBeInTheDocument();
     expect(container.querySelector("img")).toBeNull();
   });
 
-  it("swaps to the fallback, keeping the alt text for screen readers, when the file fails to load", () => {
+  it("asks for the file once more when it fails to load", () => {
+    render(<AssetImage assetId={KNOWN} sizes="100vw" />);
+    const first = screen.getByAltText(ALT);
+    fireEvent.error(first);
+    const second = screen.getByAltText(ALT);
+    expect(second.tagName).toBe("IMG");
+    expect(second).not.toBe(first);
+  });
+
+  it("swaps to the fallback, keeping the alt text for screen readers, when the file fails twice", () => {
     const { container } = render(<AssetImage assetId={KNOWN} sizes="100vw" />);
+    fireEvent.error(screen.getByAltText(ALT));
     fireEvent.error(screen.getByAltText(ALT));
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByRole("img", { name: ALT })).toBeInTheDocument();
@@ -38,6 +55,7 @@ describe("AssetImage", () => {
 
   it("tries the new file after the assetId changes on a frame that had failed", () => {
     const { rerender } = render(<AssetImage assetId={KNOWN} sizes="100vw" />);
+    fireEvent.error(screen.getByAltText(ALT));
     fireEvent.error(screen.getByAltText(ALT));
     rerender(<AssetImage assetId="perfume-gold-02" sizes="100vw" />);
     expect(screen.getByAltText("Gold-capped perfume bottle beside a red rose").tagName).toBe("IMG");

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PageLanguage } from "@/i18n/language-context";
 import { createMemoryStorage, createMockGateway } from "@/mocks/gateway-mock";
 import { createDemoRuntime } from "./demo-runtime";
 import { LandingDemoButton } from "./landing-demo-button";
@@ -50,14 +51,22 @@ describe("LandingDemoButton", () => {
     expect(startDemo).toHaveBeenCalledTimes(1);
   });
 
-  it("continues an existing session without being asked", async () => {
-    const { gateway, load, startDemo } = setup();
-    await gateway.startDemo();
-    render(<LandingDemoButton loadRuntime={load} />);
+  it("continues an existing session without being asked, and without loading the gateway", async () => {
+    const { load, startDemo } = setup();
+    render(<LandingDemoButton loadRuntime={load} peek={async () => true} />);
 
     const link = await screen.findByRole("link", { name: "Continue editing" });
     expect(link).toHaveAttribute("href", "/builder");
+    expect(load).not.toHaveBeenCalled();
     expect(startDemo).not.toHaveBeenCalled();
+  });
+
+  it("asks the gateway when the session cannot be told from the browser alone", async () => {
+    const { gateway, load } = setup();
+    await gateway.startDemo();
+    render(<LandingDemoButton loadRuntime={load} peek={async () => null} />);
+
+    expect(await screen.findByRole("link", { name: "Continue editing" })).toBeInTheDocument();
   });
 
   it("says what failed when the demo cannot start, and lets the visitor try again", async () => {
@@ -70,5 +79,20 @@ describe("LandingDemoButton", () => {
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try the demo" })).toBeEnabled();
+  });
+
+  it("saves the language of the page before the builder opens, so the dashboard follows it", async () => {
+    const { load } = setup();
+    render(
+      <PageLanguage language="es">
+        <LandingDemoButton loadRuntime={load} />
+      </PageLanguage>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Probar la demo" }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/builder"));
+    expect(window.localStorage.getItem("movabrik.language")).toBe("es");
+    window.localStorage.clear();
   });
 });

@@ -8,8 +8,7 @@ import { getCartNotice, isCartOpen, subscribeCartSession } from "./cart-session"
 const NO_LINES: readonly CartLine[] = [];
 const NEVER = () => () => {};
 
-// False while rendering on the server and during hydration, so no cart control is in the server markup.
-// A page without JavaScript therefore shows no button that does nothing.
+// False while rendering on the server and during hydration, for what only this browser knows.
 export function useMounted(): boolean {
   return useSyncExternalStore(
     NEVER,

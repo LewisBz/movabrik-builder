@@ -49,7 +49,7 @@ export function DisclosureMenu({ label, className, children }: DisclosureMenuPro
         <MenuIcon />
         <span>{label}</span>
       </summary>
-      <div className="absolute right-0 top-full z-20 mt-2 min-w-48 rounded-(--store-radius-card) border border-(--store-divider) bg-(--store-surface) p-3">
+      <div className="absolute right-0 top-full z-20 mt-2 min-w-48 origin-top-right panel-in rounded-(--store-radius-card) border border-(--store-divider) bg-(--store-surface) p-3">
         {children}
       </div>
     </details>

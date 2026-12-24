@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CustomerSchema } from "@/contract";
 import { CUSTOMER_FIELDS, emptyCustomerDraft, validateCustomer, type CustomerDraft } from "./customer-form";
 
 const valid: CustomerDraft = {
@@ -17,6 +18,18 @@ describe("customer form rules", () => {
       value: { name: "María Pérez", phone: "300 123 4567", address: "Calle 10 # 5-20", city: "Medellín", notes: "Tocar el timbre" },
     });
     if (result.ok) expect(Object.keys(result.value).sort()).toEqual([...CUSTOMER_FIELDS].sort());
+  });
+
+  it("agrees with the contract at every limit", () => {
+    const lengths = [0, 1, 2, 4, 5, 6, 20, 21, 80, 81, 160, 161, 300, 301];
+    for (const field of CUSTOMER_FIELDS) {
+      for (const length of lengths) {
+        const draft = { ...valid, [field]: ` ${"7".repeat(length)} ` };
+        const result = validateCustomer(draft);
+        const parsed = CustomerSchema.safeParse(draft);
+        expect([field, length, result.ok ? result.value : null]).toEqual([field, length, parsed.success ? parsed.data : null]);
+      }
+    }
   });
 
   it("reports a required field that is empty", () => {

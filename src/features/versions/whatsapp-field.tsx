@@ -1,7 +1,11 @@
 "use client";
 
 import { Input, Select } from "@/components/ui";
+import { UI_COPY } from "@/components/ui/copy";
+import { useCopy } from "@/i18n/language-context";
+import { PHONE_COPY } from "@/features/phone/copy";
 import { WHATSAPP_COUNTRIES, type WhatsappCountryCode } from "@/features/phone/whatsapp";
+import { WHATSAPP_FIELD_COPY } from "./whatsapp-field-copy";
 
 // The country code and the national number, as one control. The number is validated by the caller.
 export function WhatsappField({
@@ -22,17 +26,20 @@ export function WhatsappField({
   readonly onNumberChange: (value: string) => void;
 }) {
   const selected = WHATSAPP_COUNTRIES.find((item) => item.code === country) ?? WHATSAPP_COUNTRIES[0];
+  const names = useCopy(PHONE_COPY).countries;
+  const copy = useCopy(WHATSAPP_FIELD_COPY);
+  const ui = useCopy(UI_COPY);
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={`${id}-number`} className="text-sm font-medium text-fg">
-        WhatsApp number for orders <span className="font-normal text-fg-muted">(optional)</span>
+        {copy.label} <span className="font-normal text-fg-muted">{ui.optional}</span>
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Select
           id={`${id}-country`}
-          aria-label="Country code"
+          aria-label={copy.countryCode}
           className="sm:w-48 sm:shrink-0"
           value={country}
           disabled={disabled}
@@ -40,7 +47,7 @@ export function WhatsappField({
         >
           {WHATSAPP_COUNTRIES.map((item) => (
             <option key={item.code} value={item.code}>
-              {item.dial === null ? "Other (full number)" : `${item.name} (+${item.dial})`}
+              {item.dial === null ? copy.otherCountry : `${names[item.code]} (+${item.dial})`}
             </option>
           ))}
         </Select>
@@ -50,7 +57,7 @@ export function WhatsappField({
           inputMode="tel"
           autoComplete="tel-national"
           className="min-w-0 flex-1"
-          placeholder={`e.g. ${selected.example}`}
+          placeholder={copy.placeholder(selected.example)}
           value={number}
           disabled={disabled}
           aria-invalid={error !== null}
@@ -59,7 +66,7 @@ export function WhatsappField({
         />
       </div>
       <p id={hintId} className="text-sm text-fg-muted">
-        Orders are sent to this number. You can add it or change it later in Store settings.
+        {copy.hint}
       </p>
       {error === null ? null : (
         <p id={errorId} className="text-sm text-danger-text">

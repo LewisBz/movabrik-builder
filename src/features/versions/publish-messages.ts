@@ -1,35 +1,41 @@
 import type { GatewayError } from "@/contract";
 import { describeError } from "@/config/errors";
+import type { Language } from "@/i18n/language";
+import { PUBLISH_COPY } from "./publish-copy";
 import type { PublishResult } from "./publish-flow";
 
-function explain(error: GatewayError): string {
-  const copy = describeError(error);
+function explain(error: GatewayError, language: Language): string {
+  const copy = describeError(error, language);
   return `${copy.title}. ${copy.action}`;
 }
 
+// A publish that did not publish. Kept as the outcome, so its words follow the language on screen.
+export type PublishFailure = Exclude<PublishResult, { readonly kind: "published" }>;
+
 // Says exactly what happened: the number, the changes and the store are reported separately.
-export function publishFailureMessage(result: PublishResult): string | null {
-  switch (result.kind) {
-    case "published":
-      return null;
+export function publishFailureText(failure: PublishFailure, language: Language = "en"): string {
+  const copy = PUBLISH_COPY[language];
+  switch (failure.kind) {
     case "busy":
-      return "Wait for the current change to finish, then publish again.";
+      return copy.busy;
     case "invalid-fields":
-      return "Fix the highlighted fields first, then publish. Nothing was published.";
+      return copy.invalidFields;
     case "save-failed":
-      if (result.error.code === "CONFLICT") {
-        return "A newer version was saved elsewhere, so nothing was published. Your edits are kept: open Save version to load the latest or save yours on top, then publish.";
-      }
-      return `Your changes were not saved, so nothing was published. ${explain(result.error)}`;
+      if (failure.error.code === "CONFLICT") return copy.conflict;
+      return copy.saveFailed(explain(failure.error, language));
     case "number-not-saved":
-      return `Your WhatsApp number was not saved, so the store was not published. ${explain(result.error)}`;
+      return copy.numberNotSaved(explain(failure.error, language));
     case "publish-failed":
-      return result.numberSaved
-        ? `Your WhatsApp number is saved, but the store was not published. ${explain(result.error)}`
-        : `The store was not published. ${explain(result.error)}`;
+      return failure.numberSaved
+        ? copy.numberSavedNotPublished(explain(failure.error, language))
+        : copy.notPublishedText(explain(failure.error, language));
   }
 }
 
-export function settingsFailureMessage(error: GatewayError): string {
-  return `Store settings were not saved. ${explain(error)}`;
+export function publishFailureMessage(result: PublishResult, language: Language = "en"): string | null {
+  return result.kind === "published" ? null : publishFailureText(result, language);
+}
+
+export function settingsFailureMessage(error: GatewayError, language: Language = "en"): string {
+  return PUBLISH_COPY[language].settingsNotSaved(explain(error, language));
 }

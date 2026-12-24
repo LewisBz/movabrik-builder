@@ -47,10 +47,14 @@ function generator(seed: number) {
 describe("moveSection", () => {
   it("keeps the Navbar first and the Footer last", () => {
     const snapshot = base();
-    expect(moveBlockedReason(snapshot, "nav", 1)).toBe("The Navbar always stays first.");
+    expect(moveBlockedReason(snapshot, "nav", 1)).toBe("The Header always stays first.");
     expect(moveBlockedReason(snapshot, "footer", -1)).toBe("The Footer always stays last.");
-    expect(moveBlockedReason(snapshot, "hero", -1)).toBe("The Navbar always stays first.");
+    expect(moveBlockedReason(snapshot, "hero", -1)).toBe("The Header always stays first.");
     expect(moveBlockedReason(snapshot, "products", 1)).toBeNull();
+  });
+
+  it("writes the same reasons in Spanish when asked", () => {
+    expect(moveBlockedReason(base(), "nav", 1, "es")).toBe("El encabezado siempre queda primero.");
   });
 
   it("swaps a block with its neighbour", () => {
@@ -71,14 +75,14 @@ describe("addSection", () => {
   });
 
   it("refuses a second Navbar or Footer", () => {
-    expect(addSection(base(), "Navbar", PRODUCTS)).toMatchObject({ ok: false, reason: "Navbar is already in the store." });
+    expect(addSection(base(), "Navbar", PRODUCTS)).toMatchObject({ ok: false, reason: "Header is already in the store." });
     expect(addSection(base(), "Footer", PRODUCTS)).toMatchObject({ ok: false, reason: "Footer is already in the store." });
   });
 
   it("refuses past the limit", () => {
     let snapshot = base();
     while (snapshot.sections.length < MAX_SECTIONS) snapshot = ok(addSection(snapshot, "TrustBadges", PRODUCTS));
-    expect(addSection(snapshot, "HeroBanner", PRODUCTS)).toMatchObject({ ok: false, reason: `A store can have at most ${MAX_SECTIONS} blocks.` });
+    expect(addSection(snapshot, "HeroBanner", PRODUCTS)).toMatchObject({ ok: false, reason: `A store can have at most ${MAX_SECTIONS} sections.` });
   });
 });
 
@@ -95,7 +99,7 @@ describe("removeSection", () => {
 
   it("never leaves the store empty", () => {
     const snapshot = { ...base(), sections: [base().sections[4] as StoreSnapshot["sections"][number]] };
-    expect(removeSection(snapshot, "footer", PRODUCTS)).toMatchObject({ ok: false, reason: "A store needs at least one block." });
+    expect(removeSection(snapshot, "footer", PRODUCTS)).toMatchObject({ ok: false, reason: "A store needs at least one section." });
   });
 });
 
@@ -196,7 +200,7 @@ describe("summarizeChange", () => {
     const hero = snapshot.sections[1];
     if (hero?.type !== "HeroBanner") throw new Error("fixture");
     const edited = ok(setSectionProps(snapshot, "hero", "HeroBanner", { ...hero.props, headline: "Shoes" }, PRODUCTS));
-    expect(summarizeChange(snapshot, edited)).toBe("Edited hero banner");
+    expect(summarizeChange(snapshot, edited)).toBe("Edited main banner");
     expect(summarizeChange(snapshot, ok(moveSection(snapshot, "products", -1, PRODUCTS)))).toBe("Reordered sections");
     expect(summarizeChange(snapshot, ok(setTheme(snapshot, { scale: "lg" }, PRODUCTS)))).toBe("Changed the design");
     expect(summarizeChange(snapshot, snapshot)).toBe("Manual edit");

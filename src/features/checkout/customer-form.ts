@@ -1,4 +1,5 @@
-import { CustomerSchema, LIMITS, type Customer } from "@/contract";
+import type { Customer } from "@/contract";
+import { LIMITS } from "@/contract/limits";
 
 export const CUSTOMER_FIELDS = ["name", "phone", "address", "city", "notes"] as const;
 export type CustomerField = (typeof CUSTOMER_FIELDS)[number];
@@ -35,7 +36,8 @@ function fieldError(field: CustomerField, text: string): FieldError | null {
   return null;
 }
 
-// Same limits as the contract's customer schema, checked field by field so each one can say what is wrong.
+// Same limits as the contract's customer schema, checked field by field so each one can say what is wrong. The
+// gateway checks the order again, so this page does not load the schemas.
 export function validateCustomer(draft: CustomerDraft): CustomerValidation {
   const errors: Partial<Record<CustomerField, FieldError>> = {};
   const values = {} as Record<CustomerField, string>;
@@ -47,7 +49,7 @@ export function validateCustomer(draft: CustomerDraft): CustomerValidation {
   }
   const first = CUSTOMER_FIELDS.find((field) => errors[field] !== undefined);
   if (first !== undefined) return { ok: false, errors, first };
-  return { ok: true, value: CustomerSchema.parse(values) };
+  return { ok: true, value: values };
 }
 
 // The length rules of one field, from the contract. Notes may be empty.

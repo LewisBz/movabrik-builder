@@ -1,0 +1,94 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "./fixtures";
+
+// The public pages in Spanish: the same screens at their own addresses, with the language of the document.
+
+function trackErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
+}
+
+const demoButton = (page: Page) => page.getByRole("main").getByRole("button", { name: "Probar la demo" });
+
+test("/es shows the landing in Spanish, with no console or hydration error", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/es");
+
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "De una idea a una tienda que vende, sin que nada se rompa" }),
+  ).toBeVisible();
+  await expect(demoButton(page)).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test("the language link switches to English and back", async ({ page }) => {
+  await page.goto("/es");
+
+  await page.getByRole("link", { name: "English" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  await page.getByRole("link", { name: "Español" }).click();
+  await expect(page).toHaveURL("/es");
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+});
+
+test("the demo button opens the editor in Spanish", async ({ page }) => {
+  await page.goto("/es");
+  await demoButton(page).click();
+
+  await expect(page).toHaveURL("/builder");
+  await expect(
+    page.getByText("Solo este navegador puede abrir esta demo. Una cuenta empieza con una tienda nueva."),
+  ).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+});
+
+test("signing out from the editor in Spanish lands on the Spanish start page", async ({ page }) => {
+  await page.goto("/es");
+  await demoButton(page).click();
+  await expect(page).toHaveURL("/builder");
+
+  await page.getByRole("button", { name: "Cuenta" }).click();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL("/es");
+});
+
+test("a private page without a session goes to the Spanish sign-in page when Spanish was chosen", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("movabrik.language", "es"));
+  await page.goto("/products");
+
+  await expect(page).toHaveURL(/\/es\/login\?next=%2Fproducts$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Iniciar sesión" })).toBeVisible();
+});
+
+test("no Spanish page scrolls sideways at 320 pixels wide, and the header fits", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ["/es", "/es/login", "/es/signup", "/es/forgot-password"]) {
+    await page.goto(path);
+    const widths = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(widths.scroll, path).toBeLessThanOrEqual(widths.client);
+  }
+
+  await page.goto("/es");
+  const controls = await page.getByRole("navigation", { name: "Cuenta" }).boundingBox();
+  expect(controls, "the header controls are drawn").not.toBeNull();
+  expect((controls?.x ?? 0) + (controls?.width ?? 0)).toBeLessThanOrEqual(320);
+});
+
+test("the Spanish landing and sign-in page have no serious or critical accessibility violations", async ({ page }) => {
+  for (const path of ["/es", "/es/login"]) {
+    await page.goto(path);
+    const results = await new AxeBuilder({ page }).analyze();
+    const blocking = results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical");
+    expect(blocking.map((violation) => violation.id), path).toEqual([]);
+  }
+});

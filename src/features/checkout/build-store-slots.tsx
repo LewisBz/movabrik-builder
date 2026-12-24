@@ -11,8 +11,8 @@ export interface StoreSlotsInput {
   readonly theme: Theme;
 }
 
-// The cart controls of a live store. Built on the server and in the browser alike: each control is a client
-// component that renders nothing until the page has loaded its JavaScript.
+// The cart controls of a live store. Built on the server and in the browser alike. The buttons are in the first HTML
+// and remember an early press (see early-press); without JavaScript they are hidden.
 export function buildStoreSlots({ store, products, language, theme }: StoreSlotsInput): StoreSlots {
   const productIds = products.map((product) => product.id);
   return {

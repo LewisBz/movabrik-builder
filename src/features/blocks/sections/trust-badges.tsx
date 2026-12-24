@@ -11,7 +11,7 @@ import {
 import type { TrustBadge } from "@/contract";
 import type { BlockProps, PropsOf } from "../block-context";
 import { STORE_COPY } from "../copy";
-import { GUTTER } from "./styles";
+import { CONTENT, GUTTER } from "./styles";
 
 type TrustProps = PropsOf<"TrustBadges">;
 
@@ -36,7 +36,7 @@ export function TrustBadges({ props, ctx }: BlockProps<TrustProps>) {
   return (
     <section aria-label={copy.trustLabel} className="@container" style={{ backgroundColor: "var(--store-surface)" }}>
       <ul
-        className={`grid grid-cols-1 gap-x-4 gap-y-6 @min-[40rem]:gap-x-6 ${GUTTER} py-[clamp(3rem,8cqi,5rem)] @min-[28rem]:grid-cols-2 ${wideColumns(props.badges.length)}`}
+        className={`grid grid-cols-1 gap-x-4 gap-y-6 @min-[40rem]:gap-x-6 ${CONTENT} ${GUTTER} py-[clamp(3rem,8cqi,5rem)] @min-[28rem]:grid-cols-2 ${wideColumns(props.badges.length)}`}
       >
         {props.badges.map((badge, index) => {
           const Icon = ICONS[badge.icon];

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import {
   toPublicProduct,
   validateSnapshot,
+  type GenerationResult,
   type Result,
   type Store,
   type StoreRevision,
@@ -11,19 +12,26 @@ import {
   type StorefrontGateway,
 } from "@/contract";
 import { ConfirmDialog, TabPanel, Tabs, useToast } from "@/components/ui";
-import { BLOCK_REGISTRY } from "@/features/blocks/block-registry";
 import { describeError } from "@/config/errors";
 import { useGatewayAction } from "@/features/gateway/hooks";
+import { useGateway } from "@/features/gateway/gateway-context";
 import { dropMissingProducts } from "@/features/blocks/stored-snapshot";
+import { SECTION_LABELS } from "@/features/blocks/section-labels";
 import { useCurrentStore } from "@/features/shell/current-store";
 import { PublishControl, type StoreSettingsChanges } from "@/features/versions/publish-control";
 import { publishStore, type PublishResult } from "@/features/versions/publish-flow";
 import { buildVersionRows, type VersionRow } from "@/features/versions/revision-rows";
 import { exactDate } from "@/features/versions/relative-time";
+import { summaryText } from "@/features/versions/summary-text";
 import { ViewingBar } from "@/features/versions/version-viewing-bar";
 import { VersionsPanel } from "@/features/versions/versions-panel";
-import { changedElsewhere, createEditorState, draftStatus, editorReducer, isDirty, snapshotKey, type RestoreRequest } from "./editor-state";
+import { useCopy, useLanguage } from "@/i18n/language-context";
+import { buildOf, changedElsewhere, createEditorState, draftStatus, editorReducer, isDirty, snapshotKey, type RestoreRequest } from "./editor-state";
 import { removeSection, setNavbarName, summarizeChange, type EditResult } from "./manual-edits";
+import { MANUAL_EDITS_COPY } from "./manual-edits-copy";
+import { PREVIEW_COPY } from "./preview-copy";
+import { TOP_BAR_COPY } from "./top-bar-copy";
+import { WORKSPACE_COPY } from "./workspace-copy";
 import { SectionsPanel } from "./sections-panel";
 import { DesignPanel } from "./design-panel";
 import { SaveVersion } from "./save-version";
@@ -34,36 +42,34 @@ import { RecoveryDialog } from "./recovery-dialog";
 import { EditorNav, type EditorView } from "./editor-nav";
 import { fieldKey, removeListDrafts, type InvalidDraft } from "./field-rules";
 import { toPublicStore, type Workspace } from "./load-draft";
+import { writePromptDraft, type PromptBox } from "./prompt-draft";
+import { runningBuild, startBuild } from "./running-build";
 import { useDraft } from "./use-draft";
 import { AssistantPanel } from "./assistant-panel";
 import { PreviewPane } from "./preview-pane";
-import { STATUS_COPY, TopBar } from "./top-bar";
+import { TopBar } from "./top-bar";
 
 export type DeviceChoice = "phone" | "desktop";
 export type PaneChoice = "assistant" | "preview";
 export type LeftTab = "assistant" | "sections" | "design" | "versions";
+// What the last build did. The words are written in the language of the screen when the notice is shown.
+export type BuildNotice = { readonly kind: "fallback" } | { readonly kind: "built"; readonly summary: string };
 
 export interface WorkspaceSession {
-  readonly prompt: string;
-  readonly onPromptChange: (text: string) => void;
+  readonly box: PromptBox;
   readonly history: readonly string[];
   readonly onBuilt: (built: { readonly prompt: string; readonly usedFallback: boolean; readonly summary: string }) => void;
   readonly device: DeviceChoice;
   readonly onDeviceChange: (device: DeviceChoice) => void;
   readonly pane: PaneChoice;
   readonly onPaneChange: (pane: PaneChoice) => void;
-  readonly notice: string | null;
-  readonly onNotice: (notice: string | null) => void;
+  readonly notice: BuildNotice | null;
+  readonly onNotice: (notice: BuildNotice | null) => void;
 }
 
 export type LoadedWorkspace = Workspace & { readonly snapshot: StoreSnapshot };
 
-const LEFT_TABS = [
-  { value: "assistant", label: "Assistant" },
-  { value: "sections", label: "Sections" },
-  { value: "design", label: "Design" },
-  { value: "versions", label: "Versions" },
-] as const;
+const LEFT_TABS = ["assistant", "sections", "design", "versions"] as const;
 
 function withoutKeys(drafts: Readonly<Record<string, InvalidDraft>>, keep: (key: string) => boolean): Readonly<Record<string, InvalidDraft>> {
   const kept = Object.entries(drafts).filter(([key]) => keep(key));
@@ -82,7 +88,18 @@ export function EditorWorkspace({
   readonly session: WorkspaceSession;
 }) {
   const toast = useToast();
-  const [editor, dispatch] = useReducer(editorReducer, workspace, (loaded) => createEditorState(loaded));
+  const language = useLanguage();
+  const copy = useCopy(WORKSPACE_COPY);
+  const bar = useCopy(TOP_BAR_COPY);
+  const gateway = useGateway();
+  const [editor, dispatch] = useReducer(editorReducer, workspace, (loaded) => {
+    const fresh = createEditorState(loaded);
+    // A build started before the user left this page is still running: the editor comes back to it.
+    const running = runningBuild(gateway, store.id);
+    return running === undefined
+      ? fresh
+      : { ...fresh, operation: { kind: "generating" as const, prompt: running.prompt, startedAt: running.startedAt } };
+  });
   const [leftTab, setLeftTab] = useState<LeftTab>("assistant");
   const alive = useRef(true);
   const inFlight = useRef(false);
@@ -106,9 +123,10 @@ export function EditorWorkspace({
   const [pendingView, setPendingView] = useState<VersionRow | null>(null);
 
   // The newest store, draft and editor, for handlers that run after an await.
-  const latest = useRef({ store, editor, draftId: draft.revisionId, snapshot, draftSnapshot, productIds });
+  // The language is here too, so the handlers that run after an await write their words in the current one.
+  const latest = useRef({ store, editor, draftId: draft.revisionId, snapshot, draftSnapshot, productIds, language });
   useEffect(() => {
-    latest.current = { store, editor, draftId: draft.revisionId, snapshot, draftSnapshot, productIds };
+    latest.current = { store, editor, draftId: draft.revisionId, snapshot, draftSnapshot, productIds, language };
   });
 
   const locked = editor.operation.kind === "generating" || editor.transition !== null;
@@ -123,7 +141,7 @@ export function EditorWorkspace({
   function edit(compute: (current: StoreSnapshot) => EditResult): EditResult {
     const current = latest.current;
     if (current.editor.operation.kind === "generating" || current.editor.transition !== null) {
-      return { ok: false, reason: "Wait for the current change to finish." };
+      return { ok: false, reason: MANUAL_EDITS_COPY[current.language].waitForChange };
     }
     const result = compute(current.snapshot);
     if (!result.ok) return result;
@@ -183,29 +201,49 @@ export function EditorWorkspace({
   const viewing = editor.viewing?.revisionId === draft.revisionId ? null : editor.viewing;
   const onBuilt = session.onBuilt;
 
-  // The reducer decides when a build starts; this effect only performs the request. A second start while one is
-  // running is ignored, and nothing is written once the page has been left.
+  const { onNotice } = session;
+  const showToast = toast.show;
+
+  // The reducer decides when a build starts; this effect performs the request, or follows the one that is already
+  // running for this store. A second start while one is running is ignored.
   useEffect(() => {
     if (operation.kind !== "generating" || inFlight.current) return;
     inFlight.current = true;
     const { prompt } = operation;
     const productIds = products.map((product) => product.id);
 
-    let accepted = false;
-    void change(async (client) => {
-      const result = await client.generateStore({ storeId: store.id, prompt, baseRevId: baseRevisionId });
-      if (!result.ok) return result;
-      // The gateway already checked the snapshot; the page checks it again before it is shown.
-      const checked = validateSnapshot(result.data.revision.snapshot, productIds);
-      if (checked.ok) {
-        accepted = true;
-        ownMoves.current.add(result.data.revision.id);
-        remember({ ...result.data.revision, snapshot: checked.data });
-      }
-      return result;
-    }).then((result) => {
+    const build =
+      runningBuild(gateway, store.id) ??
+      startBuild(gateway, store.id, prompt, async (onWritten) => {
+        let accepted = false;
+        const result = await change(async (client) => {
+          const answer = await client.generateStore({ storeId: store.id, prompt, baseRevId: baseRevisionId });
+          if (!answer.ok) return answer;
+          // The gateway already checked the snapshot; the page checks it again before it is shown.
+          const checked = validateSnapshot(answer.data.revision.snapshot, productIds);
+          if (checked.ok) {
+            accepted = true;
+            onWritten({ ...answer.data.revision, snapshot: checked.data });
+          }
+          return answer;
+        });
+        return { result, accepted };
+      });
+    const me = Symbol("editor");
+    build.follower = me;
+
+    void build.written.then((revision) => {
+      if (revision === null) return;
+      ownMoves.current.add(revision.id);
+      remember(revision);
+    });
+    void build.done.then(({ result, accepted }) => {
       inFlight.current = false;
-      if (!alive.current) return;
+      if (!alive.current) {
+        // The user is on another page, and no other editor took over: say how it ended there.
+        if (build.follower === me) announceAway(result, accepted);
+        return;
+      }
       if (!result.ok) {
         dispatch({ type: "build-failed", prompt, failure: { kind: "gateway", error: result.error }, now: Date.now() });
         return;
@@ -220,10 +258,17 @@ export function EditorWorkspace({
       dispatch({ type: "build-succeeded", prompt, revisionId: revision.id, summary: revision.diffSummary, usedFallback });
       onBuilt({ prompt, usedFallback, summary: revision.diffSummary });
     });
-  }, [operation, baseRevisionId, change, store.id, products, remember, onBuilt]);
 
-  const { onNotice } = session;
-  const showToast = toast.show;
+    function announceAway(result: Result<GenerationResult>, accepted: boolean) {
+      const text = WORKSPACE_COPY[latest.current.language];
+      if (!result.ok || !accepted) {
+        showToast({ tone: "danger", title: text.buildFailedToast, description: text.buildFailedDescription });
+        return;
+      }
+      if (!result.data.usedFallback) writePromptDraft(store.id, "");
+      showToast({ tone: "success", title: text.readyToast, description: text.readyDescription });
+    }
+  }, [operation, baseRevisionId, change, gateway, store.id, products, remember, onBuilt, showToast]);
 
   // The draft moved in another tab, or while this page was away: the screen already shows it, so say so.
   const announced = useRef(draft.revisionId);
@@ -232,12 +277,13 @@ export function EditorWorkspace({
     announced.current = draft.revisionId;
     if (ownMoves.current.delete(draft.revisionId) || isDirty(latest.current.editor)) return;
     onNotice(null);
-    showToast({ tone: "info", title: "Updated to the latest version of your store" });
+    showToast({ tone: "info", title: WORKSPACE_COPY[latest.current.language].updatedToast });
   }, [draft.revisionId, onNotice, showToast]);
 
   useEffect(() => {
     if (!draft.failed) return;
-    showToast({ tone: "danger", title: "The latest version could not be loaded", description: "Reload the page to see it." });
+    const text = WORKSPACE_COPY[latest.current.language];
+    showToast({ tone: "danger", title: text.draftLoadFailedToast, description: text.draftLoadFailedDescription });
   }, [draft.failed, showToast]);
 
   // A version that became the draft stops being viewed, so it does not come back when the draft moves on.
@@ -264,14 +310,16 @@ export function EditorWorkspace({
       dispatch({ type: "edited", snapshot: saved.snapshot, saved: { revisionId: saved.baseRevisionId, snapshot: current.draftSnapshot } });
     }
     recovery.take();
-    showToast({ tone: "success", title: "Unsaved changes recovered", description: "Check the preview, then save a version." });
+    const text = WORKSPACE_COPY[current.language];
+    showToast({ tone: "success", title: text.recoveredToast, description: text.recoveredDescription });
   }
 
   // Throws the edits away. The reducer's "saved" only resets the edit to the draft; nothing is written.
   function discardChanges() {
     dispatch({ type: "saved" });
     setDrafts({});
-    showToast({ tone: "info", title: "Changes discarded", description: "The store is back to the last saved version." });
+    const text = WORKSPACE_COPY[latest.current.language];
+    showToast({ tone: "info", title: text.discardedToast, description: text.discardedDescription });
   }
 
   // Writes the edits as a new version on top of the given draft. Only a saved version clears the edits.
@@ -294,7 +342,8 @@ export function EditorWorkspace({
     });
     if (!result.ok) return result;
     dispatch({ type: "saved" });
-    showToast({ tone: "success", title: "Version saved", description: "It is in the Versions list. Publish it when you are ready." });
+    const text = WORKSPACE_COPY[current.language];
+    showToast({ tone: "success", title: text.versionSavedToast, description: text.versionSavedDescription });
     return result;
   }
 
@@ -315,16 +364,17 @@ export function EditorWorkspace({
   // Removes a block and everything that pointed at it. Undo brings the block back while nothing else has changed.
   function removeBlock(id: string) {
     const current = latest.current;
-    const removed = removeSection(current.snapshot, id, current.productIds);
+    const text = WORKSPACE_COPY[current.language];
+    const removed = removeSection(current.snapshot, id, current.productIds, current.language);
     if (!removed.ok) {
-      showToast({ tone: "danger", title: "This block cannot be removed", description: removed.reason });
+      showToast({ tone: "danger", title: text.cannotRemove, description: removed.reason });
       return;
     }
     const before = current.snapshot;
     const draftsBefore = drafts;
     const after = removed.snapshot;
     const removedType = before.sections.find((section) => section.id === id)?.type;
-    const label = removedType === undefined ? "block" : BLOCK_REGISTRY[removedType].label.toLowerCase();
+    const label = removedType === undefined ? "" : SECTION_LABELS[current.language][removedType].toLowerCase();
     edit(() => ({ ok: true, snapshot: after }));
     dropDrafts(`${id}.`);
     if (selectedId === id) setSelectedId(null);
@@ -337,14 +387,14 @@ export function EditorWorkspace({
     }
     showToast({
       tone: "info",
-      title: `Removed ${label}`,
-      description: links > 0 ? `${links} ${links === 1 ? "link" : "links"} to it ${links === 1 ? "was" : "were"} removed from the menu.` : undefined,
+      title: text.removedToast(label),
+      description: links > 0 ? text.removedLinks(links) : undefined,
       duration: 8000,
       action: {
-        label: "Undo",
+        label: text.undo,
         onClick: () => {
           if (snapshotKey(latest.current.snapshot) !== snapshotKey(after)) {
-            showToast({ tone: "info", title: "Undo is not available", description: "The store changed after the removal." });
+            showToast({ tone: "info", title: text.undoUnavailable, description: text.undoChanged });
             return;
           }
           if (!edit(() => ({ ok: true, snapshot: before })).ok) return;
@@ -366,17 +416,18 @@ export function EditorWorkspace({
   function offerNavbarName(name: string) {
     const navbar = latest.current.snapshot.sections.find((section) => section.type === "Navbar");
     if (navbar?.type !== "Navbar" || navbar.props.storeName === name) return;
+    const text = WORKSPACE_COPY[latest.current.language];
     showToast({
       tone: "info",
-      title: "Store name saved",
-      description: "Use the new name in the Navbar too?",
+      title: text.nameSavedToast,
+      description: text.useNameQuestion,
       duration: 10000,
       action: {
-        label: "Use in the Navbar",
+        label: text.useInHeader,
         onClick: () => {
-          const result = edit((current) => setNavbarName(current, name, latest.current.productIds));
+          const result = edit((current) => setNavbarName(current, name, latest.current.productIds, latest.current.language));
           if (result.ok) clearDraft(fieldKey(navbar.id, "storeName"));
-          else showToast({ tone: "danger", title: "The Navbar was not changed", description: result.reason });
+          else showToast({ tone: "danger", title: text.headerNotChanged, description: result.reason });
         },
       },
     });
@@ -389,8 +440,9 @@ export function EditorWorkspace({
         draftRevId: draft.revisionId,
         publishedRevId: store.publishedRevId,
         productIds: products.map((product) => product.id),
+        language,
       }),
-    [draft.revisions, draft.revisionId, store.publishedRevId, products],
+    [draft.revisions, draft.revisionId, store.publishedRevId, products, language],
   );
   const rowsRef = useRef(rows);
   useEffect(() => {
@@ -405,12 +457,13 @@ export function EditorWorkspace({
   const undoRestore = useCallback(
     (request: RestoreRequest) => {
       const current = latest.current;
+      const text = WORKSPACE_COPY[current.language];
       if (current.store.draftRevId !== request.revisionId) {
-        showToast({ tone: "info", title: "Undo is not available", description: "The draft changed after the restore." });
+        showToast({ tone: "info", title: text.undoUnavailable, description: text.undoDraftChanged });
         return;
       }
       if (current.editor.operation.kind === "generating" || current.editor.transition !== null) {
-        showToast({ tone: "info", title: "Undo is not available", description: "Another change is running. Restore from the list when it ends." });
+        showToast({ tone: "info", title: text.undoUnavailable, description: text.undoBusy });
         return;
       }
       dispatch({
@@ -432,10 +485,11 @@ export function EditorWorkspace({
       return result;
     }).then((result) => {
       if (!alive.current) return;
+      const lang = latest.current.language;
       if (!result.ok) {
-        const copy = describeError(result.error);
+        const failure = describeError(result.error, lang);
         dispatch({ type: "transition-failed" });
-        showToast({ tone: "danger", title: copy.title, description: copy.action });
+        showToast({ tone: "danger", title: failure.title, description: failure.action });
         return;
       }
       dispatch({ type: "restore-finished" });
@@ -443,13 +497,14 @@ export function EditorWorkspace({
       setSelectedId(null);
       onNotice(null);
       const time = rowsRef.current.find((row) => row.id === request.revisionId)?.time;
+      const text = WORKSPACE_COPY[lang];
       if (restoreToast.current !== null) dismissToast(restoreToast.current);
       restoreToast.current = showToast({
         tone: "success",
-        title: time === undefined ? "Version restored" : `Restored the version from ${exactDate(time)}`,
-        description: "Restoring changes the design, not the product prices.",
+        title: time === undefined ? text.restoredToast : text.restoredFrom(exactDate(time, lang)),
+        description: text.restoreNote,
         duration: 8000,
-        action: request.undoable ? { label: "Undo", onClick: () => undoRestore(request) } : undefined,
+        action: request.undoable ? { label: text.undo, onClick: () => undoRestore(request) } : undefined,
       });
     });
   }, [transition, change, store.id, showToast, dismissToast, onNotice, undoRestore]);
@@ -503,7 +558,7 @@ export function EditorWorkspace({
             storeId: store.id,
             parentRevId: edit.baseRevisionId,
             snapshot: dropMissingProducts(edit.snapshot, products.map((product) => product.id)),
-            message: "Saved before publishing",
+            message: WORKSPACE_COPY[current.language].savedBeforePublishing,
           });
           if (result.ok) {
             ownMoves.current.add(result.data.id);
@@ -534,13 +589,14 @@ export function EditorWorkspace({
   function importCatalogue() {
     void importer.run(store.id).then((result) => {
       if (!alive.current) return;
+      const text = WORKSPACE_COPY[latest.current.language];
       if (result.ok) {
         draft.reload();
-        toast.show({ tone: "success", title: "Supplier catalogue imported", description: "Your products are ready to choose from." });
+        toast.show({ tone: "success", title: text.catalogueImported, description: text.catalogueImportedDescription });
         return;
       }
-      const copy = describeError(result.error);
-      toast.show({ tone: "danger", title: copy.title, description: copy.action });
+      const failure = describeError(result.error, latest.current.language);
+      toast.show({ tone: "danger", title: failure.title, description: failure.action });
     });
   }
 
@@ -565,13 +621,25 @@ export function EditorWorkspace({
   // A field with wrong text is unsaved work too, even though the snapshot does not hold it.
   const status = invalidCount > 0 ? "unsaved" : draftStatus(editor, draft.revisionId, store.publishedRevId);
   const generating = operation.kind === "generating";
-  const defaultNote = summarizeChange(draftSnapshot, snapshot);
-  const saveBlocker = invalidCount > 0 ? "Fix the highlighted fields first." : locked ? "Wait for the current change to finish." : null;
-  const publicStore = toPublicStore(store);
+  const defaultNote = useMemo(() => summarizeChange(draftSnapshot, snapshot, language), [draftSnapshot, snapshot, language]);
+  const saveBlocker = invalidCount > 0 ? copy.fixFirst : locked ? MANUAL_EDITS_COPY[language].waitForChange : null;
+  // What the notice says about the last build, in the language of the screen.
+  const noticeText =
+    session.notice === null
+      ? null
+      : session.notice.kind === "fallback"
+        ? copy.fallbackNotice
+        : copy.builtNotice(summaryText(session.notice.summary, language));
+  // Kept while they do not change, so the preview is not drawn again for them.
+  const publicStore = useMemo(() => toPublicStore(store), [store]);
+  // Like the public store, the preview leaves out products without a price.
+  const publicProducts = useMemo(() => products.filter((product) => product.price > 0).map(toPublicProduct), [products]);
   const viewingRow = viewing === null ? undefined : rows.find((row) => row.id === viewing.revisionId);
   const confirm = editor.confirming;
   const restoring = transition?.kind === "restoring";
-  const outcome = generating || editor.outcome?.revisionId === draft.revisionId ? editor.outcome : null;
+  // A version that did not pass the checks of this page is not a result, although the gateway kept it.
+  const refused = editor.operation.kind === "failed" && editor.operation.failure.kind === "invalid-output";
+  const outcome = generating || editor.outcome?.revisionId === draft.revisionId ? editor.outcome : refused ? null : buildOf(draft.revision);
 
   const publish = (
     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -588,7 +656,7 @@ export function EditorWorkspace({
       />
       <PublishControl
         store={{ ...store, draftRevId: draft.revisionId }}
-        status={STATUS_COPY[status].label}
+        status={bar.status[status]}
         dirty={isDirty(editor)}
         busy={generating || transition !== null}
         viewingOlder={viewing !== null}
@@ -611,8 +679,8 @@ export function EditorWorkspace({
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)]">
         <div className={`flex min-h-0 flex-col border-border bg-surface lg:border-r ${session.pane === "assistant" ? "" : "max-lg:hidden"}`}>
           <Tabs
-            label="Editor panels"
-            items={LEFT_TABS}
+            label={bar.panels}
+            items={LEFT_TABS.map((value) => ({ value, label: bar.views[value] }))}
             value={leftTab}
             onValueChange={(value) => chooseLeftTab(value as LeftTab)}
             className="flex min-h-0 flex-1 flex-col"
@@ -623,8 +691,7 @@ export function EditorWorkspace({
             <TabPanel value="assistant" flush className="flex min-h-0 flex-1 flex-col">
               <AssistantPanel
                 className="min-h-0 flex-1"
-                prompt={session.prompt}
-                onPromptChange={session.onPromptChange}
+                box={session.box}
                 operation={operation}
                 outcome={outcome}
                 history={session.history}
@@ -676,16 +743,16 @@ export function EditorWorkspace({
           className={session.pane === "preview" ? "" : "max-lg:hidden"}
           snapshot={viewing === null ? snapshot : viewing.snapshot}
           store={publicStore}
-          // Like the public store, the preview leaves out products without a price.
-          products={products.filter((product) => product.price > 0).map(toPublicProduct)}
+          products={publicProducts}
           device={session.device}
-          busy={generating ? "Building" : restoring && viewing === null ? "Restoring" : null}
-          revealKey={viewing !== null ? `view:${viewing.revisionId}` : outcome === null ? undefined : String(outcome.sequence)}
+          busy={generating ? PREVIEW_COPY[language].building : restoring && viewing === null ? PREVIEW_COPY[language].restoring : null}
+          revealKey={viewing !== null ? `view:${viewing.revisionId}` : outcome === null || outcome.sequence === 0 ? undefined : String(outcome.sequence)}
           selectedId={viewing === null ? selectedId : null}
           onPick={viewing === null && !locked ? pickBlock : undefined}
-          notice={session.notice}
+          notice={noticeText}
           onSeeResult={() => showView("assistant")}
           pane={session.pane}
+          version={`${viewing?.revisionId ?? draft.revisionId}:${editor.edit === null ? "saved" : "edited"}`}
           viewingBar={
             viewing === null ? null : (
               <ViewingBar
@@ -715,14 +782,10 @@ export function EditorWorkspace({
 
       <ConfirmDialog
         open={confirm !== null}
-        title="Replace your unsaved changes?"
-        description={
-          confirm?.kind === "restore"
-            ? "Restoring this version replaces the changes you have not saved. Keep editing keeps them."
-            : "Building a new store replaces the changes you have not saved. Keep editing keeps them."
-        }
-        confirmLabel={confirm?.kind === "restore" ? "Restore and replace" : "Build and replace"}
-        cancelLabel="Keep editing"
+        title={copy.replaceTitle}
+        description={confirm?.kind === "restore" ? copy.restoreReplaceText : copy.buildReplaceText}
+        confirmLabel={confirm?.kind === "restore" ? copy.restoreAndReplace : copy.buildAndReplace}
+        cancelLabel={copy.keepEditing}
         tone="danger"
         onConfirm={() => dispatch(confirm?.kind === "restore" ? { type: "restore-confirmed" } : { type: "build-confirmed" })}
         onCancel={() => dispatch({ type: "confirm-cancelled" })}
@@ -730,10 +793,10 @@ export function EditorWorkspace({
 
       <ConfirmDialog
         open={pendingView !== null}
-        title="View another version?"
-        description="Your unsaved changes stay as they are. Viewing a version does not change the draft."
-        confirmLabel="View version"
-        cancelLabel="Keep editing"
+        title={copy.viewTitle}
+        description={copy.viewText}
+        confirmLabel={copy.viewVersion}
+        cancelLabel={copy.keepEditing}
         onConfirm={() => {
           const row = pendingView;
           setPendingView(null);
@@ -744,17 +807,17 @@ export function EditorWorkspace({
 
       <ConfirmDialog
         open={leaveQuestion.asking}
-        title="Leave with unsaved changes?"
-        description={leaveQuestion.warning ?? "Your edits stay in this browser, and you can recover them when you come back. Save a version to keep them in the history."}
-        confirmLabel="Leave"
-        cancelLabel="Stay"
+        title={copy.leaveTitle}
+        description={leaveQuestion.warning ?? copy.leaveText}
+        confirmLabel={copy.leave}
+        cancelLabel={copy.stay}
         tone="danger"
         onConfirm={leaveQuestion.leave}
         onCancel={leaveQuestion.stay}
       />
 
       <p role="status" aria-live="polite" className="sr-only">
-        {session.notice ?? ""}
+        {noticeText ?? ""}
       </p>
     </section>
   );

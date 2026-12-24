@@ -40,6 +40,7 @@ The repository includes the `aws-amplify` skill from the [Agent Toolkit for AWS]
 
 - [Hackathon requirements](docs/hackathon-requirements.md)
 - [Architecture](docs/architecture.md)
+- [Frontend: devices, speed and languages](docs/frontend.md)
 - [Testing](docs/testing.md)
 - [Agent toolkit setup](docs/agent-toolkit.md)
 - [CI/CD, branches and releases](docs/ci-cd.md)

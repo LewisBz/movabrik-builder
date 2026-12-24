@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "./fixtures";
 
 const demoButton = (page: Page) => page.getByRole("main").getByRole("button", { name: "Try the demo" });
 const preview = (page: Page) => page.getByRole("region", { name: /Store preview/ });
@@ -29,7 +29,7 @@ async function openEditor(page: Page) {
   await tab(page, "Sections").click();
 }
 
-const blockRow = (page: Page, label: string) => page.getByRole("button", { name: new RegExp(`^\\d+\\. ${label}`) }).first();
+const blockRow = (page: Page, label: string) => page.getByRole("button", { name: new RegExp(`^${label}`) }).first();
 
 async function openForm(page: Page, label: string) {
   if (await backToList(page).isVisible()) await backToList(page).click();
@@ -37,7 +37,7 @@ async function openForm(page: Page, label: string) {
   await expect(page.getByRole("heading", { name: `Edit ${label}` })).toBeVisible();
 }
 
-const openHeroForm = (page: Page) => openForm(page, "Hero banner");
+const openHeroForm = (page: Page) => openForm(page, "Main banner");
 
 async function editHeadline(page: Page, text: string) {
   await openHeroForm(page);
@@ -48,6 +48,7 @@ async function editHeadline(page: Page, text: string) {
 // The browser buttons, without waiting for a page to load: a held move never loads one.
 const back = (page: Page) => page.evaluate(() => window.history.back());
 const forward = (page: Page) => page.evaluate(() => window.history.forward());
+const holdsBack = (page: Page) => page.evaluate(() => "navigation" in window && !navigator.vendor.startsWith("Apple"));
 
 async function save(page: Page) {
   await saveButton(page).click();
@@ -106,8 +107,8 @@ test.describe("manual editing", () => {
     await expect(saveButton(page)).toBeDisabled();
 
     // Moving to another block keeps the wrong text and says where the problem is.
-    await openForm(page, "Navbar");
-    await page.getByRole("button", { name: /Hero banner: Headline/ }).click();
+    await openForm(page, "Header");
+    await page.getByRole("button", { name: /Main banner: Headline/ }).click();
     await expect(headlineField(page)).toHaveValue("   ");
 
     // Discarding brings the stored text back into the open field.
@@ -148,10 +149,10 @@ test.describe("manual editing", () => {
       await openEditor(page);
       await page.getByRole("button", { name: device, exact: true }).click();
       const fields: readonly (readonly [string, string, number])[] = [
-        ["Navbar", "Store name", 60],
-        ["Hero banner", "Headline", 80],
-        ["Hero banner", "Subheadline", 160],
-        ["Hero banner", "Button text", 30],
+        ["Header", "Store name", 60],
+        ["Main banner", "Headline", 80],
+        ["Main banner", "Subheadline", 160],
+        ["Main banner", "Button text", 30],
         ["Product grid", "Title", 60],
         ["Trust badges", "Badge 1 text", 40],
         ["Footer", "Closing text", 200],
@@ -176,22 +177,22 @@ test.describe("manual editing", () => {
 
   test("arrows that can never act are left out, and one that cannot act now says why", async ({ page }) => {
     await openEditor(page);
-    await expect(page.getByRole("button", { name: /Move (Navbar|Footer)/ })).toHaveCount(0);
-    const blocked = page.getByRole("button", { name: "Move Hero banner up" });
+    await expect(page.getByRole("button", { name: /Move (Header|Footer)/ })).toHaveCount(0);
+    const blocked = page.getByRole("button", { name: "Move Main banner up" });
     await expect(blocked).toHaveAttribute("aria-disabled", "true");
     await expect(blocked).toHaveCSS("opacity", "0.35");
     await blocked.click({ force: true });
-    await expect(page.getByText("The Navbar always stays first.", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("The Header always stays first.", { exact: true }).first()).toBeVisible();
   });
 
   test("the form takes the place of the list and Back returns to the row", async ({ page }) => {
     await openEditor(page);
     await openHeroForm(page);
-    await expect(page.getByRole("heading", { name: "Edit Hero banner" })).toBeFocused();
-    await expect(page.getByRole("heading", { name: "Blocks in your store" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Edit Main banner" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Sections in your store" })).toHaveCount(0);
     await expect(headlineField(page)).toBeInViewport();
     await backToList(page).click();
-    await expect(blockRow(page, "Hero banner")).toBeFocused();
+    await expect(blockRow(page, "Main banner")).toBeFocused();
   });
 
   test("pictures are small enough to compare, two to a row", async ({ page }) => {
@@ -216,12 +217,12 @@ test.describe("manual editing", () => {
 
   test("everything can be removed down to one block, which then says it has to stay", async ({ page }) => {
     await openEditor(page);
-    for (const label of ["Navbar", "Hero banner", "Product grid", "Trust badges"]) {
+    for (const label of ["Header", "Main banner", "Product grid", "Trust badges"]) {
       await page.getByRole("button", { name: `Remove ${label}` }).click();
     }
     await expect(canvas(page).locator("[data-block]")).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Remove Footer" })).toBeDisabled();
-    await expect(page.getByText("A store needs at least one block, so this one cannot be removed.")).toBeVisible();
+    await expect(page.getByText("A store needs at least one section, so this one cannot be removed.")).toBeVisible();
     await save(page);
     await expect(canvas(page).locator("[data-block]")).toHaveCount(1);
   });
@@ -230,13 +231,13 @@ test.describe("manual editing", () => {
     await openEditor(page);
     for (let count = 5; count < 10; count += 1) {
       await page.getByRole("button", { name: "Add section" }).click();
-      await page.getByRole("button", { name: /^Hero banner Large/ }).click();
+      await page.getByRole("button", { name: /^Main banner Large/ }).click();
       await backToList(page).click();
     }
     await expect(canvas(page).locator("[data-block]")).toHaveCount(10);
-    await expect(page.getByText("A store can have at most 10 blocks. Remove one to add another.")).toBeVisible();
+    await expect(page.getByText("A store can have at most 10 sections. Remove one to add another.")).toBeVisible();
     await page.getByRole("button", { name: "Add section" }).click();
-    await page.getByRole("button", { name: /^Hero banner A store can have/ }).click({ force: true });
+    await page.getByRole("button", { name: /^Main banner A store can have/ }).click({ force: true });
     await expect(canvas(page).locator("[data-block]")).toHaveCount(10);
     await save(page);
   });
@@ -244,7 +245,7 @@ test.describe("manual editing", () => {
   test("adding a block places it before the footer, and fast clicks do not break the order", async ({ page }) => {
     await openEditor(page);
     await page.getByRole("button", { name: "Add section" }).click();
-    await page.getByRole("button", { name: /^Hero banner Large/ }).dblclick();
+    await page.getByRole("button", { name: /^Main banner Large/ }).dblclick();
     const after = await order(page);
     expect(after[0]).toBe("Navbar");
     expect(after.at(-1)).toBe("Footer");
@@ -301,8 +302,8 @@ async function expectOutlined(page: Page, type: string) {
 }
 
 const BLOCKS = [
-  ["Navbar", "Navbar"],
-  ["HeroBanner", "Hero banner"],
+  ["Navbar", "Header"],
+  ["HeroBanner", "Main banner"],
   ["ProductGrid", "Product grid"],
   ["TrustBadges", "Trust badges"],
   ["Footer", "Footer"],
@@ -380,19 +381,26 @@ test.describe("on a phone", () => {
 });
 
 test.describe("unsaved work", () => {
-  test("Back asks first; Stay keeps the edits and Leave keeps them for later", async ({ page }) => {
+  // Where Back cannot be held safely (no Navigation API, or WebKit, whose history gets out of step after a held move)
+  // it leaves at once, and the unsaved edits are offered back as soon as the editor is opened again.
+  test("Back asks first where the browser allows it; the edits are kept either way", async ({ page }) => {
     await openEditor(page);
     await editHeadline(page, "Kept through Back");
+    const canHoldBack = await holdsBack(page);
 
     await back(page);
-    await expect(leaveDialog(page)).toBeVisible();
-    await leaveDialog(page).getByRole("button", { name: "Stay" }).click();
-    await expect(page).toHaveURL("/builder");
-    await expect(hero(page)).toHaveText("Kept through Back");
+    if (canHoldBack) {
+      await expect(leaveDialog(page)).toBeVisible();
+      await leaveDialog(page).getByRole("button", { name: "Stay" }).click();
+      await expect(page).toHaveURL("/builder");
+      await expect(hero(page)).toHaveText("Kept through Back");
 
-    await back(page);
-    await leaveDialog(page).getByRole("button", { name: "Leave" }).click();
-    await expect(page).toHaveURL("/");
+      await back(page);
+      await leaveDialog(page).getByRole("button", { name: "Leave" }).click();
+      await expect(page).toHaveURL("/");
+    } else {
+      await expect(page).toHaveURL("/");
+    }
 
     await forward(page);
     await recoveryDialog(page).getByRole("button", { name: "Recover changes" }).click();
@@ -408,9 +416,17 @@ test.describe("unsaved work", () => {
     await tab(page, "Sections").click();
     await editHeadline(page, "Kept through Forward");
 
+    const canHoldForward = await holdsBack(page);
+    // Forward needs somewhere to go: the editor was reached by Back, so the products page is still ahead.
     await forward(page);
-    await expect(leaveDialog(page)).toBeVisible();
-    await leaveDialog(page).getByRole("button", { name: "Stay" }).click();
+    if (canHoldForward) {
+      await expect(leaveDialog(page)).toBeVisible();
+      await leaveDialog(page).getByRole("button", { name: "Stay" }).click();
+    } else {
+      await expect(page).toHaveURL("/products");
+      await back(page);
+      await recoveryDialog(page).getByRole("button", { name: "Recover changes" }).click();
+    }
     await expect(page).toHaveURL("/builder");
     await expect(hero(page)).toHaveText("Kept through Forward");
   });
@@ -593,16 +609,16 @@ test.describe("versions, publishing and a second tab", () => {
     await expect(headlineField(page)).toHaveValue((await hero(page).textContent()) ?? "");
   });
 
-  test("a renamed store offers its name to the Navbar", async ({ page }) => {
+  test("a renamed store offers its name to the header", async ({ page }) => {
     await openEditor(page);
     await page.getByRole("button", { name: "Store settings" }).click();
     const settings = page.getByRole("dialog", { name: "Store settings" });
     await settings.getByLabel("Store name").fill("Casa Clara");
     await settings.getByRole("button", { name: "Save settings" }).click();
-    await page.getByRole("button", { name: "Use in the Navbar" }).click();
+    await page.getByRole("button", { name: "Use in the Header" }).click();
     await expect(canvas(page).locator("[data-block=Navbar]")).toContainText("Casa Clara");
     await expect(saveButton(page)).toBeVisible();
-    await openForm(page, "Navbar");
+    await openForm(page, "Header");
     await expect(page.getByRole("textbox", { name: "Store name" })).toHaveValue("Casa Clara");
   });
 
@@ -670,7 +686,7 @@ test.describe("stores with something missing", () => {
 
   test("without a hero the other blocks are still edited and previewed", async ({ page }) => {
     await openEditor(page);
-    await page.getByRole("button", { name: "Remove Hero banner" }).click();
+    await page.getByRole("button", { name: "Remove Main banner" }).click();
     await expect(canvas(page).locator("[data-block=HeroBanner]")).toHaveCount(0);
     await openForm(page, "Product grid");
     await page.getByRole("textbox", { name: "Title" }).fill("Everything we sell");

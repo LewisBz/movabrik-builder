@@ -22,6 +22,14 @@ export function Icon({ className, children, ...props }: IconProps) {
   );
 }
 
+export function InfoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v5M12 8h.01" />
+    </Icon>
+  );
+}
+
 export function EyeOffIcon(props: IconProps) {
   return (
     <Icon {...props}>

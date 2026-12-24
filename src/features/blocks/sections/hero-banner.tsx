@@ -1,6 +1,6 @@
 import { AssetImage } from "@/features/assets";
 import type { BlockProps, PropsOf } from "../block-context";
-import { GUTTER } from "./styles";
+import { CONTENT, GUTTER } from "./styles";
 import type { CSSProperties, ReactNode } from "react";
 
 type HeroProps = PropsOf<"HeroBanner">;
@@ -22,7 +22,7 @@ export function HeroBanner({ props, ctx }: BlockProps<HeroProps>) {
   const Heading = ctx.isPageHeading ? "h1" : "h2";
   const cta =
     ctx.catalogueId === null ? null : (
-      <a href={`#${ctx.catalogueId}`} className="inline-block no-underline" style={CTA_STYLE}>
+      <a href={`#${ctx.catalogueId}`} className="inline-block no-underline forced-colors:border" style={CTA_STYLE}>
         {props.ctaText}
       </a>
     );
@@ -48,7 +48,7 @@ export function HeroBanner({ props, ctx }: BlockProps<HeroProps>) {
         <div className={`mx-auto flex max-w-[44rem] flex-col items-center gap-5 text-center ${GUTTER} pt-[clamp(3rem,9cqi,6rem)]`}>
           {copy}
         </div>
-        <div className={`${GUTTER} pb-[clamp(1rem,5cqi,3.5rem)] pt-[clamp(2rem,6cqi,3.5rem)]`}>
+        <div className={`${CONTENT} ${GUTTER} pb-[clamp(1rem,5cqi,3.5rem)] pt-[clamp(2rem,6cqi,3.5rem)]`}>
           <div className="relative overflow-hidden" style={{ borderRadius: "var(--store-radius-image)" }}>
             <AssetImage
               assetId={props.assetId}
@@ -67,20 +67,21 @@ export function HeroBanner({ props, ctx }: BlockProps<HeroProps>) {
   // side by side, the picture running to the right edge; narrow ones put the text first and the picture below it.
   return (
     <section className="@container">
-      <div className="grid @min-[48rem]:min-h-[clamp(28rem,44cqi,40rem)] @min-[48rem]:grid-cols-[45fr_55fr]">
+      {/* Side by side, the text starts and the picture ends at the same edges as the other blocks. */}
+      <div className={`grid ${CONTENT} @min-[48rem]:min-h-[clamp(28rem,44cqi,40rem)] @min-[48rem]:grid-cols-[45fr_55fr]`}>
         <div
           className={`@container flex min-w-0 flex-col items-start justify-center gap-5 ${GUTTER} py-[clamp(2.5rem,8cqi,5rem)]`}
         >
           {copy}
         </div>
-        <div className="aspect-[4/3] min-w-0 @min-[48rem]:aspect-auto">
+        <div className="aspect-[4/3] min-w-0 @min-[48rem]:aspect-auto @min-[48rem]:py-[clamp(1rem,3cqi,2rem)] @min-[48rem]:pr-[clamp(1rem,5cqi,3.5rem)]">
           <AssetImage
             assetId={props.assetId}
-            sizes="(min-width: 768px) 80vw, 135vw"
+            sizes="(min-width: 1280px) 960px, (min-width: 768px) 80vw, 135vw"
             priority
             decorative
             aspectRatio="auto"
-            className="h-full"
+            className="h-full @min-[48rem]:rounded-(--store-radius-image)"
           />
         </div>
       </div>

@@ -3,11 +3,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, ButtonLink, CheckIcon, ExternalLinkIcon, IconButton, MenuIcon, useDisclosure, useToast } from "@/components/ui";
 import type { Result, Store } from "@/contract";
-import { FirstPublishDialog, LiveDialog, StoreSettingsDialog, type DialogAnswer } from "./publish-dialogs";
-import { publishFailureMessage, settingsFailureMessage } from "./publish-messages";
+import { useCopy, useLanguage } from "@/i18n/language-context";
+import { FirstPublishDialog, LiveDialog, StoreSettingsDialog, type DialogAnswer, type DialogProblem } from "./publish-dialogs";
+import { publishFailureMessage } from "./publish-messages";
 import type { PublishResult } from "./publish-flow";
 import { publicAddress } from "./copy-address";
 import { publishAction } from "./publish-state";
+import { PUBLISH_COPY } from "./publish-copy";
 
 export interface StoreSettingsChanges {
   readonly name?: string;
@@ -32,6 +34,8 @@ export interface PublishControlProps {
 // published version, show a quiet state when it does not, and link to the store when one is published.
 export function PublishControl(props: PublishControlProps) {
   const { store, status, dirty, busy, viewingOlder, onPublish, onSaveSettings } = props;
+  const language = useLanguage();
+  const copy = useCopy(PUBLISH_COPY);
   const toast = useToast();
   const { open: menuOpen, setOpen: setMenuOpen, root: menuRoot, trigger: menuTrigger } = useDisclosure();
   const menuId = useId();
@@ -57,66 +61,68 @@ export function PublishControl(props: PublishControlProps) {
   const action = publishAction({ publishedRevId: store.publishedRevId, draftRevId: store.draftRevId, dirty, busy: busy || publishing });
   const address = publicAddress(store.slug);
 
-  // Shared by all three publish paths. Returns the message to show, or null when the store is published.
-  async function publish(whatsappPhone: string | null | undefined): Promise<string | null> {
-    if (inFlight.current) return publishFailureMessage({ kind: "busy" });
+  // Shared by all three publish paths. Returns what happened; the words are read when they are shown.
+  async function publish(whatsappPhone: string | null | undefined): Promise<PublishResult> {
+    if (inFlight.current) return { kind: "busy" };
     inFlight.current = true;
     setPublishing(true);
     const result = await onPublish(whatsappPhone);
     inFlight.current = false;
     setPublishing(false);
-    const message = publishFailureMessage(result);
-    if (message === null) {
-      setSavedFirst(result.kind === "published" && result.savedFirst === true);
+    if (result.kind === "published") {
+      setSavedFirst(result.savedFirst === true);
       setLive(true);
     }
-    return message;
+    return result;
   }
 
   async function publishFromButton() {
-    const message = await publish(undefined);
+    const message = publishFailureMessage(await publish(undefined), language);
     // After leaving the page, for example by signing out, there is no one to tell.
-    if (message !== null && mounted.current) toast.show({ tone: "danger", title: "Not published", description: message });
+    if (message !== null && mounted.current) toast.show({ tone: "danger", title: copy.notPublished, description: message });
   }
 
   function publishFromFirstDialog(whatsappPhone: string | null | undefined): DialogAnswer {
-    return publish(whatsappPhone).then((message) => {
-      if (message === null) setDialog(null);
-      return message;
+    return publish(whatsappPhone).then((result): DialogProblem | null => {
+      if (result.kind === "published") {
+        setDialog(null);
+        return null;
+      }
+      return { kind: "publish", failure: result };
     });
   }
 
   function saveSettings(changes: StoreSettingsChanges): DialogAnswer {
-    return onSaveSettings(changes).then((result) => {
+    return onSaveSettings(changes).then((result): DialogProblem | null => {
       if (result.ok) {
         setDialog(null);
-        toast.show({ tone: "success", title: "Store settings saved" });
+        toast.show({ tone: "success", title: copy.settingsSaved });
         return null;
       }
-      return settingsFailureMessage(result.error);
+      return { kind: "settings", error: result.error };
     });
   }
 
   const mainButton = () =>
     action.kind === "first" ? (
       <Button size="sm" onClick={() => openDialog("first")}>
-        Publish
+        {copy.publish}
       </Button>
     ) : (
       <Button
         size="sm"
         loading={action.kind === "busy" && publishing}
         disabled={action.kind === "busy"}
-        title={viewingOlder ? "Publishes the draft, not the version you are viewing" : undefined}
+        title={viewingOlder ? copy.publishDraftTitle : undefined}
         onClick={() => void publishFromButton()}
       >
         {viewingOlder ? (
           // One element, so the space between the words survives the button's flex layout.
           <span>
-            Publish <span className="max-sm:sr-only">draft</span>
+            {copy.publish} <span className="max-sm:sr-only">{copy.draft}</span>
           </span>
         ) : (
-          "Publish"
+          copy.publish
         )}
       </Button>
     );
@@ -131,30 +137,30 @@ export function PublishControl(props: PublishControlProps) {
         size="sm"
         icon={<ExternalLinkIcon aria-hidden="true" className="size-4" />}
       >
-        View store
+        {copy.viewStore}
       </ButtonLink>
     );
 
   return (
     <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 max-lg:hidden">
+        {viewStore()}
+        <Button variant="secondary" size="sm" onClick={() => openDialog("settings")}>
+          {copy.storeSettings}
+        </Button>
+      </div>
       {action.kind === "published" ? (
         <span className="inline-flex min-h-8 items-center gap-1.5 px-1 text-sm font-medium text-success-text max-sm:gap-1 max-sm:px-0 max-sm:text-xs pointer-coarse:min-h-11">
           <CheckIcon aria-hidden="true" className="size-4" />
-          Published
+          {copy.published}
         </span>
       ) : (
         mainButton()
       )}
-      <div className="flex items-center gap-2 max-lg:hidden">
-        {viewStore()}
-        <Button variant="secondary" size="sm" onClick={() => openDialog("settings")}>
-          Store settings
-        </Button>
-      </div>
       <div ref={menuRoot} className="relative lg:hidden">
         <IconButton
           ref={menuTrigger}
-          label="Store menu"
+          label={copy.storeMenu}
           icon={<MenuIcon />}
           variant="secondary"
           size="sm"
@@ -163,7 +169,7 @@ export function PublishControl(props: PublishControlProps) {
           onClick={() => setMenuOpen((value) => !value)}
         />
         {menuOpen ? (
-          <div id={menuId} className="absolute right-0 z-30 mt-2 flex w-64 flex-col items-stretch gap-2 rounded-card border border-border bg-surface p-3 shadow-float">
+          <div id={menuId} className="absolute right-0 z-30 mt-2 flex w-64 origin-top-right flex-col items-stretch gap-2 rounded-card panel-in border border-border bg-surface p-3 shadow-float">
             <p className="px-1 text-sm text-fg-muted">{status}</p>
             {viewStore()}
             <Button
@@ -176,7 +182,7 @@ export function PublishControl(props: PublishControlProps) {
                 openDialog("settings");
               }}
             >
-              Store settings
+              {copy.storeSettings}
             </Button>
           </div>
         ) : null}
@@ -205,10 +211,9 @@ export function PublishControl(props: PublishControlProps) {
         open={live}
         address={address}
         storeName={store.name}
-        savedNote={savedFirst ? "Your unsaved changes were saved as a new version first, so the store shows what you had in the editor." : undefined}
+        savedNote={savedFirst ? copy.savedFirstNote : undefined}
         onClose={() => setLive(false)}
       />
     </div>
   );
 }
-

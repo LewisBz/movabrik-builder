@@ -1,23 +1,20 @@
 import type { ReactNode } from "react";
 import { Badge, DesktopIcon, SmartphoneIcon, type BadgeTone } from "@/components/ui";
+import { useCopy } from "@/i18n/language-context";
 import type { DraftStatus } from "./editor-state";
 import type { DeviceChoice } from "./editor-workspace";
+import { TOP_BAR_COPY } from "./top-bar-copy";
 
-export const STATUS_COPY: Record<DraftStatus, { readonly label: string; readonly tone: BadgeTone }> = {
-  saved: { label: "Draft saved", tone: "success" },
-  unsaved: { label: "Unsaved changes", tone: "warning" },
-  unpublished: { label: "Unpublished changes", tone: "warning" },
+export const STATUS_TONE: Record<DraftStatus, BadgeTone> = {
+  saved: "success",
+  unsaved: "warning",
+  unpublished: "warning",
 };
 
-const DEVICES: readonly { readonly value: DeviceChoice; readonly label: string; readonly width: string }[] = [
-  { value: "phone", label: "Phone", width: "390 px wide" },
-  { value: "desktop", label: "Desktop", width: "1200 px wide" },
-];
-
 const SEGMENT =
-  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-control px-3 text-sm font-medium transition-colors duration-fast ease-out pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+  "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-control border px-3 text-sm font-medium transition-colors duration-fast ease-out pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
-const segment = (pressed: boolean) => `${SEGMENT} ${pressed ? "bg-ink text-on-ink" : "text-fg-muted hover:bg-surface-sunken hover:text-fg"}`;
+const segment = (pressed: boolean) => `${SEGMENT} ${pressed ? "border-ink bg-surface text-fg" : "border-transparent text-fg-muted hover:text-fg"}`;
 
 // One bar for the whole editor: the title, the state of the draft and the actions on it. On a narrow screen the
 // size switch floats over the preview, above the bottom bar.
@@ -36,25 +33,29 @@ export function TopBar({
   // The save and publish controls, placed at the end of the bar.
   readonly publish: ReactNode;
 }) {
-  const copy = STATUS_COPY[status];
+  const copy = useCopy(TOP_BAR_COPY);
+  const devices: readonly { readonly value: DeviceChoice; readonly label: string; readonly width: string }[] = [
+    { value: "phone", label: copy.phone, width: copy.phoneWidth },
+    { value: "desktop", label: copy.desktop, width: copy.desktopWidth },
+  ];
   return (
     <div className="flex items-center gap-2 border-b border-border bg-surface px-3 py-1 sm:px-6 lg:gap-3">
-      <h1 id="builder-title" tabIndex={-1} className="font-display text-2xl leading-8 font-semibold text-fg max-lg:sr-only">
-        Builder
+      <h1 id="builder-title" data-focus-home tabIndex={-1} className="font-display text-2xl leading-8 font-semibold text-fg max-lg:sr-only">
+        {copy.title}
       </h1>
       {/* On the narrowest screens the save buttons take this place: they say the same. */}
-      <Badge tone={copy.tone} className={status === "unsaved" ? "max-sm:sr-only" : ""}>
-        {copy.label}
+      <Badge tone={STATUS_TONE[status]} className={status === "unsaved" ? "max-sm:sr-only" : ""}>
+        {copy.status[status]}
       </Badge>
 
       <div
         role="group"
-        aria-label="Preview size"
-        className={`inline-flex rounded-control border border-border-strong bg-surface p-0.5 max-lg:fixed max-lg:bottom-[4.5rem] max-lg:left-1/2 max-lg:z-20 max-lg:-translate-x-1/2 max-lg:shadow-float lg:ml-auto ${
+        aria-label={copy.previewSize}
+        className={`inline-flex rounded-[8px] bg-surface-sunken p-0.5 max-lg:fixed max-lg:bottom-[4.5rem] max-lg:left-1/2 max-lg:z-20 max-lg:-translate-x-1/2 max-lg:shadow-float lg:ml-auto ${
           previewShown ? "" : "max-lg:hidden"
         }`}
       >
-        {DEVICES.map((item) => {
+        {devices.map((item) => {
           const Icon = item.value === "phone" ? SmartphoneIcon : DesktopIcon;
           return (
             <button

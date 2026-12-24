@@ -16,6 +16,8 @@ export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
 export { Tabs, TabPanel, type TabItem, type TabsProps } from "./tabs";
 export { ToastProvider, useToast, type ToastOptions, type ToastTone } from "./toast";
 export { Skeleton } from "./skeleton";
+export { TableSkeleton } from "./table-skeleton";
+export { buttonClassName, choiceClassName } from "./button-styles";
 export { Spinner } from "./spinner";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
 export { ErrorState, type ErrorStateProps } from "./error-state";

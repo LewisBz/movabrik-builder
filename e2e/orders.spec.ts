@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page, waitForHydration } from "./fixtures";
 
 const OWNER = "owner.esencia@example.test";
 const OTHER_OWNER = "owner.urbano@example.test";
@@ -40,6 +40,7 @@ const cop = (minor: number) => `COP ${minor.toLocaleString("en-US")}`;
 
 async function signIn(page: Page, email: string) {
   await page.goto("/login");
+  await waitForHydration(page);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -48,6 +49,7 @@ async function signIn(page: Page, email: string) {
 
 async function openOrders(page: Page, query = "") {
   await page.goto(`/orders${query}`);
+  await waitForHydration(page);
   await expect(page.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
   await expect(page.getByLabel("Loading orders")).toHaveCount(0);
 }
@@ -75,6 +77,7 @@ async function buyOne(
 ): Promise<string> {
   const words = SHOP[store.language];
   await page.goto(store.path);
+  await waitForHydration(page);
   await page.getByRole("button", { name: words.add }).first().click();
   await page.getByRole("button", { name: words.cart }).click();
   await expect(page.getByRole("dialog", { name: words.panel })).toBeVisible();
@@ -95,6 +98,7 @@ test.describe("orders", () => {
     const errors = consoleErrors(owner.page);
 
     await owner.page.goto("/");
+    await waitForHydration(owner.page);
     await owner.page.getByRole("main").getByRole("button", { name: "Try the demo" }).click();
     await owner.page.getByLabel("Describe your store").fill("quiero vender perfumes elegantes, estilo oscuro");
     await owner.page.getByRole("button", { name: "Build my store" }).click();
@@ -136,6 +140,8 @@ test.describe("orders", () => {
     const message = panel.getByRole("link", { name: "Message on WhatsApp" });
     await expect(message).toBeInViewport({ ratio: 1 });
     // The customer's number, not the store's, with the message about this order.
+    // The text waits for the language of the store.
+    await expect(message).toHaveAttribute("href", /text=/);
     const href = new URL((await message.getAttribute("href")) ?? "");
     expect(href.origin + href.pathname).toBe("https://wa.me/573001234567");
     expect(href.searchParams.get("text")).toContain(number);

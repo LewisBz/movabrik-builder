@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 async function canvas(page: Page) {
   return page.locator("[data-store-canvas]").first().evaluate((node: HTMLElement) => ({
@@ -10,7 +10,7 @@ async function canvas(page: Page) {
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? "with JavaScript" : "before JavaScript runs", () => {
-    test.use({ javaScriptEnabled });
+    test.use({ javaScriptEnabled, hydrationWait: javaScriptEnabled });
 
     test("the example store is a whole desktop or phone layout scaled to its frame", async ({ page }) => {
       for (const [width, height, design] of [

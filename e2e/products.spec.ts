@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const STATE_KEY = "storefront-builder.mock-state";
 const EMAIL = "marta@example.com";

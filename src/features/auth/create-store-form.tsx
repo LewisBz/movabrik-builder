@@ -2,12 +2,15 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Field, Input, Notice } from "@/components/ui";
+import { Button, Input, Notice } from "@/components/ui";
 import { describeError } from "@/config/errors";
 import { ROUTES } from "@/config/routes";
 import type { Store } from "@/contract";
 import { settle } from "@/features/gateway/hooks";
 import { useGateway } from "@/features/gateway/provider";
+import { useCopy, useLanguage } from "@/i18n/language-context";
+import { AuthField } from "./auth-field";
+import { AUTH_COPY } from "./copy";
 import { useFocusFirstError } from "./form-focus";
 import { validateStoreName } from "./validation";
 
@@ -18,6 +21,8 @@ type Step = { readonly kind: "name" } | { readonly kind: "catalogue"; readonly s
 export function CreateStoreForm() {
   const gateway = useGateway();
   const router = useRouter();
+  const language = useLanguage();
+  const copy = useCopy(AUTH_COPY).createStore;
   const [name, setName] = useState("");
   const [error, setError] = useState<string | undefined>(undefined);
   const [step, setStep] = useState<Step>({ kind: "name" });
@@ -29,7 +34,7 @@ export function CreateStoreForm() {
   async function createStore(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
-    const checked = validateStoreName(name);
+    const checked = validateStoreName(name, language);
     if (!checked.ok) {
       setError(checked.message);
       focusFirstError();
@@ -45,7 +50,7 @@ export function CreateStoreForm() {
       setPending(false);
       // A store already exists for this account: open it.
       if (created.error.code === "CONFLICT") router.replace(ROUTES.builder);
-      else setFailure(describeError(created.error));
+      else setFailure(describeError(created.error, language));
       return;
     }
     setStep({ kind: "catalogue", store: created.data });
@@ -60,7 +65,7 @@ export function CreateStoreForm() {
     busy.current = false;
     setPending(false);
     if (!imported.ok) {
-      setFailure({ title: "Your store was created, but the supplier products did not load.", action: "Try again to load them." });
+      setFailure({ title: copy.loadFailed, action: copy.loadFailedAction });
       return;
     }
     router.replace(ROUTES.builder);
@@ -74,7 +79,7 @@ export function CreateStoreForm() {
         </Notice>
         <div>
           <Button loading={pending} onClick={() => void importCatalogue(step.store)}>
-            Try again
+            {copy.retry}
           </Button>
         </div>
       </div>
@@ -82,26 +87,32 @@ export function CreateStoreForm() {
   }
 
   return (
-    <form ref={form} noValidate onSubmit={(event) => void createStore(event)} className="flex flex-col gap-6" aria-label="Name your store">
+    <form ref={form} noValidate onSubmit={(event) => void createStore(event)} className="flex flex-col gap-5" aria-label={copy.form}>
       {failure ? (
         <Notice tone="danger" title={failure.title}>
           {failure.action}
         </Notice>
       ) : null}
-      <Field label="Store name" required hint="Visitors see this name. You can change it later." error={error}>
-        <Input
-          name="storeName"
-          autoComplete="organization"
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value);
-            if (error) setError(validateStoreName(event.target.value).ok ? undefined : error);
-          }}
-        />
-      </Field>
+      <AuthField label={copy.name} required hint={copy.hint} error={error}>
+        {({ id, invalid, describedBy }) => (
+          <Input
+            id={id}
+            name="storeName"
+            autoComplete="organization"
+            required
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              if (error) setError(validateStoreName(event.target.value, language).ok ? undefined : error);
+            }}
+          />
+        )}
+      </AuthField>
       <div>
-        <Button type="submit" loading={pending}>
-          Create store
+        <Button type="submit" loading={pending} className="w-full sm:w-auto">
+          {copy.submit}
         </Button>
       </div>
     </form>

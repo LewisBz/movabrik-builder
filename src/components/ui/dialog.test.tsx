@@ -130,3 +130,44 @@ describe("ConfirmDialog", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Dialog whose opener is gone", () => {
+  function Saver() {
+    const [open, setOpen] = useState(false);
+    const [saved, setSaved] = useState(false);
+    return (
+      <>
+        <h1 data-focus-home tabIndex={-1}>
+          Screen
+        </h1>
+        {saved ? null : <Button onClick={() => setOpen(true)}>Save</Button>}
+        <Dialog
+          open={open}
+          title="Save"
+          onClose={() => setOpen(false)}
+          footer={
+            <Button
+              onClick={() => {
+                setSaved(true);
+                setOpen(false);
+              }}
+            >
+              Confirm
+            </Button>
+          }
+        >
+          <p>Keep this.</p>
+        </Dialog>
+      </>
+    );
+  }
+
+  it("gives the focus to the place the screen names", async () => {
+    const user = userEvent.setup();
+    render(<Saver />);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Screen" })).toHaveFocus());
+  });
+});

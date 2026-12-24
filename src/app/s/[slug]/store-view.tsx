@@ -30,8 +30,8 @@ export function StoreSkeleton() {
 export function StoreUnavailable() {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-4 px-6 py-16">
-      <h1 className="font-display text-4xl font-semibold text-balance text-fg">This store is not available</h1>
-      <p className="text-lg text-fg-muted">Check the address, or ask the store owner for the current link.</p>
+      <h1 lang="en" className="font-display text-4xl font-semibold text-balance text-fg">This store is not available</h1>
+      <p lang="en" className="text-lg text-fg-muted">Check the address, or ask the store owner for the current link.</p>
       {/* The language of a store that does not exist is unknown, and most buyers read Spanish. */}
       <p lang="es" className="text-lg text-fg-muted">
         Esta tienda no está disponible. Revisa la dirección o pídele el enlace actual a la tienda.

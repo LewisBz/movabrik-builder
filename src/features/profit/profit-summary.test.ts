@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultSnapshot, type Product, type StoreSnapshot } from "@/contract";
-import { chosenProducts, formatMinor, formatPercent, profitSummary } from "@/features/profit/profit-summary";
+import { chosenProducts } from "@/features/profit/chosen-products";
+import { formatMinor, formatPercent, profitSummary } from "@/features/profit/profit-summary";
 
 function product(id: string, cost: number, price: number): Product {
   return {
