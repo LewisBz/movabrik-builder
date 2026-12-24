@@ -95,6 +95,7 @@ Pictures live in `docs/evidence/agent-toolkit/`, named `<area>-<number>-<what it
 |---|---|
 | ![The aws-amplify skill folder in this repository](evidence/agent-toolkit/frontend-01-skill-installed.png) | The `aws-amplify` skill installed in the repository, added from the AWS Agent Toolkit |
 | ![The skills lock file](evidence/agent-toolkit/frontend-02-skill-lock.png) | `skills-lock.json`: the source is `aws/agent-toolkit-for-aws`, pinned to one commit |
+| ![The landing page on its amplify.app address, in Spanish](evidence/agent-toolkit/frontend-03-live-app.png) | The app on Amplify Hosting, after the navigation fix below |
 
 ### Page navigation on Amplify Hosting
 
@@ -118,4 +119,14 @@ GET /products              Cache-Control: s-maxage=86400, stale-while-revalidate
                            Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
 
 Orders -> Products -> Builder -> Products: the same document in all four steps
+```
+
+Then the deployed site, on 2026-12-24 after [pull request 19](https://github.com/LewisBz/movabrik-builder/pull/19):
+
+```text
+/builder   200  text/x-component
+/orders    200  text/x-component
+/products  200  text/x-component
+
+The same document after four links
 ```
