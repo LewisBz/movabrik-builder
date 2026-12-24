@@ -23,6 +23,7 @@ const OPERATIONS: Readonly<Record<GatewayOperation, true>> = {
   getPublishedStore: true,
   createOrder: true,
   listOrders: true,
+  listCustomers: true,
 };
 
 const STATUS: Readonly<Record<ErrorCode, number>> = {

@@ -99,6 +99,19 @@ export const OrderSchema = z.strictObject({
   createdAt: isoDateSchema,
 });
 
+// Someone who ordered in a store, with the details of their latest order. Orders with the same phone are one customer.
+export const StoreCustomerSchema = z.strictObject({
+  id: idSchema,
+  name: CustomerSchema.shape.name,
+  phone: CustomerSchema.shape.phone,
+  address: CustomerSchema.shape.address,
+  city: CustomerSchema.shape.city,
+  orderCount: z.number().int().min(1),
+  // Sum of the order totals, which can exceed the limit of one amount.
+  totalOrdered: z.number().int().min(0),
+  lastOrderAt: isoDateSchema,
+});
+
 export const SessionSchema = z.strictObject({
   userId: idSchema,
   email: z.email().nullable(),
@@ -108,4 +121,5 @@ export const SessionSchema = z.strictObject({
 export type Customer = z.infer<typeof CustomerSchema>;
 export type OrderItem = z.infer<typeof OrderItemSchema>;
 export type Order = z.infer<typeof OrderSchema>;
+export type StoreCustomer = z.infer<typeof StoreCustomerSchema>;
 export type Session = z.infer<typeof SessionSchema>;

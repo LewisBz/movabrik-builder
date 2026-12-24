@@ -41,7 +41,7 @@ A build uses the server when it has an Amplify backend, and simulated data other
 | `organizations` | Businesses and who belongs to each | `organizations`, `memberships` |
 | `stores` | Stores, versions, publishing | `stores`, `store_revisions` |
 | `catalog` | Products and the supplier catalogue | `products` |
-| `orders` | Prices, totals and order numbers | `orders`, `order_items`, `order_counters` |
+| `orders` | Prices, totals, order numbers and who bought | `orders`, `order_items`, `order_counters`, `customers` |
 | `generation` | Turning a prompt into a valid store | None |
 
 Four rules keep them apart. ESLint checks the first two:
@@ -79,6 +79,8 @@ For now a person has one organization, and an organization has one store. Both l
 - **Versions are immutable.** Publishing and restoring move a pointer, and a trigger refuses any rewrite. A store can only point at its own versions.
 - **Two tabs cannot overwrite each other.** A save names the version it started from, and an older one gets `CONFLICT`.
 - **The server sets prices.** An order is priced from the catalogue when it arrives, and keeps a copy of what was sold.
+- **An order is recorded once.** The page gives each order an id before sending it. When a double click or a lost connection sends it again, the server answers the receipt of the first one.
+- **A customer is a phone number in a store,** however it was written. The name and address stay on each order, so ordering with someone else's number changes nothing about them.
 - **Cost is private.** Visitors can read product prices, never supplier cost or margin.
 - **Everything that costs money or can be abused has a limit:** prompts, sign-in, sign-up, password resets, demos and orders.
 - **The AI returns data, not code.** Its JSON is validated with Zod and may only use known blocks, theme values, images and products. After one failed retry the store gets a default template.

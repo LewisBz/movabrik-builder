@@ -9,7 +9,7 @@ import { AlertIcon, CashIcon, CloseIcon, PlusIcon, TrashIcon } from "@/component
 import { cartSummary, changeQuantity, removeFromCart, type CartLine, type CartRow } from "./cart-model";
 import { cartStore } from "./cart-store";
 import { CHECKOUT_COPY } from "./checkout-copy";
-import { clearDraft, getDraft, setDraft } from "./cart-session";
+import { clearDraft, forgetRequest, getDraft, requestIdFor, setDraft } from "./cart-session";
 import { classifyOrderFailure, type OrderFailure } from "./order-failure";
 import { buildOrderMessage, buildWhatsappUrl } from "./whatsapp-message";
 import { CUSTOMER_FIELDS, limitsOf, validateCustomer, type CustomerDraft, type CustomerField, type FieldError } from "./customer-form";
@@ -117,18 +117,18 @@ export function CartPanel({ slug, language, store, products, lines, notice, onCl
     setErrors({});
     inFlight.current = true;
     setStatus({ kind: "sending" });
-    const response = await settle(() =>
-      gateway.createOrder({
-        slug,
-        items: lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
-        customer: checked.value,
-      }),
-    );
+    const order = {
+      slug,
+      items: lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+      customer: checked.value,
+    };
+    const response = await settle(() => gateway.createOrder({ requestId: requestIdFor(slug, order), ...order }));
     inFlight.current = false;
 
     if (response.ok) {
       cartStore().write(slug, []);
       clearDraft(slug);
+      forgetRequest(slug);
       setStatus({
         kind: "done",
         receipt: response.data,

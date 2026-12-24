@@ -11,6 +11,7 @@ import {
   UpdateProductPriceSchema,
   UpdateStoreSettingsSchema,
   createDefaultSnapshot,
+  phoneKey,
   summarizeDiff,
   toPublicProduct,
   validateSnapshot,
@@ -26,6 +27,7 @@ import {
   type Result,
   type Session,
   type Store,
+  type StoreCustomer,
   type StoreRevision,
   type StorefrontGateway,
 } from "@/contract";
@@ -397,19 +399,19 @@ export function createMockGateway(options: MockGatewayOptions = {}): StorefrontG
         if (!parsed.success) return fail("VALIDATION");
         const record = state.stores.find((candidate) => candidate.store.slug === parsed.data.slug);
         if (!record || record.store.publishedRevId === null) return fail("NOT_FOUND");
-        const storeId = record.store.id;
-        const order = buildOrder(storeId, parsed.data);
-        if (!order) return fail("VALIDATION");
+        const { id: storeId, currency, whatsappPhone } = record.store;
+        const receipt = ({ number, total }: Order): Result<OrderReceipt> => ok({ number, total, currency, whatsappPhone });
+        const sent = state.orderRequests.filter((request) => request.requestId === parsed.data.requestId);
+        const earlier = state.orders.find((order) => order.storeId === storeId && sent.some(({ orderId }) => orderId === order.id));
+        if (earlier) return receipt(earlier);
+        const priced = buildOrder(storeId, parsed.data);
+        if (!priced) return fail("VALIDATION");
         state.orderSequence += 1;
         const number = `ORD-${String(state.orderSequence).padStart(6, "0")}`;
-        state.orders.push({ ...order, number, createdAt: now().toISOString() });
-        const receipt: OrderReceipt = {
-          number,
-          total: order.total,
-          currency: record.store.currency,
-          whatsappPhone: record.store.whatsappPhone,
-        };
-        return ok(receipt);
+        const order: Order = { ...priced, number, createdAt: now().toISOString() };
+        state.orders.push(order);
+        state.orderRequests.push({ requestId: parsed.data.requestId, orderId: order.id });
+        return receipt(order);
       });
     },
 
@@ -420,6 +422,33 @@ export function createMockGateway(options: MockGatewayOptions = {}): StorefrontG
         if (!ownStore(userId, storeId)) return fail("NOT_FOUND");
         const orders: Order[] = state.orders.filter((order) => order.storeId === storeId).reverse();
         return ok(orders);
+      });
+    },
+
+    async listCustomers(storeId) {
+      return call("listCustomers", () => {
+        const userId = state.session?.userId;
+        if (!userId) return fail("UNAUTHENTICATED");
+        const record = ownStore(userId, storeId);
+        if (!record) return fail("NOT_FOUND");
+        // Oldest first, so the first order names the customer and the latest one sets the details.
+        const customers = new Map<string, StoreCustomer>();
+        for (const order of state.orders.filter((candidate) => candidate.storeId === storeId)) {
+          const key = phoneKey(order.customer.phone, record.store.currency);
+          const known = customers.get(key);
+          customers.delete(key);
+          customers.set(key, {
+            id: known?.id ?? order.id,
+            name: order.customer.name,
+            phone: order.customer.phone,
+            address: order.customer.address,
+            city: order.customer.city,
+            orderCount: (known?.orderCount ?? 0) + 1,
+            totalOrdered: (known?.totalOrdered ?? 0) + order.total,
+            lastOrderAt: order.createdAt,
+          });
+        }
+        return ok([...customers.values()].reverse());
       });
     },
   };
