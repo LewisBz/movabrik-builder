@@ -50,14 +50,22 @@ describe("LandingDemoButton", () => {
     expect(startDemo).toHaveBeenCalledTimes(1);
   });
 
-  it("continues an existing session without being asked", async () => {
-    const { gateway, load, startDemo } = setup();
-    await gateway.startDemo();
-    render(<LandingDemoButton loadRuntime={load} />);
+  it("continues an existing session without being asked, and without loading the gateway", async () => {
+    const { load, startDemo } = setup();
+    render(<LandingDemoButton loadRuntime={load} peek={async () => true} />);
 
     const link = await screen.findByRole("link", { name: "Continue editing" });
     expect(link).toHaveAttribute("href", "/builder");
+    expect(load).not.toHaveBeenCalled();
     expect(startDemo).not.toHaveBeenCalled();
+  });
+
+  it("asks the gateway when the session cannot be told from the browser alone", async () => {
+    const { gateway, load } = setup();
+    await gateway.startDemo();
+    render(<LandingDemoButton loadRuntime={load} peek={async () => null} />);
+
+    expect(await screen.findByRole("link", { name: "Continue editing" })).toBeInTheDocument();
   });
 
   it("says what failed when the demo cannot start, and lets the visitor try again", async () => {

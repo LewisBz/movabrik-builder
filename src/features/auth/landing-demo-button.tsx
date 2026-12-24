@@ -8,19 +8,21 @@ import { describeError } from "@/config/errors";
 import { ROUTES } from "@/config/routes";
 import type { GatewayError } from "@/contract";
 import type { DemoRuntime } from "./demo-runtime";
+import { peekSession } from "./peek-session";
 
 const loadBrowserRuntime = () => import("./demo-runtime").then((module) => module.browserDemoRuntime());
 
 interface LandingDemoButtonProps {
   readonly size?: ButtonProps["size"];
   readonly variant?: ButtonProps["variant"];
-  // Replaces the on-demand import, for tests.
+  // Replace the on-demand import and the light session read, for tests.
   readonly loadRuntime?: () => Promise<DemoRuntime>;
+  readonly peek?: () => Promise<boolean | null>;
 }
 
-// The demo button of the public pages. It works from the first paint; the gateway arrives when the browser is
-// idle or the visitor points at the button, and an open session turns it into a link to the builder.
-export function LandingDemoButton({ size = "lg", variant = "primary", loadRuntime = loadBrowserRuntime }: LandingDemoButtonProps) {
+// The demo button of the public pages. It works from the first paint; an open session, read when the browser is
+// idle, turns it into a link to the builder. The gateway arrives when the visitor points at the button.
+export function LandingDemoButton({ size = "lg", variant = "primary", loadRuntime = loadBrowserRuntime, peek = peekSession }: LandingDemoButtonProps) {
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
   const [pending, setPending] = useState(false);
@@ -29,14 +31,20 @@ export function LandingDemoButton({ size = "lg", variant = "primary", loadRuntim
   const reading = useRef<Promise<void> | null>(null);
 
   const readSession = useCallback(() => {
-    reading.current ??= loadRuntime()
-      .then(async (runtime) => setSignedIn(await runtime.signedIn()))
+    reading.current ??= peek()
+      .then(async (open) => setSignedIn(open ?? (await (await loadRuntime()).signedIn())))
       // A failed download is reported when the visitor presses the button.
       .catch(() => undefined)
       .finally(() => {
         reading.current = null;
       });
-  }, [loadRuntime]);
+  }, [loadRuntime, peek]);
+
+  // The visitor is about to press the button: fetch what it needs now. A failure is reported on the press.
+  const prepare = useCallback(() => {
+    readSession();
+    void loadRuntime().catch(() => undefined);
+  }, [loadRuntime, readSession]);
 
   useEffect(() => {
     const idle = typeof window.requestIdleCallback === "function";
@@ -89,8 +97,8 @@ export function LandingDemoButton({ size = "lg", variant = "primary", loadRuntim
         variant={variant}
         size={size}
         loading={pending}
-        onPointerEnter={readSession}
-        onFocus={readSession}
+        onPointerEnter={prepare}
+        onFocus={prepare}
         onClick={() => void start()}
       >
         {pending ? "Starting the demo" : "Try the demo"}
