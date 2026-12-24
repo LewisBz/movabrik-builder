@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { BRAND_NAME } from "@/config/brand";
+import { siteUrl } from "@/config/site";
 import { ToastProvider } from "@/components/ui";
 import { fontClassNames } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: BRAND_NAME,
   description: "Describe what you want to sell and get a complete online store.",
 };

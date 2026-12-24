@@ -10,3 +10,4 @@ export * from "./money";
 export * from "./diff";
 export * from "./default-template";
 export * from "./gateway";
+export * from "./cache";

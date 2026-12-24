@@ -48,3 +48,5 @@ Add a row, with a screenshot or commit, each time the skill guides a build step.
 | Date | Step | Evidence |
 |---|---|---|
 | 2026-12-23 | Mapped the planned architecture to Gen 3 building blocks | `docs/architecture.md` |
+| 2026-12-24 | Chose a Next.js version the Gen 3 adapter supports and left Cache Components off, following `getting-started.md` | `package.json`, `next.config.ts` |
+| 2026-12-24 | Designed the public store's caching with `isr-cache.md`: one tag per store, a 5-minute limit and no per-visitor data in a shared response | `src/app/s/[slug]/page.tsx`, `src/contract/cache.ts` |
