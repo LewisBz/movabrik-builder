@@ -50,6 +50,19 @@ const iconClass: Record<ToastTone, string> = {
   danger: "text-danger-text",
 };
 
+// More than this covers a phone screen.
+const MAX_TOASTS = 3;
+
+// A message that says what one on screen already says takes its place. Over the limit, the oldest one that would
+// have left by itself goes first, and only then the oldest failure.
+function withToast(current: readonly ToastRecord[], next: ToastRecord): ToastRecord[] {
+  const others = current.filter((toast) => toast.title !== next.title || toast.tone !== next.tone);
+  const all = [...others, next];
+  if (all.length <= MAX_TOASTS) return all;
+  const leaving = others.find((toast) => (toast.duration ?? defaultDuration[toast.tone]) !== undefined) ?? others[0];
+  return all.filter((toast) => toast !== leaving);
+}
+
 export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
   const nextId = useRef(0);
@@ -61,7 +74,7 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
   const show = useCallback((options: ToastOptions) => {
     nextId.current += 1;
     const id = nextId.current;
-    setToasts((current) => [...current, { ...options, tone: options.tone ?? "info", id }]);
+    setToasts((current) => withToast(current, { ...options, tone: options.tone ?? "info", id }));
     return id;
   }, []);
 
