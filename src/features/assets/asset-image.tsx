@@ -27,6 +27,7 @@ export function AssetImage({ assetId, sizes, priority = false, decorative = fals
       key={asset.src}
       src={asset.src}
       alt={decorative ? "" : asset.alt}
+      objectPosition={`${asset.focalPoint.x}% ${asset.focalPoint.y}%`}
       sizes={sizes}
       priority={priority}
       aspectRatio={aspectRatio}

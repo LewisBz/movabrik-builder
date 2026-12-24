@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANGUAGES } from "./catalogs";
 import { MAX_SECTIONS, MIN_SECTIONS } from "./limits";
 import { SectionSchema, type Section } from "./sections";
 import { ThemeSchema } from "./theme";
@@ -8,6 +9,7 @@ export const SCHEMA_VERSION = "1.0";
 export const StoreSnapshotSchema = z
   .strictObject({
     schemaVersion: z.literal(SCHEMA_VERSION),
+    language: z.enum(LANGUAGES),
     theme: ThemeSchema,
     sections: z.array(SectionSchema).min(MIN_SECTIONS).max(MAX_SECTIONS),
   })

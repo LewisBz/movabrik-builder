@@ -262,6 +262,7 @@ function buildSnapshot(options: BuildOptions): StoreSnapshot {
   };
   return {
     schemaVersion: "1.0",
+    language: options.language,
     theme: {
       paletteId: options.paletteId,
       headingFont: options.headingFont,

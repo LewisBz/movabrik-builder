@@ -13,7 +13,7 @@ import {
 } from "@/contract";
 
 export const MOCK_STORAGE_KEY = "storefront-builder.mock-state";
-export const MOCK_STATE_VERSION = 2;
+export const MOCK_STATE_VERSION = 3;
 
 // Fixture passwords only unlock the simulated adapter. They are not credentials.
 export const FIXTURE_PASSWORD = "mock-password-1";
@@ -146,6 +146,7 @@ function buildSnapshot(options: SnapshotOptions): StoreSnapshot {
   const featured = options.featuredProductIds.length > 0;
   return {
     schemaVersion: "1.0",
+    language: "en",
     theme: options.theme,
     sections: [
       {

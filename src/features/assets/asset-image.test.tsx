@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AssetImage } from "./asset-image";
+import { FOCAL_POINTS } from "./focal-points";
 
 const KNOWN = "perfume-dark-01";
 const ALT = "Dark glass perfume bottle on black stone";
@@ -40,6 +41,12 @@ describe("AssetImage", () => {
     fireEvent.error(screen.getByAltText(ALT));
     rerender(<AssetImage assetId="perfume-gold-02" sizes="100vw" />);
     expect(screen.getByAltText("Gold-capped perfume bottle beside a red rose").tagName).toBe("IMG");
+  });
+
+  it("crops around the focal point of the asset, whatever the frame", () => {
+    const { container } = render(<AssetImage assetId={KNOWN} sizes="100vw" aspectRatio="1 / 1" />);
+    const { x, y } = FOCAL_POINTS[KNOWN];
+    expect(container.querySelector("img")?.style.objectPosition).toBe(`${x}% ${y}%`);
   });
 
   it("applies the aspect ratio to the frame", () => {

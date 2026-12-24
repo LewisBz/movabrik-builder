@@ -10,11 +10,12 @@ export interface AssetPictureProps {
   readonly alt: string;
   readonly sizes: string;
   readonly priority: boolean;
+  readonly objectPosition: string;
   readonly aspectRatio: string | undefined;
   readonly className: string | undefined;
 }
 
-export function AssetPicture({ src, alt, sizes, priority, aspectRatio, className }: AssetPictureProps) {
+export function AssetPicture({ src, alt, sizes, priority, objectPosition, aspectRatio, className }: AssetPictureProps) {
   const [failed, setFailed] = useState(false);
   if (failed) return <AssetFallback label={alt === "" ? null : alt} aspectRatio={aspectRatio} className={className} />;
 
@@ -27,6 +28,7 @@ export function AssetPicture({ src, alt, sizes, priority, aspectRatio, className
         sizes={sizes}
         preload={priority}
         className="object-cover"
+        style={{ objectPosition }}
         onError={() => setFailed(true)}
       />
     </div>

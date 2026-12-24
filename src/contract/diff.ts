@@ -5,6 +5,7 @@ export function summarizeDiff(previous: StoreSnapshot | null, next: StoreSnapsho
   if (previous === null) return `Created · ${pluralise(next.sections.length, "section")}`;
 
   const parts: string[] = [];
+  if (previous.language !== next.language) parts.push("Language changed");
   if (canonical(previous.theme) !== canonical(next.theme)) parts.push("Theme updated");
 
   const before = new Map(previous.sections.map((section) => [section.id, section]));
