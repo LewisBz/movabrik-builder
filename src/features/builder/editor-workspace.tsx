@@ -107,7 +107,8 @@ export function EditorWorkspace({
   });
   const [leftTab, setLeftTab] = useState<LeftTab>("assistant");
   const alive = useRef(true);
-  const inFlight = useRef(false);
+  // The build that the effect below has already started or joined.
+  const followed = useRef<object | null>(null);
   const restoreFlight = useRef(false);
   const publishing = useRef(false);
   const restoreToast = useRef<number | null>(null);
@@ -231,10 +232,11 @@ export function EditorWorkspace({
   const showToast = toast.show;
 
   // The reducer decides when a build starts; this effect performs the request, or follows the one that is already
-  // running for this store. A second start while one is running is ignored.
+  // running for this store, once for each build. It runs again when the store changes, and that can be after the build has
+  // ended and before the screen knows it. Asking "is one running?" then would start the same build a second time.
   useEffect(() => {
-    if (operation.kind !== "generating" || inFlight.current) return;
-    inFlight.current = true;
+    if (operation.kind !== "generating" || followed.current === operation) return;
+    followed.current = operation;
     const { prompt } = operation;
     const productIds = products.map((product) => product.id);
 
@@ -264,7 +266,6 @@ export function EditorWorkspace({
       remember(revision);
     });
     void build.done.then(({ result, accepted }) => {
-      inFlight.current = false;
       if (!alive.current) {
         // The user is on another page, and no other editor took over: say how it ended there.
         if (build.follower === me) announceAway(result, accepted);
