@@ -1,0 +1,23 @@
+import type { Product, ValidationIssue } from "@/contract";
+import { generateSnapshot } from "@/mocks/generation";
+
+export interface GenerationRequest {
+  readonly prompt: string;
+  readonly storeName: string;
+  // Only products with a price, because the others cannot be shown.
+  readonly products: readonly Product[];
+  // What was wrong with the previous attempt. Empty on the first one.
+  readonly issues: readonly ValidationIssue[];
+}
+
+// Turns a prompt into a store document. The answer is untrusted, whoever gives it: the service validates it.
+export interface SnapshotGenerator {
+  generate(request: GenerationRequest): Promise<unknown>;
+}
+
+// Picks a design from keywords in the prompt, without a model. It serves until the Bedrock generator exists.
+export const keywordGenerator: SnapshotGenerator = {
+  async generate({ prompt, storeName, products }) {
+    return generateSnapshot({ prompt, storeName, products: [...products] });
+  },
+};
