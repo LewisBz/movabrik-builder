@@ -1,0 +1,20 @@
+# Dependencies and builds
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets (never commit)
+.env*
+!.env.example
+.secrets/
+*.pem
+*.key
+
+# Local tooling
+.claude/settings.local.json
+.codegraph/
+.DS_Store
+*.log

@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "aws-mcp": {
+      "command": "uvx",
+      "args": [
+        "mcp-proxy-for-aws-cli@latest",
+        "https://aws-mcp.us-east-1.api.aws/mcp",
+        "--metadata",
+        "INSTALL_SOURCE=agent-toolkit-core"
+      ],
+      "env": {
+        "AWS_MCP_PROXY_PROFILES": "${AWS_MCP_PROXY_PROFILES:-Amplify-Your-Ideas}"
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+# Agent Toolkit for AWS
+
+The contest requires proof that the Amplify skill was installed through the AWS Agent Toolkit **and** used to build the app.
+
+## What is installed
+
+| Item | Value |
+|---|---|
+| Skill | `aws-amplify` (covers Amplify Gen 3) |
+| Version | Declares version `3` in its metadata. It comes from the toolkit's `main` branch, so some reference files differ slightly from the `v3` that the AWS CLI distributes |
+| Source | [`aws/agent-toolkit-for-aws`](https://github.com/aws/agent-toolkit-for-aws), `skills/core-skills/aws-amplify` |
+| Commit | `854f7d923d2a5f61457c5df69d52f254afc3e476`, pinned in `skills-lock.json` |
+| Location | `.claude/skills/aws-amplify` |
+| MCP server | `aws-mcp`, in `.mcp.json` |
+
+## Installation
+
+Project level, already committed:
+
+```bash
+npx skills add aws/agent-toolkit-for-aws/skills --skill aws-amplify --agent claude-code --project --copy -y
+```
+
+Per developer, with the AWS CLI:
+
+```bash
+aws configure agent-toolkit
+aws agent-toolkit list-installed-skills
+```
+
+Output of `aws agent-toolkit list-installed-skills --output text` on 2026-12-23, filtered to this skill, with the home path shortened to `~`:
+
+```text
+SKILLS	Universal (Codex, Devin, Gemini CLI, OpenCode, Windsurf)	aws-amplify	~/.agents\skills\aws-amplify\SKILL.md
+SKILLS	Claude Code	aws-amplify	~/.claude/skills\aws-amplify\SKILL.md
+SKILLS	Cursor	aws-amplify	~/.cursor/skills\aws-amplify\SKILL.md
+SKILLS	Pi	aws-amplify	~/.pi/agent/skills\aws-amplify\SKILL.md
+```
+
+## MCP server
+
+Requires [uv](https://docs.astral.sh/uv/) and AWS credentials. `.mcp.json` uses the AWS profile `Amplify-Your-Ideas`. To use another one, set `AWS_MCP_PROXY_PROFILES` before opening the agent.
+
+## Evidence of use
+
+Add a row, with a screenshot or commit, each time the skill guides a build step.
+
+| Date | Step | Evidence |
+|---|---|---|
+| 2026-12-23 | Mapped the planned architecture to Gen 3 building blocks | `docs/architecture.md` |
