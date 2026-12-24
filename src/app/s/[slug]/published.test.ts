@@ -40,3 +40,41 @@ describe("fingerprintOf", () => {
     expect(fingerprintOf({ a: 1 })).toBe(fingerprintOf({ a: 1 }));
   });
 });
+
+function withSections(change: (sections: unknown[]) => unknown[], featuredProductIds: string[] = [PRODUCT_ID]): PublishedStore {
+  const base = createDefaultSnapshot("Casa Prueba");
+  const sections = base.sections.map((section) =>
+    section.type === "ProductGrid" ? { ...section, props: { ...section.props, filter: "featured" as const, featuredProductIds } } : section,
+  );
+  return publishedStore({ snapshot: { ...base, sections: change(sections) } as never });
+}
+
+const typesOf = (published: PublishedStore) => verifyPublished(published)?.published.snapshot.sections.map((section) => section.type);
+const ALL_TYPES = ["Navbar", "HeroBanner", "ProductGrid", "TrustBadges", "Footer"];
+
+describe("verifyPublished reads tolerantly", () => {
+  it("keeps the store when a featured product no longer resolves", () => {
+    expect(typesOf(withSections((sections) => sections, [PRODUCT_ID, "gone-1"]))).toEqual(ALL_TYPES);
+  });
+
+  it("keeps the store when none of its products is on sale", () => {
+    expect(typesOf({ ...withSections((sections) => sections, ["gone-1", "gone-2"]), products: [] })).toEqual(ALL_TYPES);
+  });
+
+  it("leaves out only the sections whose shape is invalid", () => {
+    const broken = withSections((sections) => [null, ...sections.slice(0, 1), { id: "hero", type: "HeroBanner" }, ...sections.slice(2), "junk"]);
+    expect(typesOf(broken)).toEqual(["Navbar", "ProductGrid", "TrustBadges", "Footer"]);
+  });
+
+  it("falls back to English when only the language is unknown", () => {
+    const published = publishedStore({ snapshot: { ...createDefaultSnapshot("X"), language: "fr" } as never });
+    expect(verifyPublished(published)?.published.snapshot.language).toBe("en");
+  });
+
+  it("is unavailable without a valid theme or without a single valid section", () => {
+    const base = createDefaultSnapshot("X");
+    expect(verifyPublished(publishedStore({ snapshot: { ...base, theme: { ...base.theme, paletteId: "nope" } } as never }))).toBeNull();
+    expect(verifyPublished(publishedStore({ snapshot: { ...base, sections: [{ type: "HeroBanner" }] } as never }))).toBeNull();
+    expect(verifyPublished(publishedStore({ snapshot: null as never }))).toBeNull();
+  });
+});

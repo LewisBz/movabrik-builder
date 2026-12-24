@@ -7,6 +7,8 @@ export type RenderMode = "live" | "preview";
 export interface StoreSlots {
   readonly cart?: ReactNode;
   readonly addToCart?: (product: PublicProduct) => ReactNode;
+  // The cart panel and the floating cart button. The flag tells whether the Navbar already shows the cart.
+  readonly cartRoot?: (navbarCart: boolean) => ReactNode;
 }
 
 export type PropsOf<T extends SectionType> = Extract<Section, { readonly type: T }>["props"];

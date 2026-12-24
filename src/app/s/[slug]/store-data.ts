@@ -28,7 +28,7 @@ export const cachedByStore: CacheRunner = (slug, load) =>
     revalidate: STORE_REVALIDATE_SECONDS,
   })();
 
-// Reads a published store. Not found and invalid stores are "missing"; other failures throw.
+// Reads a published store. Not found and unusable stores are "missing"; other failures throw.
 // Only a found store is cached: a throw or a missing answer leaves the cache empty.
 export async function loadPublishedStore(
   slug: string,

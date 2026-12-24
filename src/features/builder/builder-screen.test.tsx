@@ -6,6 +6,7 @@ import { ToastProvider } from "@/components/ui";
 import { GatewayProvider } from "@/features/gateway/provider";
 import { createMemoryStorage, createMockGateway, type MockFailures } from "@/mocks/gateway-mock";
 import { CurrentStoreProvider, useCurrentStore } from "@/features/shell/current-store";
+import { MOCK_STORAGE_KEY } from "@/mocks/fixtures";
 import { BuilderWorkspace } from "./builder-screen";
 
 // next/font/google only runs inside a Next build, so the loaders are replaced with a stub in unit tests.
@@ -294,5 +295,58 @@ describe("views", () => {
     await userEvent.click(screen.getByRole("button", { name: "Import supplier catalogue" }));
     expect(await screen.findByText("Supplier catalogue imported")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("Your store has no products yet")).toBeNull());
+  });
+});
+
+describe("a draft that features products no longer for sale", () => {
+  // A saved draft features two products, then one is removed and the other loses its price.
+  async function brokenDraftHarness(): Promise<Harness> {
+    const storage = createMemoryStorage();
+    const gateway = createMockGateway({ storage, latencyMs: 0 });
+    await gateway.startDemo();
+    const mine = await gateway.getMyStore();
+    if (!mine.ok || mine.data === null) throw new Error("store missing");
+    const store = mine.data;
+    const imported = await gateway.importCatalog(store.id);
+    const revisions = await gateway.listRevisions(store.id);
+    if (!imported.ok || !revisions.ok) throw new Error("demo data missing");
+    const [gone, unpriced] = imported.data;
+    const draft = revisions.data.find((revision) => revision.id === store.draftRevId);
+    if (!draft || !gone || !unpriced) throw new Error("demo data missing");
+    const sections = draft.snapshot.sections.map((section) =>
+      section.type === "ProductGrid"
+        ? { ...section, props: { ...section.props, filter: "featured" as const, featuredProductIds: [gone.id, unpriced.id] } }
+        : section,
+    );
+    const saved = await gateway.saveRevision({
+      storeId: store.id,
+      parentRevId: store.draftRevId,
+      snapshot: { ...draft.snapshot, sections },
+      message: "Feature two",
+    });
+    if (!saved.ok) throw new Error("save failed");
+    const state = JSON.parse(storage.getItem(MOCK_STORAGE_KEY) ?? "null") as { products: { id: string; price: number }[] };
+    state.products = state.products.filter((product) => product.id !== gone.id);
+    for (const product of state.products) if (product.id === unpriced.id) product.price = 0;
+    storage.setItem(MOCK_STORAGE_KEY, JSON.stringify(state));
+    const after = await gateway.getMyStore();
+    if (!after.ok || after.data === null) throw new Error("store missing");
+    return { gateway, failures: {}, store: after.data };
+  }
+
+  it("opens, says what is wrong in plain words, and building again fixes it", async () => {
+    const harness = await brokenDraftHarness();
+    const products = await harness.gateway.listProducts(harness.store.id);
+    const unpriced = products.ok ? products.data.find((product) => product.price === 0) : undefined;
+    await renderWorkspace(harness);
+    // The preview shows what a visitor sees, so the product without a price is not in it.
+    expect(screen.queryByRole("heading", { level: 3, name: unpriced?.title, hidden: true })).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 3, hidden: true }).length).toBeGreaterThan(0);
+    expect(screen.getByText("Some featured products are not for sale")).toBeInTheDocument();
+    expect(screen.getByText(/1 is no longer in your catalogue/)).toBeInTheDocument();
+    expect(screen.getByText(/1 has no price yet/)).toBeInTheDocument();
+    await buildWith(PERFUME_REQUEST);
+    expect(await screen.findByRole("heading", { level: 2, name: "Last change" })).toBeInTheDocument();
+    expect(screen.queryByText("Some featured products are not for sale")).toBeNull();
   });
 });
