@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { assertDevSamplesAvailable } from "../dev-guard";
 import { UiSamples } from "./ui-samples";
 
 export const dynamic = "force-dynamic";
@@ -10,8 +10,6 @@ export const metadata: Metadata = {
 };
 
 export default function UiSamplesPage() {
-  if (process.env.NODE_ENV === "production" && process.env.SHOW_UI_SAMPLES !== "1") {
-    notFound();
-  }
+  assertDevSamplesAvailable();
   return <UiSamples />;
 }

@@ -104,6 +104,12 @@
   outline-offset: 2px;
 }
 
+/* A store draws its own focus ring from its palette, not from the builder token. */
+.store-theme :focus-visible {
+  outline: 2px solid var(--store-focus);
+  outline-offset: 2px;
+}
+
 ::backdrop {
   background: var(--color-scrim);
 }
