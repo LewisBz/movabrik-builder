@@ -1,0 +1,42 @@
+import { ButtonLink, CloseIcon, IconButton } from "@/components/ui";
+import { ROUTES } from "@/config/routes";
+
+const KEY = "movabrik.demo-notice-dismissed";
+
+// Storage can be blocked, and then the notice simply comes back after a reload.
+export function isDemoNoticeDismissed(): boolean {
+  try {
+    return window.sessionStorage.getItem(KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function dismissDemoNotice(): void {
+  try {
+    window.sessionStorage.setItem(KEY, "1");
+  } catch {
+    // Blocked storage: dismissed until the page is loaded again.
+  }
+}
+
+// One line. The account menu says the same, so dismissing it loses nothing.
+export function DemoNotice({ onDismiss }: { readonly onDismiss: () => void }) {
+  return (
+    <div className="shrink-0 border-b border-border bg-accent-subtle">
+      <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 text-xs text-fg sm:px-6 sm:py-0.5 sm:text-sm">
+        <p className="min-w-0 flex-1">
+          <span className="sm:hidden">Demo. Accounts start a new store.</span>
+          <span className="max-sm:hidden">This demo stays in this browser. Creating an account starts a new store; this one stays here.</span>
+        </p>
+        <ButtonLink href={ROUTES.signup} variant="ghost" size="sm" className="shrink-0 max-sm:px-2">
+          <span aria-hidden="true" className="sm:hidden">
+            Sign up
+          </span>
+          <span className="max-sm:sr-only">Create an account</span>
+        </ButtonLink>
+        <IconButton label="Dismiss" icon={<CloseIcon />} size="sm" className="shrink-0" onClick={onDismiss} />
+      </div>
+    </div>
+  );
+}

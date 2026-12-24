@@ -1,0 +1,105 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Button, type ButtonProps } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
+import { describeError } from "@/config/errors";
+import { ROUTES } from "@/config/routes";
+import type { GatewayError } from "@/contract";
+import type { DemoRuntime } from "./demo-runtime";
+
+const loadBrowserRuntime = () => import("./demo-runtime").then((module) => module.browserDemoRuntime());
+
+interface LandingDemoButtonProps {
+  readonly size?: ButtonProps["size"];
+  readonly variant?: ButtonProps["variant"];
+  // Replaces the on-demand import, for tests.
+  readonly loadRuntime?: () => Promise<DemoRuntime>;
+}
+
+// The demo button of the public pages. It works from the first paint; the gateway arrives when the browser is
+// idle or the visitor points at the button, and an open session turns it into a link to the builder.
+export function LandingDemoButton({ size = "lg", variant = "primary", loadRuntime = loadBrowserRuntime }: LandingDemoButtonProps) {
+  const router = useRouter();
+  const [signedIn, setSignedIn] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<GatewayError | null>(null);
+  const busy = useRef(false);
+  const reading = useRef<Promise<void> | null>(null);
+
+  const readSession = useCallback(() => {
+    reading.current ??= loadRuntime()
+      .then(async (runtime) => setSignedIn(await runtime.signedIn()))
+      // A failed download is reported when the visitor presses the button.
+      .catch(() => undefined)
+      .finally(() => {
+        reading.current = null;
+      });
+  }, [loadRuntime]);
+
+  useEffect(() => {
+    const idle = typeof window.requestIdleCallback === "function";
+    const handle = idle ? window.requestIdleCallback(readSession, { timeout: 2000 }) : window.setTimeout(readSession, 200);
+    window.addEventListener("storage", readSession);
+    return () => {
+      if (idle) window.cancelIdleCallback(handle);
+      else window.clearTimeout(handle);
+      window.removeEventListener("storage", readSession);
+    };
+  }, [readSession]);
+
+  async function start() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError(null);
+    try {
+      const runtime = await loadRuntime();
+      // A visitor who is already signed in only continues: a second demo would replace their session.
+      if (!(await runtime.signedIn())) {
+        const result = await runtime.start();
+        if (!result.ok) return fail(result.error);
+      }
+      router.push(ROUTES.builder);
+    } catch {
+      fail({ code: "UNKNOWN" });
+    }
+  }
+
+  function fail(reason: GatewayError) {
+    busy.current = false;
+    setPending(false);
+    setError(reason);
+  }
+
+  if (signedIn) {
+    return (
+      <ButtonLink href={ROUTES.builder} variant={variant} size={size}>
+        Continue editing
+      </ButtonLink>
+    );
+  }
+
+  const copy = error === null ? null : describeError(error);
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Button
+        variant={variant}
+        size={size}
+        loading={pending}
+        onPointerEnter={readSession}
+        onFocus={readSession}
+        onClick={() => void start()}
+      >
+        {pending ? "Starting the demo" : "Try the demo"}
+      </Button>
+      {copy !== null ? (
+        <p role="alert" className="text-sm text-danger-text">
+          {copy.title}. {copy.action ?? ""}
+        </p>
+      ) : null}
+    </div>
+  );
+}

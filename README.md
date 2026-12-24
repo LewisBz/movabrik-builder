@@ -8,7 +8,21 @@ Describe what you want to sell and get a complete online store. The AI never wri
 
 ## Status
 
-Project setup. This repository holds the planned architecture and the AWS agent tooling. **There is no application code or deployment yet.**
+Frontend foundations are in place: a Next.js app with a home page, not-found and error pages, and the test setup. The app runs on mock data. **There is no backend or deployment yet.**
+
+## Run locally
+
+Requires Node.js 22.12 or later.
+
+```bash
+npm install
+npm run dev        # development server at http://localhost:3000
+npm run lint       # ESLint
+npm run typecheck  # TypeScript, strict mode
+npm run test       # unit tests (Vitest)
+npm run build      # production build
+npm run test:e2e   # end-to-end tests (Playwright); run `npx playwright install chromium` once
+```
 
 ## Planned stack
 

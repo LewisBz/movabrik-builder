@@ -1,0 +1,123 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { ErrorState, Logo, Skeleton } from "@/components/ui";
+import { ExternalLinkIcon } from "@/components/ui/icons";
+import { ROUTES } from "@/config/routes";
+import { isSignedIn } from "@/features/auth/session-state";
+import { useSession } from "@/features/auth/session-provider";
+import { useCurrentStore } from "./current-store";
+import { AccountMenu } from "./account-menu";
+import { DemoNotice, dismissDemoNotice, isDemoNoticeDismissed } from "./demo-notice";
+import { NAV_ITEMS, isCurrentPath } from "./nav-items";
+
+// The signed-in frame. It renders its children only once the store is known, so no private content shows before that.
+export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
+  const { state } = useSession();
+  const current = useCurrentStore();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [noticeDismissed, setNoticeDismissed] = useState(isDemoNoticeDismissed);
+
+  const hasNoStore = current.status === "none";
+  useEffect(() => {
+    if (hasNoStore) router.replace(ROUTES.createStore);
+  }, [hasNoStore, router]);
+
+  if (hasNoStore) return <ShellSkeleton />;
+  if (current.status === "loading") return <ShellSkeleton />;
+  if (current.status === "error" || current.store === null) {
+    return (
+      <main id="main" className="mx-auto w-full max-w-2xl flex-1 px-6 py-16">
+        <ErrorState
+          headingLevel={1}
+          title="We could not load your store"
+          text="Check your connection, then try again."
+          onRetry={() => void current.refresh()}
+        />
+      </main>
+    );
+  }
+
+  const store = current.store;
+  const isDemo = isSignedIn(state) && state.status === "demo";
+  // The editor fills the window below the header and scrolls inside its own panes, so the page itself never scrolls.
+  const fullBleed = pathname === ROUTES.builder;
+
+  return (
+    <div className={fullBleed ? "flex h-dvh flex-col" : "flex min-h-full flex-1 flex-col"}>
+      <header className="shrink-0 border-b border-border bg-surface">
+        <div className={`flex items-center gap-x-2 px-4 sm:gap-x-4 sm:px-6 sm:py-1 lg:gap-x-6 ${fullBleed ? "w-full" : "mx-auto max-w-6xl"}`}>
+          <Link href={ROUTES.builder} className="shrink-0" aria-label="Movabrik Builder, go to the builder">
+            <Logo className="text-base max-sm:[&>span]:hidden" />
+          </Link>
+          <p className="hidden max-w-48 min-w-0 truncate text-sm font-medium text-fg-muted md:block" title={store.name}>
+            {store.name}
+          </p>
+          <nav aria-label="Main" className="min-w-0">
+            <ul className="flex overflow-x-auto sm:gap-1">
+              {NAV_ITEMS.map((item) => {
+                const active = isCurrentPath(pathname, item.href);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={`inline-flex min-h-11 items-center border-b-2 px-2 text-sm font-medium whitespace-nowrap sm:min-h-10 sm:px-3 pointer-coarse:min-h-11 ${
+                        active ? "border-accent text-fg" : "border-transparent text-fg-muted hover:text-fg"
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-4">
+            {/* The builder has its own link to the store, next to Publish. */}
+            {store.publishedRevId !== null && !fullBleed ? (
+              <Link
+                href={`/s/${store.slug}`}
+                className="inline-flex items-center justify-center gap-1.5 text-sm font-medium text-fg underline underline-offset-4 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              >
+                <span className="max-sm:sr-only">View public store</span>
+                <ExternalLinkIcon className="size-4" />
+              </Link>
+            ) : null}
+            <AccountMenu storeName={store.name} />
+          </div>
+        </div>
+      </header>
+      {isDemo && !noticeDismissed ? (
+        <DemoNotice
+          onDismiss={() => {
+            dismissDemoNotice();
+            setNoticeDismissed(true);
+          }}
+        />
+      ) : null}
+      {fullBleed ? (
+        <main id="main" className="flex min-h-0 w-full flex-1 flex-col">
+          {children}
+        </main>
+      ) : (
+        <main id="main" className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 sm:px-6 sm:py-10">
+          {children}
+        </main>
+      )}
+    </div>
+  );
+}
+
+function ShellSkeleton() {
+  return (
+    <div role="status" aria-label="Loading your store" className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-10 sm:px-6">
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-72 w-full" />
+    </div>
+  );
+}
+
