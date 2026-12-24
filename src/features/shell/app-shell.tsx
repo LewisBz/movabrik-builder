@@ -3,17 +3,18 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { ErrorState, Logo, Skeleton } from "@/components/ui";
+import { ErrorState, Logo } from "@/components/ui";
 import { ExternalLinkIcon } from "@/components/ui/icons";
 import { ROUTES } from "@/config/routes";
 import { isSignedIn } from "@/features/auth/session-state";
 import { useSession } from "@/features/auth/session-provider";
-import { useCopy, useLanguage } from "@/i18n/language-context";
+import { useLanguage } from "@/i18n/language-context";
 import { localPath } from "@/i18n/paths";
 import { SHELL_COPY } from "./copy";
 import { useCurrentStore } from "./current-store";
 import { AccountMenu } from "./account-menu";
 import { DemoNotice, dismissDemoNotice, isDemoNoticeDismissed } from "./demo-notice";
+import { FrameSkeleton } from "./frame-skeleton";
 import { NAV_ITEMS, isCurrentPath } from "./nav-items";
 
 // The signed-in frame. It renders its children only once the store is known, so no private content shows before that.
@@ -37,8 +38,8 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     if (screen !== undefined) document.title = copy.nav[screen];
   }, [screen, copy]);
 
-  if (hasNoStore) return <ShellSkeleton />;
-  if (current.status === "loading") return <ShellSkeleton />;
+  if (hasNoStore) return <FrameSkeleton />;
+  if (current.status === "loading") return <FrameSkeleton />;
   if (current.status === "error" || current.store === null) {
     return (
       <main id="main" className="mx-auto w-full max-w-2xl flex-1 px-6 py-16">
@@ -123,14 +124,3 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     </div>
   );
 }
-
-function ShellSkeleton() {
-  const copy = useCopy(SHELL_COPY);
-  return (
-    <div role="status" aria-label={copy.loading} className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-10 sm:px-6">
-      <Skeleton className="h-8 w-48" />
-      <Skeleton className="h-72 w-full" />
-    </div>
-  );
-}
-

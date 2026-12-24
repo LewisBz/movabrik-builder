@@ -1,5 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { askForStoreEarly } from "@/features/gateway/early-store";
 import { GatewayProvider } from "@/features/gateway/provider";
 import { createMemoryStorage, createMockGateway } from "@/mocks/gateway-mock";
 import { CurrentStoreProvider, useCurrentStore, type CurrentStoreValue } from "./current-store";
@@ -55,5 +56,45 @@ describe("changing the store", () => {
 
     expect(screen.getByRole("button", { name: store.name })).toBeInTheDocument();
     expect(reads).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the store asked for together with the session", () => {
+  function show(gateway: ReturnType<typeof createMockGateway>) {
+    function Name() {
+      const value = useCurrentStore();
+      return <p>{value.store?.name ?? value.status}</p>;
+    }
+    render(
+      <GatewayProvider gateway={gateway}>
+        <CurrentStoreProvider>
+          <Name />
+        </CurrentStoreProvider>
+      </GatewayProvider>,
+    );
+  }
+
+  it("is used once, and not asked for again", async () => {
+    const gateway = createMockGateway({ storage: createMemoryStorage(), latencyMs: 0 });
+    await gateway.startDemo();
+    const mine = await gateway.getMyStore();
+    if (!mine.ok || mine.data === null) throw new Error("store missing");
+    const reads = vi.spyOn(gateway, "getMyStore");
+    askForStoreEarly(gateway);
+    askForStoreEarly(gateway);
+    show(gateway);
+    expect(await screen.findByText(mine.data.name)).toBeInTheDocument();
+    expect(reads).toHaveBeenCalledTimes(1);
+  });
+
+  it("is asked for again when the early answer came before there was a session", async () => {
+    const gateway = createMockGateway({ storage: createMemoryStorage(), latencyMs: 0 });
+    askForStoreEarly(gateway);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await gateway.startDemo();
+    const mine = await gateway.getMyStore();
+    if (!mine.ok || mine.data === null) throw new Error("store missing");
+    show(gateway);
+    expect(await screen.findByText(mine.data.name)).toBeInTheDocument();
   });
 });

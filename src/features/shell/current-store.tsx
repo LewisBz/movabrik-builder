@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { GatewayError, Result, Store } from "@/contract";
+import { firstStoreRead } from "@/features/gateway/early-store";
 import { settle, type GatewayCall } from "@/features/gateway/hooks";
 import { useOutsideChanges } from "@/features/gateway/outside-changes";
 import { useGateway } from "@/features/gateway/provider";
@@ -31,7 +32,8 @@ export function CurrentStoreProvider({ children }: Readonly<{ children: ReactNod
   // Resolves once the newest read has been written, also when a later read overtakes this one. False when it failed.
   const read = useCallback((): Promise<boolean> => {
     const ticket = ++newest.current;
-    const done = settle(() => gateway.getMyStore()).then((next) => {
+    const answer = ticket === 1 ? firstStoreRead(gateway) : settle(() => gateway.getMyStore());
+    const done = answer.then((next) => {
       if (ticket !== newest.current) return newestRead.current;
       setAnswer((shown) => keepShown(shown, next));
       return next.ok;
