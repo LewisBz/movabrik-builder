@@ -1,6 +1,6 @@
 import { BLOCK_REGISTRY } from "@/features/blocks/block-registry";
 import { SECTION_LABELS } from "@/features/blocks/section-labels";
-import { MAX_SECTIONS, MIN_SECTIONS, validateSnapshot, type SectionType, type StoreSnapshot, type Theme } from "@/contract";
+import { MAX_SECTIONS, MIN_SECTIONS, SECTION_TYPES, validateSnapshot, type Section, type SectionType, type StoreSnapshot, type Theme } from "@/contract";
 import type { Language } from "@/i18n/language";
 import { MANUAL_EDITS_COPY } from "./manual-edits-copy";
 
@@ -19,10 +19,15 @@ export type Direction = -1 | 1;
 const ID_BASE: Record<SectionType, string> = {
   Navbar: "nav",
   HeroBanner: "hero",
+  Composition: "design",
   ProductGrid: "products",
   TrustBadges: "trust",
   Footer: "footer",
 };
+
+// The types that the editor offers. A composition waits for the deployment with its editor: a deployment from before the
+// layers could not show it, so the code that reads them goes out first.
+export const OFFERED_SECTION_TYPES: readonly SectionType[] = SECTION_TYPES.filter((type) => type !== "Composition");
 
 // The id of a new block: the type's name, numbered when the name is taken. Ids follow the contract pattern.
 export function nextSectionId(type: SectionType, sections: StoreSnapshot["sections"]): string {
@@ -170,6 +175,12 @@ export function setSectionProps(
   return commit({ ...snapshot, sections }, productIds);
 }
 
+// Puts a section in the place of the one with the same id.
+export function replaceSection(snapshot: StoreSnapshot, next: Section, productIds: readonly string[]): EditResult {
+  const sections = snapshot.sections.map((section) => (section.id === next.id ? next : section));
+  return commit({ ...snapshot, sections }, productIds);
+}
+
 export function setTheme(snapshot: StoreSnapshot, patch: Partial<Theme>, productIds: readonly string[]): EditResult {
   return commit({ ...snapshot, theme: { ...snapshot.theme, ...patch } }, productIds);
 }
@@ -223,6 +234,10 @@ export function sectionHint(section: StoreSnapshot["sections"][number]): string 
       return section.props.storeName;
     case "HeroBanner":
       return section.props.headline;
+    case "Composition": {
+      const texts = section.props.layers.filter((layer) => layer.kind === "text");
+      return (texts.find((layer) => layer.style === "heading") ?? texts[0])?.text ?? "";
+    }
     case "ProductGrid":
       return section.props.title;
     case "TrustBadges":

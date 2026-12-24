@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { z } from "zod";
 import {
+  CompositionPropsSchema,
   FooterPropsSchema,
   HeroPropsSchema,
   NavbarPropsSchema,
@@ -11,6 +12,8 @@ import {
   type SectionType,
 } from "@/contract";
 import type { BlockContext, BlockProps, PropsOf } from "./block-context";
+import { compositionFromHero } from "./composition/from-hero";
+import { Composition } from "./sections/composition";
 import { Footer } from "./sections/footer";
 import { HeroBanner } from "./sections/hero-banner";
 import { Navbar } from "./sections/navbar";
@@ -103,6 +106,16 @@ export const BLOCK_REGISTRY: { readonly [K in SectionType]: BlockDefinition<K> }
     createProps: (language) => structuredClone(DEFAULT_PROPS[language].HeroBanner),
     Component: HeroBanner,
   },
+  Composition: {
+    type: "Composition",
+    label: "Layers",
+    description: "Texts, pictures, buttons and shapes that the owner places freely on a grid.",
+    placement: "any",
+    repeatable: true,
+    propsSchema: CompositionPropsSchema,
+    createProps: (language) => compositionFromHero(DEFAULT_PROPS[language].HeroBanner),
+    Component: Composition,
+  },
   ProductGrid: {
     type: "ProductGrid",
     label: "Product grid",
@@ -143,6 +156,8 @@ export function renderBlock(section: Section, ctx: BlockContext): ReactNode {
       return BLOCK_REGISTRY.Navbar.Component({ props: section.props, ctx });
     case "HeroBanner":
       return BLOCK_REGISTRY.HeroBanner.Component({ props: section.props, ctx });
+    case "Composition":
+      return BLOCK_REGISTRY.Composition.Component({ props: section.props, ctx });
     case "ProductGrid":
       return BLOCK_REGISTRY.ProductGrid.Component({ props: section.props, ctx });
     case "TrustBadges":
