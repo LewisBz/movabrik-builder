@@ -159,7 +159,7 @@ export function SectionsPanel(props: SectionsPanelProps) {
                       <span className="text-sm font-medium text-fg">
                         {index + 1}. {label}
                       </span>
-                      <span className={`w-full truncate text-sm ${needsFix ? "text-warning-text" : "text-fg-muted"}`}>
+                      <span className={`line-clamp-2 w-full text-sm break-words ${needsFix ? "text-warning-text" : "text-fg-muted"}`}>
                         {needsFix ? "Needs a fix" : hint === "" ? "No text yet" : hint}
                       </span>
                     </button>

@@ -161,3 +161,14 @@ dialog[open] {
     transform: none;
   }
 }
+
+/* With forced colours backgrounds are removed. What a background alone used to say gets an outline instead: which
+   choice is on. In the base layer, so that the focus ring still wins. */
+@media (forced-colors: active) {
+  @layer base {
+    :is([aria-pressed="true"], [role="radio"][aria-checked="true"]) {
+      outline: 3px solid Highlight;
+      outline-offset: -3px;
+    }
+  }
+}

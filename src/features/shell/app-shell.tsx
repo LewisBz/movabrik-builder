@@ -66,7 +66,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                       href={item.href}
                       aria-current={active ? "page" : undefined}
                       className={`inline-flex min-h-11 items-center border-b-2 px-2 text-sm font-medium whitespace-nowrap sm:min-h-10 sm:px-3 pointer-coarse:min-h-11 ${
-                        active ? "border-accent text-fg" : "border-transparent text-fg-muted hover:text-fg"
+                        active ? "border-accent text-fg forced-colors:border-[Highlight]" : "border-transparent text-fg-muted hover:text-fg forced-colors:border-[Canvas]"
                       }`}
                     >
                       {item.label}

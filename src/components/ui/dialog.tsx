@@ -58,7 +58,13 @@ export function Dialog({
       if (openRef.current) onCloseRef.current();
       const opener = openerRef.current;
       openerRef.current = null;
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) {
+        opener.focus();
+        if (document.activeElement === opener) return;
+      }
+      // The control that opened it is gone, for example a save button after saving. Rather than dropping the focus
+      // at the top of the page, the screen can name a place for it.
+      document.querySelector<HTMLElement>("[data-focus-home]")?.focus({ preventScroll: true });
     };
 
     dialog.addEventListener("cancel", handleCancel);

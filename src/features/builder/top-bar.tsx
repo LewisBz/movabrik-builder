@@ -39,7 +39,7 @@ export function TopBar({
   const copy = STATUS_COPY[status];
   return (
     <div className="flex items-center gap-2 border-b border-border bg-surface px-3 py-1 sm:px-6 lg:gap-3">
-      <h1 id="builder-title" tabIndex={-1} className="font-display text-2xl leading-8 font-semibold text-fg max-lg:sr-only">
+      <h1 id="builder-title" data-focus-home tabIndex={-1} className="font-display text-2xl leading-8 font-semibold text-fg max-lg:sr-only">
         Builder
       </h1>
       {/* On the narrowest screens the save buttons take this place: they say the same. */}

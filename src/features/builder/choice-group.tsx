@@ -85,7 +85,7 @@ export function ChoiceGroup<T extends string | number>({
             )}
           >
             <span className="flex w-full min-w-0 items-center justify-between gap-2 font-medium">
-              <span className="min-w-0 truncate">{option.label}</span>
+              <span className="min-w-0 wrap-anywhere">{option.label}</span>
               <span aria-hidden="true" className={cn("size-3 shrink-0 rounded-pill border", checked ? "border-ink bg-ink" : "border-border-strong")} />
             </span>
             {option.sample}

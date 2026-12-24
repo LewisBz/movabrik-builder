@@ -7,10 +7,10 @@ const base =
   "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-control font-medium transition-colors duration-fast ease-out motion-safe:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-ink text-on-ink hover:bg-ink-soft",
+  primary: "bg-ink text-on-ink hover:bg-ink-soft forced-colors:border",
   secondary: "border border-border-strong bg-surface text-fg hover:bg-surface-sunken",
   ghost: "text-fg hover:bg-surface-sunken",
-  danger: "bg-danger text-on-danger hover:bg-danger/90",
+  danger: "bg-danger text-on-danger hover:bg-danger/90 forced-colors:border",
 };
 
 const sizes: Record<ButtonSize, string> = {

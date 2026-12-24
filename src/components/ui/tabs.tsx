@@ -102,7 +102,7 @@ export function Tabs({ label, items, value, defaultValue, onValueChange, childre
                 onKeyDown={(event) => handleKeyDown(event, index)}
                 className={cn(
                   "-mb-px min-h-11 border-b-2 px-3 text-base font-medium whitespace-nowrap transition-colors duration-fast ease-out sm:px-4",
-                  selected ? "border-ink text-fg" : "border-transparent text-fg-muted hover:text-fg",
+                  selected ? "border-ink text-fg forced-colors:border-[Highlight]" : "border-transparent text-fg-muted hover:text-fg forced-colors:border-[Canvas]",
                   item.disabled && "cursor-not-allowed opacity-50",
                   tabClassName,
                 )}

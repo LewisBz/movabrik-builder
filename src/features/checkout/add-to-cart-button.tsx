@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addToCart, changeQuantity, quantityOf } from "./cart-model";
 import { cartStore } from "./cart-store";
 import { CHECKOUT_COPY } from "./checkout-copy";
@@ -27,21 +27,34 @@ export function AddToCartButton({ slug, language, productId, title }: AddToCartB
   const mounted = useMounted();
   const lines = useCartLines(slug);
   const [announcement, setAnnouncement] = useState("");
+  const addRef = useRef<HTMLButtonElement>(null);
+  const increaseRef = useRef<HTMLButtonElement>(null);
+  // Set when this control was just used: the button pressed is replaced, and the focus has to follow.
+  const follow = useRef(false);
   const copy = CHECKOUT_COPY[language];
-  if (!mounted) return null;
-
   const quantity = quantityOf(lines, productId);
+  const inCart = quantity > 0;
+
+  useEffect(() => {
+    if (!follow.current) return;
+    follow.current = false;
+    (inCart ? increaseRef : addRef).current?.focus();
+  }, [inCart]);
+
+  if (!mounted) return null;
 
   const add = () => {
     const result = addToCart(cartStore().read(slug), productId);
     if (result.status === "full") return setAnnouncement(copy.cartFull);
     if (result.status === "limit") return setAnnouncement(copy.limitReached);
+    follow.current = true;
     cartStore().write(slug, result.lines);
     setAnnouncement(copy.addedToCart(title));
   };
 
   const change = (delta: number) => {
     const next = changeQuantity(cartStore().read(slug), productId, delta);
+    follow.current = quantityOf(next, productId) === 0;
     cartStore().write(slug, next);
     setAnnouncement(copy.quantityNow(title, quantityOf(next, productId)));
   };
@@ -50,9 +63,10 @@ export function AddToCartButton({ slug, language, productId, title }: AddToCartB
     <div className="flex flex-col items-start gap-2">
       {quantity === 0 ? (
         <button
+          ref={addRef}
           type="button"
           onClick={add}
-          className="inline-flex items-center justify-center px-5 py-2.5 outline-offset-2 focus-visible:outline-2 focus-visible:outline-(--store-focus)"
+          className="inline-flex items-center justify-center px-5 py-2.5 outline-offset-2 forced-colors:border focus-visible:outline-2 focus-visible:outline-(--store-focus)"
           style={{ ...CONTROL, backgroundColor: "var(--store-primary)", color: "var(--store-on-primary)" }}
         >
           {copy.addToCart}
@@ -76,6 +90,7 @@ export function AddToCartButton({ slug, language, productId, title }: AddToCartB
             {quantity}
           </span>
           <button
+            ref={increaseRef}
             type="button"
             aria-label={copy.increase(title)}
             disabled={quantity >= 99}

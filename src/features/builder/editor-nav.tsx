@@ -47,7 +47,7 @@ export function EditorNav({ view, onViewChange }: { readonly view: EditorView; r
             aria-pressed={pressed}
             onClick={() => onViewChange(value)}
             className={`flex min-h-13 min-w-0 flex-col items-center justify-center gap-0.5 border-t-2 text-xs font-medium transition-colors duration-fast ease-out ${
-              pressed ? "border-ink text-fg" : "border-transparent text-fg-muted hover:text-fg"
+              pressed ? "border-ink text-fg forced-colors:border-[Highlight]" : "border-transparent text-fg-muted hover:text-fg forced-colors:border-[Canvas]"
             }`}
           >
             <Icon className="size-5" />

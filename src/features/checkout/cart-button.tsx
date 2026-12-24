@@ -39,7 +39,7 @@ export function CartButton({ slug, language, productIds }: CartButtonProps) {
       {count > 0 ? (
         <span
           aria-hidden="true"
-          className="inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-sm font-bold tabular-nums"
+          className="inline-flex min-w-6 items-center justify-center rounded-full forced-colors:border px-1.5 text-sm font-bold tabular-nums"
           style={{ backgroundColor: "var(--store-primary)", color: "var(--store-on-primary)" }}
         >
           {count}

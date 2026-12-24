@@ -15,7 +15,11 @@ export function BuildTimer() {
 
   return (
     <p role="status" className="text-sm text-fg-muted">
-      Working for <span className="tabular-nums">{seconds}</span> s
+      Working for{" "}
+      <span aria-live="off" className="tabular-nums">
+        {seconds}
+      </span>{" "}
+      s
     </p>
   );
 }

@@ -19,7 +19,10 @@ interface Traversals extends EventTarget {
   traverseTo(key: string): unknown;
 }
 
+// WebKit (Safari, and every browser on iOS) offers the API, but after a held move its history stays one step off: the
+// next Back leaves the app without asking. There it is better not to hold at all and to offer the edits on return.
 function traversals(): Traversals | undefined {
+  if (navigator.vendor.startsWith("Apple")) return undefined;
   return (window as { readonly navigation?: Traversals }).navigation;
 }
 

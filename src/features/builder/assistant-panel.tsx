@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Field, Notice, Textarea } from "@/components/ui";
 import { LIMITS, type Currency, type Product, type StoreSnapshot } from "@/contract";
 import { featuredProblems } from "@/features/blocks/stored-snapshot";
@@ -56,6 +56,33 @@ export function AssistantPanel(props: AssistantPanelProps) {
   const waiting = secondsLeft > 0;
   const hasBuilt = outcome !== null;
   const profit = profitSummary(chosenProducts(snapshot, products));
+
+  // A build moves and disables the controls it was started from, which drops the focus at the top of the page. When
+  // it ends, the focus goes to what there is to read, or back to the box, unless the user has gone elsewhere.
+  const panel = useRef<HTMLElement>(null);
+  const wasGenerating = useRef(false);
+  useEffect(() => {
+    if (generating) {
+      wasGenerating.current = true;
+      return;
+    }
+    if (!wasGenerating.current) return;
+    wasGenerating.current = false;
+    const active = document.activeElement;
+    if (active !== document.body && !panel.current?.contains(active)) return;
+    const result = failure === null ? panel.current?.querySelector<HTMLElement>("#result-title") : null;
+    (result ?? field.current)?.focus();
+  }, [generating, failure]);
+
+  // A new result is read from its top, also when the panel was scrolled to the button that asked for it, and also
+  // when it is first looked at later, as on a narrow screen, which shows the preview first.
+  const readFrom = useRef<number | null>(null);
+  useEffect(() => {
+    const element = panel.current;
+    if (!outcome || !element || element.clientHeight === 0 || readFrom.current === outcome.sequence) return;
+    readFrom.current = outcome.sequence;
+    element.scrollTop = 0;
+  });
 
   function submit(text: string) {
     const found = promptProblem(text);
@@ -128,19 +155,23 @@ export function AssistantPanel(props: AssistantPanelProps) {
   );
 
   const send = (
-    <Button size={hasBuilt ? "md" : "lg"} loading={generating} disabled={generating || waiting || props.blocked} onClick={() => submit(prompt)}>
+    // While building it is loading, not disabled: a disabled button loses the focus.
+    <Button size={hasBuilt ? "md" : "lg"} loading={generating} disabled={!generating && (waiting || props.blocked)} onClick={() => submit(prompt)}>
       {hasBuilt ? "Apply changes" : "Build my store"}
     </Button>
   );
 
   return (
     <section
+      ref={panel}
       aria-label="Assistant"
-      className={`flex min-h-0 flex-col bg-surface ${hasBuilt ? "overflow-hidden" : "overflow-y-auto"} ${className}`}
+      // On a very short screen, such as one zoomed to 200%, the whole panel scrolls as one: two areas that scroll
+      // on their own would leave a few lines for the result.
+      className={`flex min-h-0 flex-col bg-surface ${hasBuilt ? "overflow-hidden [@media(max-height:30rem)]:overflow-y-auto" : "overflow-y-auto"} ${className}`}
     >
       {outcome !== null ? (
         // A new result starts again at the top.
-        <div key={`results-${outcome.sequence}`} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+        <div key={`results-${outcome.sequence}`} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 [@media(max-height:30rem)]:flex-none [@media(max-height:30rem)]:overflow-visible">
           <ResultCard outcome={outcome} profit={profit} currency={currency} onTryAgain={() => submit(outcome.prompt)} />
           {featured}
           {catalogue}
@@ -150,7 +181,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
 
       <div
         key="composer"
-        className={hasBuilt ? "flex max-h-[70%] shrink-0 flex-col gap-2 overflow-y-auto border-t border-border px-4 py-2" : "flex flex-col gap-3 p-4 sm:p-6 sm:pb-5"}
+        className={hasBuilt ? "flex max-h-[70%] shrink-0 flex-col gap-2 overflow-y-auto border-t border-border px-4 py-2 [@media(max-height:30rem)]:max-h-none [@media(max-height:30rem)]:overflow-visible" : "flex flex-col gap-3 p-4 sm:p-6 sm:pb-5"}
       >
         {elsewhere}
         {hasBuilt ? null : featured}

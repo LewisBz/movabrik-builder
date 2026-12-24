@@ -111,7 +111,7 @@ export function CartRoot({ language, store, theme, products, navbarCart }: CartR
           aria-haspopup="dialog"
           aria-label={copy.cartWithCount(count)}
           onClick={() => openCart(slug)}
-          className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 inline-flex min-h-12 items-center gap-2 px-5 font-bold shadow-lg outline-offset-2 focus-visible:outline-2 focus-visible:outline-(--store-focus)"
+          className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 inline-flex min-h-12 items-center gap-2 px-5 font-bold shadow-lg outline-offset-2 forced-colors:border focus-visible:outline-2 focus-visible:outline-(--store-focus)"
           style={{
             backgroundColor: "var(--store-primary)",
             color: "var(--store-on-primary)",

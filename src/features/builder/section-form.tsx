@@ -394,8 +394,8 @@ export function ImagePicker({
     sample: (
       <span className="flex w-full flex-col gap-1">
         {/* Decorative: the description beside it is the name of the option. */}
-        <AssetImage assetId={asset.assetId} sizes="160px" decorative aspectRatio="4 / 3" className="w-full rounded-control" />
-        <span className="line-clamp-2 text-xs text-fg-muted">{asset.alt}</span>
+        <AssetImage assetId={asset.assetId} sizes="160px" decorative aspectRatio="3 / 2" className="w-full rounded-control" />
+        <span className="text-xs text-fg-muted">{asset.alt}</span>
       </span>
     ),
   }));
@@ -516,7 +516,7 @@ function FeaturedPicker({ ctx, section }: { readonly ctx: FormContext; readonly 
             return (
               <li key={id} className="flex items-center gap-2 rounded-control border border-border p-2 text-sm">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-fg">{missing ? "No longer in the catalogue" : product.title}</span>
+                  <span className="block break-words font-medium text-fg">{missing ? "No longer in the catalogue" : product.title}</span>
                   {missing ? <span className="text-xs text-danger-text">Remove it to save this block.</span> : null}
                   {unpriced ? <span className="text-xs text-warning-text">No price yet. Visitors will not see it.</span> : null}
                 </span>
@@ -547,7 +547,7 @@ function FeaturedPicker({ ctx, section }: { readonly ctx: FormContext; readonly 
                   disabled={blocked || ctx.locked}
                   onChange={(event) => save(event.target.checked ? [...ids, product.id] : ids.filter((item) => item !== product.id))}
                 />
-                <span className="min-w-0 flex-1 truncate">{product.title}</span>
+                <span className="min-w-0 flex-1 break-words">{product.title}</span>
                 {product.price === 0 ? <span className="text-xs text-warning-text">No price</span> : <Money amount={product.price} currency={ctx.currency} className="text-fg-muted" />}
               </label>
               {blocked ? <span className="sr-only">At most {MAX_FEATURED_PRODUCTS} featured products.</span> : null}

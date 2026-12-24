@@ -36,7 +36,8 @@ export function BuildFailure({
 
   return (
     <Notice tone={tone} title={copy.title} action={action}>
-      {copy.text}
+      {/* A countdown changes every second; only its first reading is announced. */}
+      <span aria-live={secondsLeft > 0 ? "off" : undefined}>{copy.text}</span>
     </Notice>
   );
 }

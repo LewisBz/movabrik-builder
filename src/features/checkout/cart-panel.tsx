@@ -66,6 +66,7 @@ export function CartPanel({ slug, language, store, products, lines, notice, onCl
   const fieldRefs = useRef<Partial<Record<CustomerField, HTMLInputElement | HTMLTextAreaElement | null>>>({});
   const inFlight = useRef(false);
   const closeRef = useRef(onClose);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const [draft, setDraftState] = useState<CustomerDraft>(() => getDraft(slug));
   const [errors, setErrors] = useState<Partial<Record<CustomerField, FieldError>>>({});
   const [status, setStatus] = useState<PanelStatus>({ kind: "idle" });
@@ -83,6 +84,13 @@ export function CartPanel({ slug, language, store, products, lines, notice, onCl
     dialog.addEventListener("close", handleClose);
     return () => dialog.removeEventListener("close", handleClose);
   }, []);
+
+  // Sending disables the fields and the button, which drops the focus. It goes to the receipt, where it is also read
+  // out, or back to the button after a failure, next to the alert that says what happened.
+  useEffect(() => {
+    if (status.kind === "done") headingRef.current?.focus();
+    else if (status.kind === "failed") submitRef.current?.focus();
+  }, [status.kind]);
 
   const summary = cartSummary(lines, products);
   const closedForOrders = status.kind === "failed" && status.failure === "NOT_FOUND";
@@ -285,11 +293,12 @@ export function CartPanel({ slug, language, store, products, lines, notice, onCl
             {copy.itemCount(summary.count)}
           </span>
           <button
+            ref={submitRef}
             type="submit"
             form="cart-order-form"
             disabled={status.kind === "sending" || closedForOrders}
             aria-busy={status.kind === "sending"}
-            className={`inline-flex min-h-12 items-center justify-center px-6 disabled:opacity-60 ${FOCUS}`}
+            className={`inline-flex min-h-12 items-center justify-center px-6 disabled:opacity-60 forced-colors:border ${FOCUS}`}
             style={BUTTON_STYLE}
           >
             {status.kind === "sending" ? copy.sending : copy.placeOrder}
@@ -427,7 +436,7 @@ function Confirmation({ status, copy, money, store, language, onClose }: Confirm
           href={link}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-12 items-center justify-center px-6 text-center font-bold no-underline outline-offset-2 focus-visible:outline-2 focus-visible:outline-(--store-focus)"
+          className="inline-flex min-h-12 items-center justify-center px-6 text-center font-bold no-underline forced-colors:border outline-offset-2 focus-visible:outline-2 focus-visible:outline-(--store-focus)"
           style={BUTTON_STYLE}
         >
           {copy.confirmOnWhatsapp}

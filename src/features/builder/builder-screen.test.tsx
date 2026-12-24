@@ -157,8 +157,9 @@ describe("states of a build", () => {
     expect(await screen.findByText(/Working for/)).toBeInTheDocument();
     expect(screen.getByText("Your text is kept while we build.")).toBeInTheDocument();
     expect(requestBox()).toBeDisabled();
-    // While loading, the button also carries the spinner's "Loading" label.
-    expect(screen.getByRole("button", { name: /Build my store/ })).toBeDisabled();
+    // While loading, the button also carries the spinner's "Loading" label. It refuses clicks without being
+    // disabled, which would drop the keyboard focus.
+    expect(screen.getByRole("button", { name: /Build my store/ })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: PERFUME_REQUEST })).toBeDisabled();
     expect(screen.getByRole("region", { name: /Store preview/ })).toBeInTheDocument();
     await screen.findByRole("heading", { level: 2, name: "Last change" }, { timeout: 3000 });

@@ -174,7 +174,7 @@ function fontOption<T extends keyof typeof FONT_CLASS_NAMES>(font: T, loaded: bo
     label: font,
     sample: (
       <span
-        className={`${FONT_CLASS_NAMES[font]} block w-full truncate text-sm text-fg-muted`}
+        className={`${FONT_CLASS_NAMES[font]} block w-full text-sm text-fg-muted`}
         style={loaded ? { fontFamily: fontStack(font) } : undefined}
       >
         {sample}
