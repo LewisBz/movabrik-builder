@@ -26,6 +26,9 @@ export function getServerGateway(): StorefrontGateway {
   return serverInstance;
 }
 
+// Simulated latency of every browser call. Tests pass 0 through the latencyMs option.
+export const DEFAULT_LATENCY_MS = 400;
+
 export interface BrowserGatewayOptions {
   readonly storage: MockStorage;
   readonly latencyMs: number;
