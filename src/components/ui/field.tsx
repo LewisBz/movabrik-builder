@@ -23,6 +23,8 @@ export type FieldProps = {
   optional?: boolean;
   counter?: boolean;
   maxLength?: number;
+  // Shows the limit in the counter without stopping the typing: a longer value is then reported as invalid.
+  softLimit?: boolean;
   className?: string;
   // Keeps the label for assistive technology only, where the control's surroundings already say what it is.
   hideLabel?: boolean;
@@ -39,6 +41,7 @@ export function Field({
   optional = false,
   counter = false,
   maxLength,
+  softLimit = false,
   className,
   hideLabel = false,
   footer,
@@ -56,7 +59,7 @@ export function Field({
     undefined;
 
   return (
-    <FieldContext.Provider value={{ id, invalid, required, describedBy, maxLength, setLength }}>
+    <FieldContext.Provider value={{ id, invalid, required, describedBy, maxLength: softLimit ? undefined : maxLength, setLength }}>
       <div className={cn("flex flex-col gap-2", className)}>
         <label htmlFor={id} className={cn("flex items-baseline gap-1 text-sm font-medium text-fg", hideLabel && "sr-only")}>
           <span>{label}</span>

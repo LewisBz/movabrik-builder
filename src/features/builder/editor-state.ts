@@ -66,7 +66,8 @@ export interface EditorState {
 export type EditorAction =
   // The user chose the draft the gateway holds over what this editor has.
   | { readonly type: "draft-reloaded" }
-  | { readonly type: "build-requested"; readonly prompt: string }
+  // `unsaved` marks work the snapshot does not hold, such as a field with wrong text.
+  | { readonly type: "build-requested"; readonly prompt: string; readonly unsaved?: boolean }
   | { readonly type: "build-confirmed" }
   | { readonly type: "confirm-cancelled" }
   | {
@@ -83,7 +84,7 @@ export type EditorAction =
   | { readonly type: "saved" }
   | { readonly type: "view-opened"; readonly revisionId: string; readonly snapshot: StoreSnapshot | null }
   | { readonly type: "view-closed" }
-  | { readonly type: "restore-requested"; readonly request: RestoreRequest }
+  | { readonly type: "restore-requested"; readonly request: RestoreRequest; readonly unsaved?: boolean }
   | { readonly type: "restore-confirmed" }
   | { readonly type: "restore-finished" }
   | { readonly type: "publish-started" }
@@ -161,7 +162,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       if (state.operation.kind === "generating" || state.transition !== null) return state;
       // Building from an earlier version starts from the draft, so the view returns to it first.
       const base = { ...state, viewing: null };
-      if (isDirty(state)) return { ...base, confirming: { kind: "build", prompt: action.prompt } };
+      if (isDirty(state) || action.unsaved) return { ...base, confirming: { kind: "build", prompt: action.prompt } };
       return { ...base, confirming: null, operation: { kind: "generating", prompt: action.prompt } };
     }
 
@@ -199,7 +200,12 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return state.operation.kind === "failed" ? { ...state, operation: IDLE } : state;
 
     case "edited":
-      return { ...state, edit: localEdit(action.saved, action.snapshot) };
+    {
+      // Further edits stay based on the version the first one was made on, so a draft that moved elsewhere in
+      // between still answers with a conflict instead of being written over.
+      const revisionId = state.edit?.baseRevisionId ?? action.saved.revisionId;
+      return { ...state, edit: localEdit({ revisionId, snapshot: action.saved.snapshot }, action.snapshot) };
+    }
 
     case "saved":
       return { ...state, edit: null };
@@ -216,7 +222,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       if (state.operation.kind === "generating" || state.transition !== null) return state;
       // The version being restored stays on screen; any other one is closed.
       const viewing = state.viewing?.revisionId === action.request.revisionId ? state.viewing : null;
-      if (isDirty(state)) return { ...state, viewing, confirming: { kind: "restore", request: action.request } };
+      if (isDirty(state) || action.unsaved) return { ...state, viewing, confirming: { kind: "restore", request: action.request } };
       return { ...state, viewing, confirming: null, transition: { kind: "restoring", request: action.request } };
     }
 

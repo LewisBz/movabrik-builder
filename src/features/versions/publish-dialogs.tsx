@@ -197,11 +197,14 @@ export function LiveDialog({
   open,
   address,
   storeName,
+  savedNote,
   onClose,
 }: {
   readonly open: boolean;
   readonly address: string;
   readonly storeName: string;
+  // Said when publishing had to save the unsaved changes first.
+  readonly savedNote?: string;
   readonly onClose: () => void;
 }) {
   const field = useRef<HTMLInputElement>(null);
@@ -229,6 +232,7 @@ export function LiveDialog({
         </Button>
       }
     >
+      {savedNote === undefined ? null : <p className="text-sm text-fg">{savedNote}</p>}
       <div className="flex flex-col gap-3">
         <label htmlFor="live-address" className="text-sm font-medium text-fg">
           Store address

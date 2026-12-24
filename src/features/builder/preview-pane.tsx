@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Button, CheckIcon, Notice } from "@/components/ui";
 import type { PublicProduct, PublicStore, StoreSnapshot } from "@/contract";
-import { StorePreview } from "@/features/store-preview/store-preview";
+import { SelectablePreview } from "./selectable-preview";
 import type { DeviceChoice } from "./editor-workspace";
 
 export function PreviewPane({
@@ -15,6 +15,9 @@ export function PreviewPane({
   notice,
   onSeeResult,
   viewingBar,
+  selectedId,
+  onPick,
+  pane,
 }: {
   readonly className: string;
   // Null when the version on show cannot be previewed.
@@ -29,6 +32,11 @@ export function PreviewPane({
   readonly onSeeResult: () => void;
   // The bar of an earlier version, above the preview. Null while the draft is shown.
   readonly viewingBar: ReactNode;
+  // The block the editor is on, and the click on a block in the preview.
+  readonly selectedId: string | null;
+  readonly onPick: ((sectionId: string) => void) | undefined;
+  // Which pane a narrow screen shows: a hidden preview cannot scroll to the selection until it is shown.
+  readonly pane: string;
 }) {
   const dimmed = busy !== null;
   return (
@@ -64,7 +72,7 @@ export function PreviewPane({
             ) : null}
             {device === "phone" ? (
               <div className="mx-auto flex min-h-0 w-full max-w-[25rem] flex-1 flex-col overflow-hidden rounded-[2.25rem] border-[10px] border-ink bg-ink">
-                <StorePreview
+                <SelectablePreview
                   snapshot={snapshot}
                   store={store}
                   products={products}
@@ -72,11 +80,14 @@ export function PreviewPane({
                   fit="scroll"
                   label="Store preview. Use the arrow keys to scroll."
                   revealKey={revealKey}
+                  selectedId={selectedId}
+                  onPick={onPick}
+                  pane={pane}
                   className="min-h-0 flex-1"
                 />
               </div>
             ) : (
-              <StorePreview
+              <SelectablePreview
                 snapshot={snapshot}
                 store={store}
                 products={products}
@@ -84,6 +95,9 @@ export function PreviewPane({
                 fit="scroll"
                 label="Store preview. Use the arrow keys to scroll."
                 revealKey={revealKey}
+                selectedId={selectedId}
+                onPick={onPick}
+                pane={pane}
                 className="min-h-0 flex-1 rounded-card border border-border bg-surface"
               />
             )}

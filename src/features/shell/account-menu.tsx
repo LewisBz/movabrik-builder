@@ -5,6 +5,7 @@ import { Button, ButtonLink, UserIcon, useDisclosure } from "@/components/ui";
 import { ROUTES } from "@/config/routes";
 import { useSession } from "@/features/auth/session-provider";
 import { isSignedIn } from "@/features/auth/session-state";
+import { leaveOr } from "./leave-guard";
 
 // A disclosure with the account and sign out. Escape or a press outside closes it and returns focus to the trigger.
 export function AccountMenu({ storeName }: { readonly storeName: string }) {
@@ -51,7 +52,12 @@ export function AccountMenu({ storeName }: { readonly storeName: string }) {
           ) : null}
           {failed ? <p role="alert" className="text-sm text-danger-text">Sign out did not work. Try again.</p> : null}
           <div>
-            <Button variant="secondary" size="sm" onClick={() => void onSignOut()}>
+            <Button variant="secondary" size="sm" onClick={() =>
+                leaveOr(
+                  () => void onSignOut(),
+                  isDemo ? "A demo store cannot be opened again after signing out, so your unsaved changes are lost with it." : undefined,
+                )
+              }>
               Sign out
             </Button>
           </div>

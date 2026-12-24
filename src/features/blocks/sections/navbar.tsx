@@ -15,7 +15,7 @@ export function Navbar({ props, ctx }: BlockProps<NavbarProps>) {
     <header className="@container border-b border-(--store-divider) bg-(--store-background)">
       <div className={`flex items-center justify-between gap-4 ${GUTTER} py-4 @min-[34rem]:flex-wrap @min-[34rem]:items-baseline @min-[34rem]:gap-y-2`}>
         <Name
-          className="min-w-0 break-words @min-[34rem]:flex-[1_0_14rem]"
+          className="min-w-0 wrap-anywhere @min-[34rem]:flex-[1_0_14rem]"
           style={{ fontFamily: "var(--store-heading-font)", fontSize: "var(--store-size-h3)", lineHeight: 1.2 }}
         >
           {props.storeName}

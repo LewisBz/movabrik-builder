@@ -141,7 +141,8 @@ test.describe("versions and publishing", () => {
     await openDemoBuilder(page);
     await buildStore(page, PERFUME);
     await page.getByRole("tab", { name: "Assistant" }).focus();
-    await page.keyboard.press("ArrowRight");
+    // Sections and Design sit between Assistant and Versions, so three steps reach Versions.
+    for (let step = 0; step < 3; step += 1) await page.keyboard.press("ArrowRight");
     await expect(versionsTab(page)).toHaveAttribute("aria-selected", "true");
     // The panel itself is a tab stop (WAI-ARIA tabpanel), so Tab may land on it before the list.
     await page.keyboard.press("Tab");

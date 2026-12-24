@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* A screen with a bar at the bottom keeps the toasts above it. */
+@media (max-width: 63.99rem) {
+  :root:has([data-bottom-bar]) {
+    --toast-offset: 3.5rem;
+  }
+}
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-display: var(--font-bricolage-grotesque);

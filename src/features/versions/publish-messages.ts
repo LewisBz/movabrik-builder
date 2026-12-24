@@ -14,7 +14,12 @@ export function publishFailureMessage(result: PublishResult): string | null {
       return null;
     case "busy":
       return "Wait for the current change to finish, then publish again.";
+    case "invalid-fields":
+      return "Fix the highlighted fields first, then publish. Nothing was published.";
     case "save-failed":
+      if (result.error.code === "CONFLICT") {
+        return "A newer version was saved elsewhere, so nothing was published. Your edits are kept: open Save version to load the latest or save yours on top, then publish.";
+      }
       return `Your changes were not saved, so nothing was published. ${explain(result.error)}`;
     case "number-not-saved":
       return `Your WhatsApp number was not saved, so the store was not published. ${explain(result.error)}`;
