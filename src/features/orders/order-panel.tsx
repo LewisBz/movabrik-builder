@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Button, ButtonLink, IconButton, Money } from "@/components/ui";
+import { useEffect, useRef } from "react";
+import { ButtonLink, IconButton, Money } from "@/components/ui";
 import { UI_COPY } from "@/components/ui/copy";
 import { CloseIcon } from "@/components/ui/icons";
 import type { Order, Store, StorefrontGateway } from "@/contract";
 import { useGatewayQuery } from "@/features/gateway/hooks";
 import { buildMerchantMessage, buildWhatsappUrl } from "@/features/checkout/whatsapp-message";
-import { copyAddress } from "@/features/versions/copy-address";
 import { formatPercent } from "@/features/profit/profit-summary";
 import { customerPhone } from "@/features/phone/customer-phone";
 import { useCopy, useLanguage } from "@/i18n/language-context";
 import { LOCALES } from "@/i18n/language";
+import { CopyButton } from "./copy-button";
 import { formatOrderTime } from "./format";
+import { keepFocusOnScreen } from "./keep-focus-on-screen";
 import { lineProfit, orderMargin } from "./order-model";
 import { ProfitValue } from "./order-list";
 import { ORDER_PANEL_COPY } from "./order-panel-copy";
@@ -166,38 +167,5 @@ export function OrderPanel({ order, store, onClose }: OrderPanelProps) {
         </section>
       </div>
     </aside>
-  );
-}
-
-// Below the large screen the panel covers the whole page, so Tab must not wander into what it hides.
-function keepFocusOnScreen(event: KeyboardEvent<HTMLElement>) {
-  const panel = event.currentTarget;
-  if (event.key !== "Tab" || window.getComputedStyle(panel).position !== "fixed") return;
-  const stops = [...panel.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")];
-  const [first, last] = [stops[0], stops.at(-1)];
-  const active = document.activeElement;
-  // The heading takes the focus on opening and is not a tab stop, so going back from it wraps around too.
-  const leaving = event.shiftKey ? active === first || !stops.includes(active as HTMLElement) : active === last;
-  if (!leaving) return;
-  event.preventDefault();
-  (event.shiftKey ? last : first)?.focus();
-}
-
-function CopyButton({ label, text }: { readonly label: string; readonly text: string }) {
-  const texts = useCopy(ORDER_PANEL_COPY);
-  const [result, setResult] = useState<"idle" | "copied" | "failed">("idle");
-  async function copy() {
-    const ok = await copyAddress(text);
-    setResult(ok ? "copied" : "failed");
-  }
-  return (
-    <span className={result === "idle" ? "inline-flex items-center" : "inline-flex items-center gap-2"}>
-      <Button variant="secondary" size="sm" onClick={() => void copy()}>
-        {label}
-      </Button>
-      <span role="status" className="text-xs text-fg-muted">
-        {result === "copied" ? texts.copied : result === "failed" ? texts.copyBlocked : ""}
-      </span>
-    </span>
   );
 }

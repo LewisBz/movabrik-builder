@@ -16,7 +16,16 @@ export async function waitForHydration(page: Page): Promise<void> {
 
 // Same API as @playwright/test, with navigation that waits for hydration. Tests with JavaScript turned off set
 // hydrationWait to false, because nothing would ever hydrate.
-export const test = base.extend<{ page: Page; hydrationWait: boolean }>({
+export const test = base.extend<{ page: Page; hydrationWait: boolean; closeContexts: void }>({
+  // A context that a test opens on its own stays open until the browser closes. After some twenty of them each page is
+  // so slow that a later test fails for a reason of its own making, first of all on WebKit.
+  closeContexts: [
+    async ({ browser }, runTest) => {
+      await runTest();
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    },
+    { auto: true },
+  ],
   hydrationWait: [true, { option: true }],
   page: async ({ page, hydrationWait }, runTest) => {
     if (hydrationWait) {

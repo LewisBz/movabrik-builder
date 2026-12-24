@@ -59,12 +59,13 @@ export function LoginForm({ next }: { readonly next: string }) {
     busy.current = true;
     setPending(true);
     const result = await settle(() => gateway.signIn(checked.data));
-    busy.current = false;
-    setPending(false);
     if (!result.ok) {
+      busy.current = false;
+      setPending(false);
       setFailure(failureCopy(result.error, copy.login.wrong, language));
       return;
     }
+    // The button stays busy: on a slow phone the next page takes seconds, and a ready button would look like nothing happened.
     saveLanguage(language);
     await refresh();
     router.replace(next);
