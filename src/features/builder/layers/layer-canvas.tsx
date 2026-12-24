@@ -143,7 +143,7 @@ export function LayerCanvas({ frame, shown, tools, focusOnRef, version }: LayerC
       </p>
       <div className="absolute" style={{ left: area.left, top: area.top }}>
         {gesture === null ? null : <Guides columns={lines.columns} rows={lines.rows} />}
-        {moving ? <div className="absolute rounded-[3px] border-2 border-dashed border-ink bg-white/40 ring-2 ring-white" style={styleOf(boxOf(gesture.to, lines))} /> : null}
+        {moving ? <div className="absolute rounded-[3px] border-2 border-dashed border-ink ring-2 ring-white" style={styleOf(boxOf(gesture.to, lines))} /> : null}
         {frames.map(({ layer, depth, box }) => {
           const pressed = layer.id === layerId;
           return (

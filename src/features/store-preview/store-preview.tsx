@@ -9,7 +9,7 @@ import { RevealMarker } from "./reveal-marker";
 // The angle functions turn the ratio of two lengths into the plain number that scale() and zoom need.
 const FRAME_CSS = `
 @property --frame-width { syntax: "<length>"; inherits: true; initial-value: 390px; }
-.store-frame { container-type: inline-size; position: relative; overflow: hidden; }
+.store-frame { container-type: inline-size; position: relative; isolation: isolate; overflow: hidden; }
 .store-scroll { overflow: auto; overscroll-behavior: contain; }
 .store-canvas { --design-width: 390px; width: var(--design-width); }
 .store-canvas[data-device="tablet"] { --design-width: 768px; }

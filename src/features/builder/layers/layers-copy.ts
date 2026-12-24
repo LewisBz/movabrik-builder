@@ -27,7 +27,7 @@ export const LAYERS_COPY = defineCopy({
     sizeStep: (step: number, last: number) => `${step} of ${last}`,
     style: "Style",
     colour: "Colour",
-    colours: { text: "Text", muted: "Soft", accent: "Accent", primary: "Main", surface: "Surface", background: "Background" },
+    colours: { text: "Text", muted: "Soft", accent: "Accent", primary: "Brand", surface: "Card", background: "Page" },
     align: "Alignment",
     aligns: { start: "Left", center: "Centre", end: "Right" },
     form: "Form",
@@ -55,8 +55,6 @@ export const LAYERS_COPY = defineCopy({
     // The banner that can become layers.
     customize: "Customize this section",
     customizeHint: "Turns the banner into separate layers. You can move, resize and recolour each one.",
-    customized: "The banner is now made of layers",
-    customizedHint: "Click a text or the picture in the preview and drag it.",
   },
   es: {
     kinds: { title: "Título", text: "Texto", button: "Botón", badge: "Etiqueta", image: "Imagen", shape: "Figura" },
@@ -81,7 +79,7 @@ export const LAYERS_COPY = defineCopy({
     sizeStep: (step, last) => `${step} de ${last}`,
     style: "Estilo",
     colour: "Color",
-    colours: { text: "Texto", muted: "Suave", accent: "Acento", primary: "Principal", surface: "Superficie", background: "Fondo" },
+    colours: { text: "Texto", muted: "Suave", accent: "Acento", primary: "Marca", surface: "Tarjeta", background: "Fondo" },
     align: "Alineación",
     aligns: { start: "Izquierda", center: "Centro", end: "Derecha" },
     form: "Forma",
@@ -107,7 +105,5 @@ export const LAYERS_COPY = defineCopy({
     edit: "Editar",
     customize: "Personalizar esta sección",
     customizeHint: "Convierte el banner en capas separadas. Puedes mover, agrandar y cambiar el color de cada una.",
-    customized: "El banner ahora está hecho de capas",
-    customizedHint: "Haz clic en un texto o en la imagen de la vista previa y arrástralo.",
   },
 });

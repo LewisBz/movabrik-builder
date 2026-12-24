@@ -1,4 +1,5 @@
 import { Button, CopyIcon, IconButton, PencilIcon, TrashIcon } from "@/components/ui";
+import { cn } from "@/components/ui/cn";
 import { useCopy, useLanguage } from "@/i18n/language-context";
 import { layerName } from "./layer-names";
 import type { LayerTools } from "./layer-tools";
@@ -14,9 +15,13 @@ export function LayerBar({ tools }: { readonly tools: LayerTools }) {
     <div
       role="group"
       aria-label={copy.layers}
-      className="fixed bottom-[8.25rem] left-1/2 z-20 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-card border border-border bg-surface p-1 pl-3 shadow-float lg:hidden"
+      tabIndex={-1}
+      data-layer-bar
+      className="fixed bottom-[8.25rem] left-1/2 z-20 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-card border border-border bg-surface p-1 pl-3 shadow-float outline-none lg:hidden"
     >
-      <p className="max-w-40 min-w-0 truncate text-sm text-fg">{layer === undefined ? (tools.canPlace ? copy.tapOne : copy.layers) : layerName(layer, language)}</p>
+      <p className={cn("min-w-0 text-sm text-fg", layer === undefined ? "text-balance" : "max-w-40 truncate")}>
+        {layer === undefined ? (tools.canPlace ? copy.tapOne : copy.layers) : layerName(layer, language)}
+      </p>
       <Button variant="ghost" size="sm" className="shrink-0" onClick={tools.openSettings}>
         <PencilIcon className="size-4" aria-hidden="true" />
         {copy.edit}

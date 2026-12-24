@@ -142,7 +142,7 @@ function AddLayer({ tools, full }: { readonly tools: LayerTools; readonly full: 
   const copy = useCopy(LAYERS_COPY);
   return (
     <Group label={copy.add}>
-      <div role="group" aria-label={copy.add} className="grid grid-cols-3 gap-2">
+      <div role="group" aria-label={copy.add} className="grid grid-cols-[repeat(auto-fit,minmax(6.25rem,1fr))] gap-2">
         {NEW_LAYERS.map((what) => (
           <Button key={what} variant="secondary" size="sm" className="px-2" disabled={full || tools.locked} onClick={() => tools.add(what)}>
             <PlusIcon className="size-4" aria-hidden="true" />

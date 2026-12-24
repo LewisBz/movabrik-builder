@@ -460,14 +460,17 @@ export function EditorWorkspace({
 
   // Turns a banner into layers.
   function customize(id: string) {
-    const text = LAYERS_COPY[language];
     const result = edit((current) => customizeSection(current, id, productIds, language));
     if (!result.ok) {
       showToast({ tone: "danger", title: MANUAL_EDITS_COPY[language].notAllowed, description: result.reason });
       return;
     }
     dropDrafts(`${id}.`);
-    showToast({ tone: "success", title: text.customized, description: text.customizedHint });
+    // On a phone the store is shown as on a phone, where layers cannot be moved, and the panel covers it.
+    if (window.matchMedia?.(NARROW_QUERY).matches !== true) return;
+    if (session.device === "phone") session.onDeviceChange("tablet");
+    session.onPaneChange("preview");
+    window.requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-layer-bar]")?.focus());
   }
 
   // Store name changed in Store settings: offer to use it in the Navbar, as a normal edit.

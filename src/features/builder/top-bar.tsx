@@ -110,8 +110,8 @@ export function TopBar({
               className={segment(device === item.value)}
             >
               <DeviceIcon className="size-4" />
-              {/* Five buttons do not fit on the narrowest phones with their names. */}
-              <span className="max-sm:sr-only">{item.label}</span>
+              {/* With their names they do not fit on a phone, nor beside the other buttons of a small computer. */}
+              <span className="max-sm:sr-only lg:max-xl:sr-only">{item.label}</span>
             </button>
           );
         })}
