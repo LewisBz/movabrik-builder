@@ -153,8 +153,8 @@ describe("summarize", () => {
     const summary = summarize(catalogue);
     expect(summary.count).toBe(7);
     expect(summary.attention).toBe(4);
-    // Five priced products: their margins, averaged plainly. Unpriced ones are left out.
-    const expected = (55_200 / 147_200 + -6_000 / 90_000 + 0 + 38_400 / 102_400 + 42_600 / 113_600) / 5;
+    // Five priced products: total profit over total price. Unpriced ones are left out.
+    const expected = (55_200 - 6_000 + 0 + 38_400 + 42_600) / (147_200 + 90_000 + 124_000 + 102_400 + 113_600);
     expect(summary.averageMargin).toBeCloseTo(expected, 10);
   });
 

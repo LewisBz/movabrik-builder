@@ -14,7 +14,7 @@ export interface ProfitLine {
 
 export interface ProfitSummary {
   readonly lines: readonly ProfitLine[];
-  // Plain average of the line margins. Null when no product in the store has a price.
+  // Total profit over total price of the priced products. Null when no product in the store has a price.
   readonly averageMargin: number | null;
 }
 
@@ -44,8 +44,10 @@ export function profitSummary(products: readonly Pick<Product, "id" | "title" | 
       margin: marginRatio(product.price, product.cost),
     }));
   if (lines.length === 0) return { lines, averageMargin: null };
-  const total = lines.reduce((sum, line) => sum + line.margin, 0);
-  return { lines, averageMargin: total / lines.length };
+  // Total profit over total price, so one near-zero price cannot drag the average far below zero.
+  const totalProfit = lines.reduce((sum, line) => sum + line.profit, 0);
+  const totalPrice = lines.reduce((sum, line) => sum + line.price, 0);
+  return { lines, averageMargin: totalProfit / totalPrice };
 }
 
 // A price far below its cost gives a margin of millions of percent, which says nothing and fits nowhere.

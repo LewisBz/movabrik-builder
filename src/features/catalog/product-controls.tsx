@@ -95,6 +95,7 @@ function Help({ published }: { readonly published: boolean }) {
       {open ? (
         <div id={panelId} className="absolute right-0 z-20 mt-2 flex w-72 flex-col gap-3 rounded-card border border-border bg-surface p-4 text-sm text-fg-muted shadow-float">
           <p>Margin is the part of each price you keep after the supplier cost: (price − cost) ÷ price.</p>
+          <p>Average margin is the total profit divided by the total price of the priced products.</p>
           <p>Prices are not part of versions, so restoring a version keeps the current prices.</p>
           {published ? <p>Your store is published, so a new price shows on it as soon as it is saved.</p> : null}
         </div>

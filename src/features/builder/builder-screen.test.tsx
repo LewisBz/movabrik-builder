@@ -104,6 +104,7 @@ describe("first use and sending", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(1 + 3 + 1);
     expect(within(table).getByRole("columnheader", { name: "Margin" })).toBeInTheDocument();
     expect(within(table).getByRole("rowheader", { name: "Average margin" })).toBeInTheDocument();
+    expect(within(card).getByText("Average margin is total profit divided by total price.")).toBeInTheDocument();
     expect(within(table).getAllByText("37.5%").length).toBeGreaterThan(0);
 
     expect(screen.getByRole("button", { name: "Apply changes" })).toBeInTheDocument();

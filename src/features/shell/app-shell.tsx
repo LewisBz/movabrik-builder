@@ -53,7 +53,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
           <Link href={ROUTES.builder} className="shrink-0" aria-label="Movabrik Builder, go to the builder">
             <Logo className="text-base max-sm:[&>span]:hidden" />
           </Link>
-          <p className="hidden max-w-48 min-w-0 truncate text-sm font-medium text-fg-muted md:block" title={store.name}>
+          <p className="hidden max-w-48 min-w-0 truncate text-sm font-medium text-fg-muted lg:block" title={store.name}>
             {store.name}
           </p>
           <nav aria-label="Main" className="min-w-0">

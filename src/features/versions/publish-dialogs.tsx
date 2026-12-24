@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Button, ButtonLink, Dialog, ExternalLinkIcon, Input } from "@/components/ui";
 import { copyAddress, whatsappShareUrl } from "./copy-address";
 import { WhatsappField } from "./whatsapp-field";
-import { normaliseWhatsapp, splitWhatsapp, type WhatsappCountryCode } from "./whatsapp";
+import { normaliseWhatsapp, splitWhatsapp, type WhatsappCountryCode } from "@/features/phone/whatsapp";
 
 // Each dialog returns an error message to show, or null when it has finished and may close.
 export type DialogAnswer = Promise<string | null>;
