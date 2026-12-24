@@ -83,6 +83,100 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("loading", () => {
+  it("reads the store, its versions and its products once each", async () => {
+    const harness = await demoHarness();
+    const reads = {
+      store: vi.spyOn(harness.gateway, "getMyStore"),
+      versions: vi.spyOn(harness.gateway, "listRevisions"),
+      products: vi.spyOn(harness.gateway, "listProducts"),
+    };
+    await renderWorkspace(harness);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(Object.entries(reads).map(([name, spy]) => [name, spy.mock.calls.length])).toEqual([
+      ["store", 1],
+      ["versions", 1],
+      ["products", 1],
+    ]);
+  });
+});
+
+describe("leaving while a store is being built", () => {
+  // The dashboard keeps the store provider while the pages under it change.
+  const at = (harness: Harness, page: "builder" | "orders") => (
+    <GatewayProvider gateway={harness.gateway}>
+      <CurrentStoreProvider>
+        <ToastProvider>{page === "builder" ? <Signed /> : <p>Orders page</p>}</ToastProvider>
+      </CurrentStoreProvider>
+    </GatewayProvider>
+  );
+
+  // Builds wait until the test lets them go on, so it can leave the page in between.
+  function holdBuilds(harness: Harness) {
+    const build = harness.gateway.generateStore.bind(harness.gateway);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const spy = vi.spyOn(harness.gateway, "generateStore").mockImplementation(async (input) => {
+      await held;
+      return build(input);
+    });
+    return { release: () => act(async () => release()), spy };
+  }
+
+  it("still shows the build on coming back, does not start another, and ends with its result", async () => {
+    const harness = await demoHarness();
+    const { release, spy } = holdBuilds(harness);
+    const { rerender } = render(at(harness, "builder"));
+    await screen.findByLabelText("Describe your store");
+    await buildWith(PERFUME_REQUEST);
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect((await screen.findAllByText("Building your store")).length).toBeGreaterThan(0);
+
+    rerender(at(harness, "orders"));
+    expect(screen.getByText("Orders page")).toBeInTheDocument();
+    rerender(at(harness, "builder"));
+    expect((await screen.findAllByText("Building your store")).length).toBeGreaterThan(0);
+
+    await release();
+    const heading = await screen.findByRole("heading", { level: 2, name: "Last change" }, { timeout: 5000 });
+    expect(within(heading.closest("section") as HTMLElement).getByText(`“${PERFUME_REQUEST}”`)).toBeInTheDocument();
+    expect(screen.queryByText("Updated to the latest version of your store")).not.toBeInTheDocument();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("says how the build ended when the user is on another page", async () => {
+    const harness = await demoHarness();
+    const { release } = holdBuilds(harness);
+    const { rerender } = render(at(harness, "builder"));
+    await screen.findByLabelText("Describe your store");
+    await buildWith(PERFUME_REQUEST);
+    rerender(at(harness, "orders"));
+    await release();
+    expect(await screen.findByText("Your new store is ready")).toBeInTheDocument();
+
+    rerender(at(harness, "builder"));
+    expect(await screen.findByLabelText("Describe your store")).toHaveValue("");
+    expect(screen.queryByText("Building your store")).not.toBeInTheDocument();
+  });
+
+  it("keeps the request and says so when the build fails on another page", async () => {
+    const harness = await demoHarness();
+    harness.failures.generateStore = { code: "AI_UNAVAILABLE" };
+    const { release } = holdBuilds(harness);
+    const { rerender } = render(at(harness, "builder"));
+    await screen.findByLabelText("Describe your store");
+    await buildWith(PERFUME_REQUEST);
+    rerender(at(harness, "orders"));
+    await release();
+    expect(await screen.findByText("Your store could not be built")).toBeInTheDocument();
+
+    rerender(at(harness, "builder"));
+    expect(await screen.findByLabelText("Describe your store")).toHaveValue(PERFUME_REQUEST);
+  });
+});
+
 describe("first use and sending", () => {
   it("shows the draft as saved, with the first-use button and what the assistant chooses from", async () => {
     await renderWorkspace(await demoHarness());
@@ -154,7 +248,7 @@ describe("states of a build", () => {
     await renderWorkspace(await demoHarness(300));
     await buildWith(PERFUME_REQUEST);
 
-    expect(await screen.findByText(/Working for/)).toBeInTheDocument();
+    expect(await screen.findByText("Building your store")).toBeInTheDocument();
     expect(screen.getByText("Your text is kept while we build.")).toBeInTheDocument();
     expect(requestBox()).toBeDisabled();
     // While loading, the button also carries the spinner's "Loading" label.

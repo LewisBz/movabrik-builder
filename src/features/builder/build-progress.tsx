@@ -4,18 +4,23 @@ import { useEffect, useState } from "react";
 
 // What the page knows while a build runs: that it started, and how long it has taken. It does not claim
 // to know which step the assistant is on, so the steps below are described as a plan, not as progress.
-export function BuildTimer() {
-  const [seconds, setSeconds] = useState(0);
+export function BuildTimer({ startedAt }: { readonly startedAt?: number | undefined }) {
+  // A build found on coming back has been running since `startedAt`; a new one starts now.
+  const [started] = useState(() => startedAt ?? Date.now());
+  const [seconds, setSeconds] = useState(() => Math.floor((Date.now() - started) / 1000));
 
   useEffect(() => {
-    const started = Date.now();
     const id = window.setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [started]);
 
+  // Only the start is announced: a screen reader would otherwise read out every second.
   return (
-    <p role="status" className="text-sm text-fg-muted">
-      Working for <span className="tabular-nums">{seconds}</span> s
+    <p className="text-sm text-fg-muted">
+      <span role="status">Building your store</span>
+      <span aria-hidden="true">
+        {" "}for <span className="tabular-nums">{seconds}</span> s
+      </span>
     </p>
   );
 }

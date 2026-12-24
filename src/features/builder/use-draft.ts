@@ -23,7 +23,9 @@ export interface DraftView {
 // The only source of the draft: the pointer of the store, resolved against the versions read from the gateway.
 export function useDraft(store: Store, initial: History & { readonly revisionId: string }): DraftView {
   const key = `history:${store.id}:${store.draftRevId}:${store.publishedRevId ?? "none"}`;
-  const query = useGatewayQuery(key, (client: StorefrontGateway) => loadHistory(client, store.id));
+  // The editor has just loaded this history, unless the pointer moved in the meantime.
+  const known: History | undefined = initial.revisionId === store.draftRevId ? initial : undefined;
+  const query = useGatewayQuery(key, (client: StorefrontGateway) => loadHistory(client, store.id), known);
   // While the next answer loads, the previous one stays.
   const [history, setHistory] = useState<History>(initial);
   if (query.data !== undefined && query.data !== history) setHistory(query.data);

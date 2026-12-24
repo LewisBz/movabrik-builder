@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Store } from "@/contract";
+import type { Store, StorefrontGateway } from "@/contract";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import { useGatewayQuery } from "@/features/gateway/hooks";
 import { useCurrentStore } from "@/features/shell/current-store";
@@ -27,7 +27,7 @@ function startingDevice(): DeviceChoice {
 // Loads the editor once, and owns what outlives a change of draft: the typed request, the session history and
 // the view choices. A newer draft is taken in by the editor itself, so nothing here is mounted again.
 export function BuilderWorkspace({ store }: { readonly store: Store }) {
-  const query = useGatewayQuery(`workspace:${store.id}`, loadWorkspace);
+  const query = useGatewayQuery(`workspace:${store.id}`, (client: StorefrontGateway) => loadWorkspace(client, store));
   const [prompt, setPrompt] = useState(() => readPromptDraft(store.id));
   const [history, setHistory] = useState<readonly string[]>([]);
   // A narrow screen starts on the phone layout, so the store is readable without zooming it down.

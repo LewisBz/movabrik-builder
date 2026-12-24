@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import {
   toPublicProduct,
   validateSnapshot,
+  type GenerationResult,
   type Result,
   type Store,
   type StoreRevision,
@@ -14,6 +15,7 @@ import { ConfirmDialog, TabPanel, Tabs, useToast } from "@/components/ui";
 import { BLOCK_REGISTRY } from "@/features/blocks/block-registry";
 import { describeError } from "@/config/errors";
 import { useGatewayAction } from "@/features/gateway/hooks";
+import { useGateway } from "@/features/gateway/gateway-context";
 import { dropMissingProducts } from "@/features/blocks/stored-snapshot";
 import { useCurrentStore } from "@/features/shell/current-store";
 import { PublishControl, type StoreSettingsChanges } from "@/features/versions/publish-control";
@@ -34,6 +36,8 @@ import { RecoveryDialog } from "./recovery-dialog";
 import { EditorNav, type EditorView } from "./editor-nav";
 import { fieldKey, removeListDrafts, type InvalidDraft } from "./field-rules";
 import { toPublicStore, type Workspace } from "./load-draft";
+import { writePromptDraft } from "./prompt-draft";
+import { runningBuild, startBuild } from "./running-build";
 import { useDraft } from "./use-draft";
 import { AssistantPanel } from "./assistant-panel";
 import { PreviewPane } from "./preview-pane";
@@ -82,7 +86,15 @@ export function EditorWorkspace({
   readonly session: WorkspaceSession;
 }) {
   const toast = useToast();
-  const [editor, dispatch] = useReducer(editorReducer, workspace, (loaded) => createEditorState(loaded));
+  const gateway = useGateway();
+  const [editor, dispatch] = useReducer(editorReducer, workspace, (loaded) => {
+    const fresh = createEditorState(loaded);
+    // A build started before the user left this page is still running: the editor comes back to it.
+    const running = runningBuild(gateway, store.id);
+    return running === undefined
+      ? fresh
+      : { ...fresh, operation: { kind: "generating" as const, prompt: running.prompt, startedAt: running.startedAt } };
+  });
   const [leftTab, setLeftTab] = useState<LeftTab>("assistant");
   const alive = useRef(true);
   const inFlight = useRef(false);
@@ -183,29 +195,49 @@ export function EditorWorkspace({
   const viewing = editor.viewing?.revisionId === draft.revisionId ? null : editor.viewing;
   const onBuilt = session.onBuilt;
 
-  // The reducer decides when a build starts; this effect only performs the request. A second start while one is
-  // running is ignored, and nothing is written once the page has been left.
+  const { onNotice } = session;
+  const showToast = toast.show;
+
+  // The reducer decides when a build starts; this effect performs the request, or follows the one that is already
+  // running for this store. A second start while one is running is ignored.
   useEffect(() => {
     if (operation.kind !== "generating" || inFlight.current) return;
     inFlight.current = true;
     const { prompt } = operation;
     const productIds = products.map((product) => product.id);
 
-    let accepted = false;
-    void change(async (client) => {
-      const result = await client.generateStore({ storeId: store.id, prompt, baseRevId: baseRevisionId });
-      if (!result.ok) return result;
-      // The gateway already checked the snapshot; the page checks it again before it is shown.
-      const checked = validateSnapshot(result.data.revision.snapshot, productIds);
-      if (checked.ok) {
-        accepted = true;
-        ownMoves.current.add(result.data.revision.id);
-        remember({ ...result.data.revision, snapshot: checked.data });
-      }
-      return result;
-    }).then((result) => {
+    const build =
+      runningBuild(gateway, store.id) ??
+      startBuild(gateway, store.id, prompt, async (onWritten) => {
+        let accepted = false;
+        const result = await change(async (client) => {
+          const answer = await client.generateStore({ storeId: store.id, prompt, baseRevId: baseRevisionId });
+          if (!answer.ok) return answer;
+          // The gateway already checked the snapshot; the page checks it again before it is shown.
+          const checked = validateSnapshot(answer.data.revision.snapshot, productIds);
+          if (checked.ok) {
+            accepted = true;
+            onWritten({ ...answer.data.revision, snapshot: checked.data });
+          }
+          return answer;
+        });
+        return { result, accepted };
+      });
+    const me = Symbol("editor");
+    build.follower = me;
+
+    void build.written.then((revision) => {
+      if (revision === null) return;
+      ownMoves.current.add(revision.id);
+      remember(revision);
+    });
+    void build.done.then(({ result, accepted }) => {
       inFlight.current = false;
-      if (!alive.current) return;
+      if (!alive.current) {
+        // The user is on another page, and no other editor took over: say how it ended there.
+        if (build.follower === me) announceAway(result, accepted);
+        return;
+      }
       if (!result.ok) {
         dispatch({ type: "build-failed", prompt, failure: { kind: "gateway", error: result.error }, now: Date.now() });
         return;
@@ -220,10 +252,16 @@ export function EditorWorkspace({
       dispatch({ type: "build-succeeded", prompt, revisionId: revision.id, summary: revision.diffSummary, usedFallback });
       onBuilt({ prompt, usedFallback, summary: revision.diffSummary });
     });
-  }, [operation, baseRevisionId, change, store.id, products, remember, onBuilt]);
 
-  const { onNotice } = session;
-  const showToast = toast.show;
+    function announceAway(result: Result<GenerationResult>, accepted: boolean) {
+      if (!result.ok || !accepted) {
+        showToast({ tone: "danger", title: "Your store could not be built", description: "Your request is still in the builder. Try again from there." });
+        return;
+      }
+      if (!result.data.usedFallback) writePromptDraft(store.id, "");
+      showToast({ tone: "success", title: "Your new store is ready", description: "Open the builder to see it in the preview." });
+    }
+  }, [operation, baseRevisionId, change, gateway, store.id, products, remember, onBuilt, showToast]);
 
   // The draft moved in another tab, or while this page was away: the screen already shows it, so say so.
   const announced = useRef(draft.revisionId);

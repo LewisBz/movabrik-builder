@@ -173,7 +173,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
             hasBuilt ? (
               <div className="flex items-center gap-3">
                 {send}
-                {generating ? <BuildTimer /> : null}
+                {operation.kind === "generating" ? <BuildTimer startedAt={operation.startedAt} /> : null}
               </div>
             ) : undefined
           }
@@ -195,7 +195,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         {hasBuilt ? null : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {send}
-            {generating ? <BuildTimer /> : <p className="text-sm text-fg-subtle">Ctrl + Enter or Cmd + Enter sends.</p>}
+            {operation.kind === "generating" ? <BuildTimer startedAt={operation.startedAt} /> : <p className="text-sm text-fg-subtle">Ctrl + Enter or Cmd + Enter sends.</p>}
           </div>
         )}
       </div>
