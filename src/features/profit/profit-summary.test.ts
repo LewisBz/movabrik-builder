@@ -78,3 +78,12 @@ describe("formatting", () => {
     expect(formatPercent(-0.2)).toBe("-20.0%");
   });
 });
+
+describe("average margin weighs by price", () => {
+  it("is total profit over total price, so a near-zero price does not dominate", () => {
+    const summary = profitSummary([product("a", 100, 200), product("b", 1_000, 1)]);
+    // Profit 100 + (1 - 1000) = -899 over a price of 201. The mean of the margins would be about -499.
+    expect(summary.averageMargin).toBeCloseTo(-899 / 201, 10);
+    expect(formatPercent(summary.averageMargin ?? 0)).toBe("-447.3%");
+  });
+});

@@ -19,7 +19,9 @@ export function safeNextPath(raw: string | null | undefined, fallback: string = 
 
   const url = new URL(decoded, BASE);
   if (url.origin !== BASE) return fallback;
-  return `${url.pathname}${url.search}${url.hash}`;
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  // Resolving "/.//host" leaves "//host", which a browser reads as another site. So the result is checked too.
+  return new URL(path, BASE).origin === BASE ? path : fallback;
 }
 
 // Sign-in link that returns the visitor to the path they asked for, after the safety rule above.

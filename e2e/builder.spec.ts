@@ -257,6 +257,7 @@ test.describe("builder", () => {
 
 test("the demo notice says what creating an account does", async ({ page }) => {
   await openDemoBuilder(page);
+  await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByText("Creating an account starts a new store; this one stays here.")).toBeVisible();
 });
 

@@ -40,7 +40,7 @@ export function AccountMenu({ storeName }: { readonly storeName: string }) {
         <div id={panelId} className="absolute right-0 z-20 mt-2 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-4 rounded-card border border-border bg-surface p-4 shadow-float">
           <p className="text-sm font-medium break-words text-fg md:hidden">{storeName}</p>
           <p className="text-sm text-fg-muted">
-            {isDemo ? "Demo account, kept in this browser." : <>Signed in as <span className="break-all font-medium text-fg">{state.session.email}</span></>}
+            {isDemo ? "Demo account. Only this browser can open it." : <>Signed in as <span className="break-all font-medium text-fg">{state.session.email}</span></>}
           </p>
           {isDemo ? (
             <div className="flex flex-col items-start gap-2">

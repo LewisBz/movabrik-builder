@@ -2,6 +2,8 @@ import type { Palette } from "@/contract";
 import { contrastRatio, isDarkColour, mix, normalizeHex, type Hex } from "./color";
 
 export const TEXT_CONTRAST = 4.5;
+// Muted text is mixed down to the faintest tone that passes. Aiming above the limit leaves room for a fade or a rounding.
+export const MUTED_CONTRAST = 5;
 export const CONTROL_CONTRAST = 3;
 
 const WHITE = "#FFFFFF";
@@ -72,7 +74,7 @@ export function deriveColours(palette: Pick<Palette, "background" | "text" | "pr
     background: normalizeHex(background),
     surface,
     text: normalizeHex(text),
-    textMuted: mostSubtle(text, background, onBoth(TEXT_CONTRAST)),
+    textMuted: mostSubtle(text, background, onBoth(MUTED_CONTRAST)),
     border: mostSubtle(text, background, onBoth(CONTROL_CONTRAST)),
     divider: mix(background, text, DIVIDER_SHARE),
     primary: normalizeHex(primary),

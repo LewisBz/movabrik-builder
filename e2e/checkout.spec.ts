@@ -253,6 +253,7 @@ test.describe("cart and cash-on-delivery order", () => {
       await page.getByRole("button", { name: /Cart, 1 item/ }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
       // Colours read while the dialog fades in are not the colours of the cart.
+      await expect(page.getByRole("dialog")).toHaveCSS("opacity", "1");
       await page.getByRole("dialog").evaluate((dialog) => Promise.all(dialog.getAnimations({ subtree: true }).map((animation) => animation.finished)));
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);

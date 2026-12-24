@@ -1,7 +1,7 @@
 "use client";
 
 import { Input, Select } from "@/components/ui";
-import { WHATSAPP_COUNTRIES, type WhatsappCountryCode } from "./whatsapp";
+import { WHATSAPP_COUNTRIES, type WhatsappCountryCode } from "@/features/phone/whatsapp";
 
 // The country code and the national number, as one control. The number is validated by the caller.
 export function WhatsappField({

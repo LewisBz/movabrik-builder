@@ -22,6 +22,7 @@ export interface CheckoutCopy {
   readonly subtotal: string;
   readonly payWhenReceived: string;
   readonly details: string;
+  readonly dataUse: (store: string) => string;
   readonly fields: { readonly name: string; readonly phone: string; readonly address: string; readonly city: string; readonly notes: string };
   readonly optional: string;
   readonly fieldError: (error: FieldError, max: number, min: number) => string;
@@ -67,6 +68,7 @@ export const CHECKOUT_COPY = {
     subtotal: "Subtotal",
     payWhenReceived: "Pay in cash when you receive your order.",
     details: "Your details",
+    dataUse: (store) => `${store} receives these details to deliver your order.`,
     fields: { name: "Full name", phone: "Phone number", address: "Address", city: "City", notes: "Notes" },
     optional: "optional",
     fieldError: (error, max, min) => {
@@ -119,6 +121,7 @@ export const CHECKOUT_COPY = {
     subtotal: "Subtotal",
     payWhenReceived: "Paga en efectivo cuando recibas tu pedido.",
     details: "Tus datos",
+    dataUse: (store) => `${store} recibe estos datos para entregar tu pedido.`,
     fields: { name: "Nombre completo", phone: "Número de teléfono", address: "Dirección", city: "Ciudad", notes: "Notas" },
     optional: "opcional",
     fieldError: (error, max, min) => {

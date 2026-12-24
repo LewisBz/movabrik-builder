@@ -31,6 +31,12 @@ describe("safeNextPath", () => {
     "/\n/evil.com",
     "/%09/evil.com",
     "/%E0%A4%A",
+    "/.//evil.com",
+    "/..//evil.com",
+    "/a/..//evil.com",
+    "/%2e//evil.com",
+    "/.%2f/evil.com",
+    "/./%2Fevil.com",
   ])("refuses %j and uses the fallback", (raw) => {
     expect(safeNextPath(raw, "/login")).toBe("/login");
   });

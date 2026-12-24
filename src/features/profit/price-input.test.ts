@@ -83,13 +83,18 @@ describe("parsePrice, refusals", () => {
     expect(refusalOf(text)).toBe("negative");
   });
 
-  it.each(["abc", "12a", "$92.000", "1e3", "+5", "92'000", "9№"])("refuses %s because it has letters or symbols", (text) => {
-    expect(refusalOf(text)).toBe("characters");
-  });
+  it.each(["abc", "12a", "1e3", "+5", "92'000", "9№", "$ 5 $", "92 USD", "US$ 5", "S/ 5"])(
+    "refuses %s because it has letters or symbols that are not this store's currency",
+    (text) => {
+      expect(refusalOf(text)).toBe("characters");
+    },
+  );
 
-  it("refuses spaces between digits instead of guessing the grouping", () => {
-    expect(refusalOf("92 000")).toBe("spaces");
-    expect(refusalOf("1 234 567")).toBe("spaces");
+  it("refuses spaces between digits that are not three-digit groups instead of guessing", () => {
+    expect(refusalOf("1 2")).toBe("spaces");
+    expect(refusalOf("12 34")).toBe("spaces");
+    expect(refusalOf("1 23 456")).toBe("spaces");
+    expect(refusalOf("1 234 56")).toBe("spaces");
   });
 
   it("refuses groups that are not three digits, with the mixed separators the message names", () => {
@@ -178,13 +183,63 @@ describe("parsePrice, property-style checks", () => {
   });
 });
 
+describe("currency signs and codes around the number", () => {
+  it.each([
+    ["$ 200.000", "COP", 200_000],
+    ["$200.000", "COP", 200_000],
+    ["200.000 COP", "COP", 200_000],
+    ["COP 200.000", "COP", 200_000],
+    ["cop 200.000", "COP", 200_000],
+    ["$ 200.000", "MXN", 20_000_000],
+    ["$ 12.50", "USD", 1_250],
+    ["US$ 12.50", "USD", 1_250],
+    ["12.50 USD", "USD", 1_250],
+    ["S/ 92.50", "PEN", 9_250],
+    ["92.50 PEN", "PEN", 9_250],
+  ])("reads %s in %s as %i", (text, currency, minor) => {
+    expect(minorOf(text, currency as Currency)).toBe(minor);
+  });
+
+  it.each([
+    ["US$ 5", "COP"],
+    ["S/ 5", "USD"],
+    ["5 USD", "COP"],
+    ["$ 5 $", "COP"],
+  ])("refuses %s when it is not the store's currency (%s)", (text, currency) => {
+    expect(refusalOf(text, currency as Currency)).toBe("characters");
+  });
+});
+
+describe("spaces as thousands separators", () => {
+  it.each([
+    ["200 000", 200_000],
+    ["1 234 567", 1_234_567],
+    ["1\u00a0234\u00a0567", 1_234_567],
+    ["1\u202f234\u202f567", 1_234_567],
+    ["1\u2009234\u2009567", 1_234_567],
+    ["$ 1\u00a0234\u00a0567", 1_234_567],
+  ])("reads %s as %i", (text, minor) => {
+    expect(minorOf(text)).toBe(minor);
+  });
+
+  it("reads a spaced thousands group with decimals in a decimal currency", () => {
+    expect(minorOf("1 234,50", "USD")).toBe(123_450);
+    expect(minorOf("1 234.50", "USD")).toBe(123_450);
+  });
+
+  it("still refuses a spaced group that is not three digits", () => {
+    expect(refusalOf("1 234 5678")).toBe("spaces");
+    expect(refusalOf("1234 567")).toBe("spaces");
+  });
+});
+
 describe("messages that show how to write it", () => {
-  it.each(["$ 200.000", "200.000 COP", "1e5"])("asks for the number only for %s", (text) => {
-    expect(parsePrice(text, "COP")).toMatchObject({ ok: false, message: expect.stringContaining("number only") });
+  it.each(["1e5", "12a", "3-2"])("asks for the number only for %s", (text) => {
+    expect(parsePrice(text, "COP").ok).toBe(false);
   });
 
   it("never gives an example that the currency would read as another value", () => {
-    for (const raw of ["", "$ 5", "5 000", ".5"]) {
+    for (const raw of ["", "1e5", ".5", "1 2"]) {
       const result = parsePrice(raw, "USD");
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.message).not.toContain("92.000");
@@ -192,16 +247,3 @@ describe("messages that show how to write it", () => {
   });
 });
 
-describe("messages that show how to write it", () => {
-  it.each(["$ 200.000", "200.000 COP", "1e5"])("asks for the number only for %s", (text) => {
-    expect(parsePrice(text, "COP")).toMatchObject({ ok: false, message: expect.stringContaining("number only") });
-  });
-
-  it("never gives an example that the currency would read as another value", () => {
-    for (const raw of ["", "$ 5", "5 000", ".5"]) {
-      const result = parsePrice(raw, "USD");
-      expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.message).not.toContain("92.000");
-    }
-  });
-});

@@ -1,5 +1,8 @@
 import type { GatewayOperation, Result, StorefrontGateway } from "@/contract";
 
+// Amplify ends a request after 60 seconds, so an answer that takes longer will not come.
+export const HTTP_TIMEOUT_MS = 65_000;
+
 export type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
 // Browser code: the real source. Each operation is one POST to this app's server, which holds the session cookie.
@@ -13,6 +16,7 @@ export function createHttpGateway(send: Fetcher = (url, init) => fetch(url, init
         body: JSON.stringify({ input }),
         credentials: "same-origin",
         cache: "no-store",
+        signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
       });
     } catch {
       return { ok: false, error: { code: "NETWORK" } };

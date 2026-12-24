@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { MOCK_STORAGE_KEY } from "@/mocks/fixtures";
+import { MOCK_STORAGE_KEY } from "@/mocks/storage-key";
 
 // Calls `onChange` when the data may have changed without this page doing it: another tab wrote the
 // simulated source, or the page came back to the front after being hidden.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BODY_FONTS, HEADING_FONTS, PALETTES, RADII, SCALES, type Theme } from "@/contract";
 import { contrastRatio } from "./color";
-import { CONTROL_CONTRAST, TEXT_CONTRAST } from "./derive";
+import { CONTROL_CONTRAST, MUTED_CONTRAST, TEXT_CONTRAST } from "./derive";
 import { FONT_STACKS } from "./font-stacks";
 import { themeToStyle, type StoreStyle } from "./theme-style";
 
@@ -36,6 +36,11 @@ describe.each(cases)("palette $id", ({ style }) => {
   ])("%s reaches 4.5:1 on the background and on the surface", (_, name) => {
     expect(contrastRatio(colour(style, name), background)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
     expect(contrastRatio(colour(style, name), surface)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+  });
+
+  it("keeps muted text clear of the limit, on the background and on the surface", () => {
+    expect(contrastRatio(colour(style, "text-muted"), background)).toBeGreaterThanOrEqual(MUTED_CONTRAST);
+    expect(contrastRatio(colour(style, "text-muted"), surface)).toBeGreaterThanOrEqual(MUTED_CONTRAST);
   });
 
   it("gives on-primary 4.5:1 on the primary colour", () => {

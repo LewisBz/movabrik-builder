@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Button, ConfirmDialog, EmptyState, ErrorState, Skeleton, useToast } from "@/components/ui";
+import { Button, ConfirmDialog, EmptyState, ErrorState, Notice, Skeleton, useToast } from "@/components/ui";
 import type { Product, Store, StorefrontGateway } from "@/contract";
 import { describeError } from "@/config/errors";
 import { useCurrentStore } from "@/features/shell/current-store";
@@ -50,7 +50,10 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
     return () => window.removeEventListener("popstate", onHistoryMove);
   }, []);
 
-  const base = query.data ?? NO_PRODUCTS;
+  // A later read that fails, as one does over a poor connection, leaves the list the merchant was working on.
+  const [kept, setKept] = useState(query.data);
+  if (query.data !== undefined && query.data !== kept) setKept(query.data);
+  const base = query.data ?? kept ?? NO_PRODUCTS;
   const published = store.publishedRevId !== null;
 
   const titleOf = (productId: string) => base.find((product) => product.id === productId)?.title ?? "A product";
@@ -184,7 +187,7 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
     );
   }
 
-  if (query.status === "error") {
+  if (query.status === "error" && kept === undefined) {
     return (
       <section aria-labelledby="products-title" className="flex flex-col gap-6">
         <PageTitle />
@@ -215,6 +218,19 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
         ) : null}
       </div>
       {rows.length > 0 && !narrow ? <ImportStatus {...importProps} /> : null}
+      {query.error !== undefined ? (
+        <Notice
+          tone="warning"
+          title="The products could not be refreshed"
+          action={
+            <Button size="sm" variant="secondary" onClick={query.retry}>
+              Try again
+            </Button>
+          }
+        >
+          {describeError(query.error).action}
+        </Notice>
+      ) : null}
 
       {rows.length === 0 ? (
         <NoProducts>

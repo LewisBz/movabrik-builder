@@ -174,3 +174,20 @@ describe("hostile use", () => {
     expect(screen.getByText("Showing 1 of 200 products")).toBeInTheDocument();
   });
 });
+
+// Over the network a read can fail when the tab comes back. What the merchant was working on stays.
+describe("a background read that fails", () => {
+  it("keeps the list, says so, and recovers on retry", async () => {
+    const { gateway } = await open();
+    const read = vi.spyOn(gateway, "listProducts").mockResolvedValue({ ok: false, error: { code: "NETWORK" } });
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await screen.findByText("The products could not be refreshed");
+    expect(screen.getByRole("table", { name: "Products" })).toBeInTheDocument();
+
+    read.mockRestore();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByText("The products could not be refreshed")).not.toBeInTheDocument());
+  });
+});
