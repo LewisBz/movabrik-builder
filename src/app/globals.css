@@ -2,9 +2,149 @@
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
+  --font-display: var(--font-bricolage-grotesque);
+}
+
+@theme {
+  --color-neutral-50: #f4f7f6;
+  --color-neutral-100: #eaf0ee;
+  --color-neutral-200: #dce4e0;
+  --color-neutral-300: #c2cdc8;
+  --color-neutral-400: #9aa8a2;
+  --color-neutral-500: #6b7872;
+  --color-neutral-600: #55635d;
+  --color-neutral-700: #424f49;
+  --color-neutral-800: #2c3732;
+  --color-neutral-900: #1c2622;
+  --color-neutral-950: #0f1714;
+
+  --color-ink: #14201c;
+  --color-ink-soft: #24332d;
+  --color-on-ink: #ffffff;
+
+  --color-accent: #f5b800;
+  --color-accent-hover: #e5ab00;
+  --color-accent-subtle: #fff3c4;
+  --color-on-accent: #14201c;
+
+  --color-success: #1a6b41;
+  --color-success-subtle: #e3f3ea;
+  --color-on-success: #ffffff;
+  --color-success-text: #1a6b41;
+
+  --color-danger: #b42318;
+  --color-danger-subtle: #fce9e7;
+  --color-on-danger: #ffffff;
+  --color-danger-text: #b42318;
+
+  --color-warning: #f5b800;
+  --color-warning-subtle: #fff3c7;
+  --color-on-warning: #14201c;
+  --color-warning-text: #7a5200;
+
+  --color-mark: #14201c;
+  --color-mark-soft: #24332d;
+
+  --color-canvas: #f4f7f6;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #eaf0ee;
+  --color-surface-inverse: #14201c;
+  --color-border: #dce4e0;
+  --color-border-strong: #6b7872;
+  --color-fg: #14201c;
+  --color-fg-muted: #55635d;
+  --color-fg-subtle: #626f69;
+  --color-focus: #14201c;
+  --color-scrim: rgb(20 32 28 / 0.48);
+
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-pill: 9999px;
+
+  --shadow-float: 0 4px 12px -2px rgb(15 23 20 / 0.12), 0 2px 4px rgb(15 23 20 / 0.06);
+  --shadow-overlay: 0 20px 48px -12px rgb(15 23 20 / 0.28), 0 4px 12px rgb(15 23 20 / 0.08);
+
+  --duration-fast: 120ms;
+  --duration-base: 160ms;
+  --duration-slow: 200ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root {
+  color-scheme: light;
+}
+
+.surface-inverse {
+  --color-focus: #ffffff;
+  --color-mark: #ffffff;
+  --color-mark-soft: #c2cdc8;
 }
 
 :focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+::backdrop {
+  background: var(--color-scrim);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+dialog[open] {
+  animation: dialog-in var(--duration-base) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@theme {
+  --animate-toast-in: toast-in var(--duration-base) var(--ease-out);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

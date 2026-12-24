@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
 import type { ReactNode } from "react";
 import { BRAND_NAME } from "@/config/brand";
+import { ToastProvider } from "@/components/ui";
+import { fontClassNames } from "./fonts";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: BRAND_NAME,
@@ -16,15 +12,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" className={`${geistSans.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col font-sans text-zinc-900">
+    <html lang="en" className={`${fontClassNames} h-full antialiased`}>
+      <body className="flex min-h-full flex-col bg-canvas font-sans text-fg">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:rounded focus:bg-white focus:px-3 focus:py-2"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:text-fg focus:shadow-float"
         >
           Skip to content
         </a>
-        {children}
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );
