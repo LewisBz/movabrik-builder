@@ -8,6 +8,7 @@ import type { RenderMode, StoreSlots } from "./block-context";
 import { STORE_COPY } from "./copy";
 import { PreviewGuard } from "./client/preview-guard";
 import { SectionBoundary } from "./client/section-boundary";
+import { SectionCheck } from "./client/section-check";
 import { guardSlots, renderSections, type RenderedSections } from "./section-rendering";
 import { prepareSections, type PreparedSection } from "./prepare-sections";
 import { toCataloguePublic, uniqueProducts } from "./products";
@@ -53,11 +54,20 @@ export function StoreRenderer({ snapshot, store, products, mode, slots = {} }: S
     <div lang={language} data-store-renderer data-mode={mode}>
       <StoreThemeScope theme={theme}>
         <PreviewGuard enabled={mode === "preview"}>
-          {mode === "live" && !rendered.hasPageHeading ? hiddenHeading : null}
+          {mode === "live" && rendered.pageHeadingId === null ? hiddenHeading : null}
           {prepared.map((item) => (
-            <SectionSlot key={item.key} item={item} content={rendered.content} language={language} mode={mode} />
+            <SectionSlot
+              key={item.key}
+              item={item}
+              content={rendered.content}
+              language={language}
+              mode={mode}
+              // What must stay reachable if this section fails on the way to the screen: the only h1 and the cart.
+              heading={item.status === "valid" && item.section.id === rendered.pageHeadingId ? hiddenHeading : null}
+              cart={item.status === "valid" && item.section.id === rendered.cartSectionId ? guarded.cart : null}
+            />
           ))}
-          {mode === "live" && guarded.cartRoot ? guarded.cartRoot(rendered.cartInNavbar) : null}
+          {mode === "live" && guarded.cartRoot ? guarded.cartRoot(rendered.cartSectionId !== null) : null}
         </PreviewGuard>
       </StoreThemeScope>
     </div>
@@ -69,9 +79,11 @@ interface SectionSlotProps {
   readonly content: RenderedSections["content"];
   readonly language: Language;
   readonly mode: RenderMode;
+  readonly heading: ReactNode;
+  readonly cart: ReactNode;
 }
 
-function SectionSlot({ item, content, language, mode }: SectionSlotProps) {
+function SectionSlot({ item, content, language, mode, heading, cart }: SectionSlotProps) {
   const notice = (label: string): ReactNode =>
     mode === "preview" ? <BlockNotice message={STORE_COPY[language].blockUnavailable(label)} /> : null;
 
@@ -79,17 +91,30 @@ function SectionSlot({ item, content, language, mode }: SectionSlotProps) {
 
   const { section } = item;
   const fallback = notice(BLOCK_REGISTRY[section.type].label);
-  // It threw while rendering.
+  // The block function itself threw.
   if (!content.has(section.id)) return fallback;
 
   // The sticky navbar is the wrapper itself, so it sticks against the whole store rather than its own height.
   const placement = section.type === "Navbar" && mode === "live" ? "sticky top-0 z-10" : "";
 
-  return (
-    <SectionBoundary fallback={fallback}>
-      <div id={section.id} data-block={section.type} className={`scroll-mt-20 ${placement}`}>
-        {content.get(section.id)}
+  // Something nested in the block threw. Links to the section still lead to its place.
+  const failed =
+    mode === "preview" ? (
+      fallback
+    ) : (
+      <div id={section.id} className="scroll-mt-20">
+        {heading}
+        {cart ? <div className="flex justify-end px-4 py-2">{cart}</div> : null}
       </div>
+    );
+
+  return (
+    <SectionBoundary fallback={failed}>
+      <SectionCheck sectionId={section.id} fallback={failed}>
+        <div id={section.id} data-block={section.type} className={`scroll-mt-20 ${placement}`}>
+          {content.get(section.id)}
+        </div>
+      </SectionCheck>
     </SectionBoundary>
   );
 }

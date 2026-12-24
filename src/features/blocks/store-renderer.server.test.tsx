@@ -58,3 +58,27 @@ describe.each(["live", "preview"] as const)("StoreRenderer on the server, %s", (
     expect(html).not.toContain("$RC");
   });
 });
+
+// Fails only where there is no window, like a component that reads the browser while it renders.
+function NestedServerFailure(): never {
+  throw new Error("nested element exploded");
+}
+
+describe.each(["live", "preview"] as const)("StoreRenderer on the server with a broken element inside a block, %s", (mode) => {
+  it("drops that block only and still answers", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const title = (<NestedServerFailure />) as unknown as string;
+    const products = PRODUCTS.map((product, index) => (index === 0 ? { ...product, title } : product));
+    const stream = await renderToReadableStream(
+      <StoreRenderer snapshot={createDefaultSnapshot("Casa Prueba")} store={STORE} products={products} mode={mode} />,
+    );
+    await stream.allReady;
+    const html = await new Response(stream).text();
+
+    for (const block of ["Navbar", "TrustBadges", "Footer"]) expect(html).toContain(`data-block="${block}"`);
+    expect(html).not.toContain('data-block="ProductGrid"');
+    expect(html).toContain('data-server-failed="products"');
+    expect(html.includes("could not be shown")).toBe(mode === "preview");
+    expect(html).not.toContain("<div hidden");
+  });
+});

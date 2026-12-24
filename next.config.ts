@@ -11,7 +11,11 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") }];
   },
   turbopack: {
-    resolveAlias: gatewaySource === "amplify" ? { "@/mocks/gateway-mock": "./src/features/gateway/no-simulation.ts" } : {},
+    resolveAlias: {
+      // The trial render of each block needs react-dom/server, which the browser must not download.
+      "@/features/blocks/client/server-probe": { browser: "./src/features/blocks/client/server-probe.browser.ts" },
+      ...(gatewaySource === "amplify" ? { "@/mocks/gateway-mock": "./src/features/gateway/no-simulation.ts" } : {}),
+    },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
