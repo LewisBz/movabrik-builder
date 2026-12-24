@@ -1,4 +1,4 @@
-import { MAX_LAYERS, editComposition, type CompositionEdit, type CompositionEditResult, type CompositionProps, type StoreSnapshot } from "@/contract";
+import { MAX_LAYERS, editComposition, type CompositionEdit, type CompositionEditResult, type CompositionProps, type StoreSnapshot, type Theme } from "@/contract";
 import { compositionFromHero } from "@/features/blocks/composition/from-hero";
 import { newLayer, type NewLayer } from "@/features/blocks/composition/new-layer";
 import { fitText } from "@/features/blocks/composition/text-rows";
@@ -15,10 +15,13 @@ export function editLayers(
   productIds: readonly string[],
   language: Language = "en",
 ): EditResult {
-  return changeLayers(snapshot, sectionId, productIds, language, (props) => {
-    const result = editComposition(props, edit);
-    return result.ok && "id" in edit ? { ok: true, props: fitText(result.props, edit.id, snapshot.theme) } : result;
-  });
+  return changeLayers(snapshot, sectionId, productIds, language, (props) => applyEdit(props, edit, snapshot.theme));
+}
+
+// The layers after a change. A drag asks for it all the time, to show where the layer would land.
+export function applyEdit(props: CompositionProps, edit: CompositionEdit, theme: Theme): CompositionEditResult {
+  const result = editComposition(props, edit);
+  return result.ok && "id" in edit ? { ok: true, props: fitText(result.props, edit.id, theme) } : result;
 }
 
 // A shape is the ground of other layers, so a new one goes to the back.

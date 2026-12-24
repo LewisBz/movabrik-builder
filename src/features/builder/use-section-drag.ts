@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { placeOf, shiftOf, withFriction, type Range, type Row } from "./drag-math";
+import { placeOf, scrollStep, shiftOf, withFriction, type Range, type Row } from "./drag-math";
 
 interface Live {
   readonly id: string;
@@ -30,7 +30,6 @@ export interface SectionDrag {
 
 const SETTLE_MS = 180;
 const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
-const EDGE = 48;
 
 // Dragging a row of a vertical list with the pointer, mouse or finger. The row follows the pointer without a render;
 // React only hears about it when the place it would take changes. Arrows remain the way to do it with a keyboard.
@@ -74,10 +73,9 @@ export function useSectionDrag({
     const now = live.current;
     if (now === null) return;
     if (now.scroller !== null) {
-      const area = now.scroller.getBoundingClientRect();
-      const over = Math.max(0, now.pointerY - (area.bottom - EDGE)) - Math.max(0, area.top + EDGE - now.pointerY);
-      if (over !== 0) {
-        now.scroller.scrollTop += Math.sign(over) * Math.min(12, Math.abs(over) / 4);
+      const step = scrollStep(now.pointerY, now.scroller.getBoundingClientRect());
+      if (step !== 0) {
+        now.scroller.scrollTop += step;
         follow();
       }
     }

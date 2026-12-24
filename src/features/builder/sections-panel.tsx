@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowDownIcon, ArrowUpIcon, Button, ChevronDownIcon, GripIcon, IconButton, Notice, PlusIcon, TrashIcon } from "@/components/ui";
+import { ArrowDownIcon, ArrowUpIcon, Button, ChevronDownIcon, GripIcon, IconButton, Notice, PencilIcon, PlusIcon, TrashIcon } from "@/components/ui";
 import { BLOCK_REGISTRY } from "@/features/blocks/block-registry";
 import { SECTION_LABELS } from "@/features/blocks/section-labels";
 import { MAX_SECTIONS, SECTION_TYPES, type Product, type Section, type SectionType, type StoreSnapshot } from "@/contract";
 import { useLanguage } from "@/i18n/language-context";
 import type { Language } from "@/i18n/language";
+import { LayersForm } from "./layers/layers-form";
+import { LAYERS_COPY } from "./layers/layers-copy";
+import type { LayerTools } from "./layers/layer-tools";
 import { SectionForm, type FormContext } from "./section-form";
 import { fieldLabel } from "./section-form-copy";
 import { MANUAL_EDITS_COPY } from "./manual-edits-copy";
@@ -32,6 +35,10 @@ export interface SectionsPanelProps extends Omit<FormContext, "snapshot" | "prod
   readonly selectedId: string | null;
   readonly onSelect: (id: string | null) => void;
   readonly onRemove: (id: string) => void;
+  // The tools of the open section when it is made of layers.
+  readonly layers: LayerTools | null;
+  // Turns a banner into layers.
+  readonly onCustomize: (id: string) => void;
 }
 
 // A message about the last action. It is kept as what happened, and written in the language of the screen when shown.
@@ -324,7 +331,28 @@ export function SectionsPanel(props: SectionsPanelProps) {
             </h2>
             <p className="text-sm text-fg-muted">{copy.sectionOf(selectedIndex + 1, snapshot.sections.length)}</p>
           </div>
-          <SectionForm key={selected.id} ctx={formContext} section={selected} />
+          {selected.type === "HeroBanner" ? (
+            <div className="flex flex-col items-start gap-2 rounded-card border border-border bg-surface-sunken p-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={locked}
+                onClick={() => {
+                  props.onCustomize(selected.id);
+                  heading.current?.focus();
+                }}
+              >
+                <PencilIcon className="size-4" aria-hidden="true" />
+                {LAYERS_COPY[language].customize}
+              </Button>
+              <p className="text-sm text-fg-muted">{LAYERS_COPY[language].customizeHint}</p>
+            </div>
+          ) : null}
+          {selected.type !== "Composition" ? (
+            <SectionForm key={selected.id} ctx={formContext} section={selected} />
+          ) : props.layers === null ? null : (
+            <LayersForm key={selected.id} ctx={formContext} section={selected} tools={props.layers} />
+          )}
         </section>
       )}
 

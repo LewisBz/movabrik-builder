@@ -2,7 +2,7 @@ import type { PublicProduct, PublicStore } from "@/contract";
 import { StoreRenderer, type StoreRendererProps } from "@/features/blocks/store-renderer";
 import { RevealMarker } from "./reveal-marker";
 
-// A store laid out at a real phone or desktop width and then fitted to the width of its frame. Both fits are
+// A store laid out at a real phone, tablet or desktop width and then fitted to the width of its frame. Both fits are
 // CSS only, so the size is right before JavaScript runs and nothing moves afterwards.
 // - "clip" (marketing): a fixed-height frame; the store is scaled with transform and the rest is cut off.
 // - "scroll" (builder): the store is scaled with zoom, so its real height scrolls inside the frame.
@@ -12,6 +12,7 @@ const FRAME_CSS = `
 .store-frame { container-type: inline-size; position: relative; overflow: hidden; }
 .store-scroll { overflow: auto; overscroll-behavior: contain; }
 .store-canvas { --design-width: 390px; width: var(--design-width); }
+.store-canvas[data-device="tablet"] { --design-width: 768px; }
 .store-canvas[data-device="desktop"] { --design-width: 1200px; }
 @media (min-width: 48rem) {
   .store-canvas[data-device="responsive"] { --design-width: 1200px; }
@@ -32,7 +33,7 @@ const FRAME_CSS = `
 }
 `;
 
-export type PreviewDevice = "responsive" | "phone" | "desktop";
+export type PreviewDevice = "responsive" | "phone" | "tablet" | "desktop";
 export type PreviewFit = "clip" | "scroll";
 
 export interface StorePreviewProps {

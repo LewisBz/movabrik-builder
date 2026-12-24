@@ -61,7 +61,7 @@ function useFormText() {
 }
 
 // A group label that names a set of options. The options carry their own accessible name.
-function Group({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+export function Group({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm font-medium text-fg" aria-hidden="true">
@@ -157,14 +157,15 @@ function ToggleField({ label, hint, checked, disabled, onChange }: { label: stri
   );
 }
 
-export function SectionForm({ ctx, section }: { readonly ctx: FormContext; readonly section: Section }) {
+// A section made of layers has a form of its own: layers/layers-form.tsx.
+export type FormSection = Exclude<Section, { readonly type: "Composition" }>;
+
+export function SectionForm({ ctx, section }: { readonly ctx: FormContext; readonly section: FormSection }) {
   switch (section.type) {
     case "Navbar":
       return <NavbarForm ctx={ctx} section={section} />;
     case "HeroBanner":
       return <HeroForm ctx={ctx} section={section} />;
-    case "Composition":
-      return <CompositionNote />;
     case "ProductGrid":
       return <ProductGridForm ctx={ctx} section={section} />;
     case "TrustBadges":
@@ -199,12 +200,6 @@ function NavbarForm({ ctx, section }: { readonly ctx: FormContext; readonly sect
       <LinksEditor ctx={ctx} section={section} links={props.links} onSave={(links) => saveProps(ctx, section, "Navbar", { ...props, links })} />
     </div>
   );
-}
-
-// The layers are edited on the preview, not in a form.
-function CompositionNote() {
-  const { copy } = useFormText();
-  return <p className="text-sm text-fg-muted">{copy.layersSoon}</p>;
 }
 
 function FooterForm({ ctx, section }: { readonly ctx: FormContext; readonly section: Typed<"Footer"> }) {
