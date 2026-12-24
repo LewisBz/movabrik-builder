@@ -1,32 +1,69 @@
 "use client";
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
-import type { GatewayError, Store } from "@/contract";
-import { useGatewayQuery } from "@/features/gateway/hooks";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { GatewayError, Result, Store } from "@/contract";
+import { settle, type GatewayCall } from "@/features/gateway/hooks";
+import { useOutsideChanges } from "@/features/gateway/outside-changes";
+import { useGateway } from "@/features/gateway/provider";
 
 export interface CurrentStoreValue {
   readonly status: "loading" | "error" | "ready" | "none";
   // The store of the signed-in account, or null while loading, on error, or when there is none.
   readonly store: Store | null;
   readonly error: GatewayError | undefined;
-  // Reads the store again.
-  readonly refresh: () => void;
+  // Reads the store again. What is on screen stays until the answer arrives, and stays if the read fails.
+  readonly refresh: () => Promise<void>;
+  // The one way to change the store (generate, save, restore, publish, rename): runs the operation and then
+  // reads the store again, whatever the answer, so every screen shows what the gateway now holds.
+  readonly change: <T>(operation: GatewayCall<T>) => Promise<Result<T>>;
 }
 
 const CurrentStoreContext = createContext<CurrentStoreValue | null>(null);
 
-// Loads the account's store once for the whole signed-in area.
+// Holds the account's store once for the whole signed-in area. Mount it anew for another account.
 export function CurrentStoreProvider({ children }: Readonly<{ children: ReactNode }>) {
-  const query = useGatewayQuery("current-store", (gateway) => gateway.getMyStore());
+  const gateway = useGateway();
+  const [answer, setAnswer] = useState<Result<Store | null> | null>(null);
+  // Only the newest read may be written: an older one that finishes late is ignored.
+  const newest = useRef(0);
+
+  const refresh = useCallback(async () => {
+    const ticket = ++newest.current;
+    const next = await settle(() => gateway.getMyStore());
+    if (ticket === newest.current) setAnswer((shown) => keepShown(shown, next));
+  }, [gateway]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  useOutsideChanges(() => void refresh());
+
+  const change = useCallback(
+    async function change<T>(operation: GatewayCall<T>): Promise<Result<T>> {
+      const result = await settle(() => operation(gateway));
+      await refresh();
+      return result;
+    },
+    [gateway, refresh],
+  );
 
   const value = useMemo<CurrentStoreValue>(() => {
-    if (query.status === "loading") return { status: "loading", store: null, error: undefined, refresh: query.retry };
-    if (query.status === "error") return { status: "error", store: null, error: query.error, refresh: query.retry };
-    if (query.data === null || query.data === undefined) return { status: "none", store: null, error: undefined, refresh: query.retry };
-    return { status: "ready", store: query.data, error: undefined, refresh: query.retry };
-  }, [query.status, query.data, query.error, query.retry]);
+    const shared = { store: null, error: undefined, refresh, change };
+    if (answer === null) return { ...shared, status: "loading" };
+    if (!answer.ok) return { ...shared, status: "error", error: answer.error };
+    if (answer.data === null) return { ...shared, status: "none" };
+    return { ...shared, status: "ready", store: answer.data };
+  }, [answer, refresh, change]);
 
   return <CurrentStoreContext value={value}>{children}</CurrentStoreContext>;
+}
+
+// A failed read never replaces a store already shown, and an unchanged one does not render anything again.
+function keepShown(shown: Result<Store | null> | null, next: Result<Store | null>): Result<Store | null> {
+  if (shown === null || !shown.ok) return next;
+  if (!next.ok) return shown;
+  return JSON.stringify(shown.data) === JSON.stringify(next.data) ? shown : next;
 }
 
 export function useCurrentStore(): CurrentStoreValue {
