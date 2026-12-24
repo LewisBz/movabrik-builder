@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { storeCacheTag, type StorefrontGateway } from "@/contract";
-import { getServerGateway, isSimulatedSource } from "@/features/gateway/adapter";
+import { getServerGateway } from "@/features/gateway/server-gateway";
+import { isSimulatedSource } from "@/features/gateway/source";
 import { verifyPublished, type VerifiedStore } from "./published";
 
 // Safety net for a published page. Publishing invalidates the store tag at once, so this only limits staleness.
@@ -32,10 +33,11 @@ export const cachedByStore: CacheRunner = (slug, load) =>
 // Only a found store is cached: a throw or a missing answer leaves the cache empty.
 export async function loadPublishedStore(
   slug: string,
-  deps: StoreLoadDeps = { gateway: getServerGateway(), cache: cachedByStore },
+  deps?: StoreLoadDeps,
 ): Promise<StoreLookup> {
+  const { gateway, cache } = deps ?? { gateway: await getServerGateway(), cache: cachedByStore };
   try {
-    const store = await deps.cache(slug, () => fetchVerified(deps.gateway, slug));
+    const store = await cache(slug, () => fetchVerified(gateway, slug));
     return { status: "found", store };
   } catch (error) {
     if (error instanceof MissingStore) return { status: "missing" };

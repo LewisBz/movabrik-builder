@@ -1,0 +1,62 @@
+import "server-only";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { cookies, headers } from "next/headers";
+import { storeCacheTag, type StorefrontGateway } from "@/contract";
+import { siteUrl } from "@/config/site";
+import { createGateway } from "./gateway/create-gateway";
+import { keywordGenerator } from "./modules/generation";
+import { createAmplifyProvider, type CookieJar } from "./modules/identity";
+import { createDatabase } from "./shared/database";
+import { sharedPool } from "./shared/pool";
+
+export { handleGatewayRequest } from "./gateway/http";
+
+const db = createDatabase(sharedPool);
+
+const NO_COOKIES: CookieJar = { getAll: () => [], set: () => undefined };
+
+// The gateway of one browser request, with its session.
+export async function createRequestGateway(): Promise<StorefrontGateway> {
+  const [jar, requestHeaders] = [await cookies(), await headers()];
+  return build(
+    { getAll: () => jar.getAll(), set: (name, value, options) => void jar.set(name, value, options) },
+    clientAddressOf(requestHeaders),
+  );
+}
+
+// The gateway of the public store pages. It reads nothing from the request, so those pages can be cached.
+export function createPublicGateway(): StorefrontGateway {
+  return build(NO_COOKIES, "public-page");
+}
+
+function build(cookieJar: CookieJar, clientAddress: string): StorefrontGateway {
+  return createGateway({
+    db,
+    identity: createAmplifyProvider({
+      backendUrl: required("AMPLIFY_BACKEND_URL"),
+      publishableKey: required("AMPLIFY_BACKEND_PUBLISHABLE_KEY"),
+    }),
+    generator: keywordGenerator,
+    cookies: cookieJar,
+    clientAddress,
+    passwordResetUrl: `${siteUrl()}/reset-password`,
+    onPublicChange: refreshStorePage,
+  });
+}
+
+// The new version is visible on the next visit. The path covers a visitor who saw "not found" before the first publication.
+function refreshStorePage(slug: string): void {
+  revalidateTag(storeCacheTag(slug), { expire: 0 });
+  revalidatePath(`/s/${slug}`);
+}
+
+// The last address is the one added by the proxy closest to this server. The earlier ones can be made up by the caller.
+function clientAddressOf(requestHeaders: Headers): string {
+  return requestHeaders.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
+}
+
+function required(name: "AMPLIFY_BACKEND_URL" | "AMPLIFY_BACKEND_PUBLISHABLE_KEY"): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not set. Run the app with "aws amplifygen3 local run", or deploy it with a backend.`);
+  return value;
+}

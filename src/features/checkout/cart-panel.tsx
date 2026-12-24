@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { AssetImage } from "@/features/assets";
 import { formatMoney, type Customer, type Language, type OrderReceipt, type PublicProduct, type PublicStore } from "@/contract";
 import { settle } from "@/features/gateway/hooks";
-import { useGateway } from "@/features/gateway/provider";
+import { useGateway } from "@/features/gateway/gateway-context";
 import { AlertIcon, CashIcon, CloseIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { cartSummary, changeQuantity, removeFromCart, type CartLine, type CartRow } from "./cart-model";
 import { cartStore } from "./cart-store";

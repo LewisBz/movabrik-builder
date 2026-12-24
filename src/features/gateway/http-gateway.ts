@@ -1,0 +1,53 @@
+import type { GatewayOperation, Result, StorefrontGateway } from "@/contract";
+
+export type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
+
+// Browser code: the real source. Each operation is one POST to this app's server, which holds the session cookie.
+export function createHttpGateway(send: Fetcher = (url, init) => fetch(url, init)): StorefrontGateway {
+  async function call<T>(operation: GatewayOperation, input?: unknown): Promise<Result<T>> {
+    let response: Response;
+    try {
+      response = await send(`/api/gateway/${operation}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ input }),
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+    } catch {
+      return { ok: false, error: { code: "NETWORK" } };
+    }
+    const body: unknown = await response.json().catch(() => null);
+    return isResult<T>(body) ? body : { ok: false, error: { code: "UNKNOWN" } };
+  }
+
+  return {
+    getSession: () => call("getSession"),
+    signUp: (input) => call("signUp", input),
+    signIn: (input) => call("signIn", input),
+    signOut: () => call("signOut"),
+    requestPasswordReset: (input) => call("requestPasswordReset", input),
+    startDemo: () => call("startDemo"),
+    getMyStore: () => call("getMyStore"),
+    createStore: (input) => call("createStore", input),
+    updateStoreSettings: (input) => call("updateStoreSettings", input),
+    generateStore: (input) => call("generateStore", input),
+    saveRevision: (input) => call("saveRevision", input),
+    listRevisions: (storeId) => call("listRevisions", storeId),
+    restoreRevision: (input) => call("restoreRevision", input),
+    publishRevision: (input) => call("publishRevision", input),
+    listProducts: (storeId) => call("listProducts", storeId),
+    importCatalog: (storeId) => call("importCatalog", storeId),
+    updateProductPrice: (input) => call("updateProductPrice", input),
+    getPublishedStore: (slug) => call("getPublishedStore", slug),
+    createOrder: (input) => call("createOrder", input),
+    listOrders: (storeId) => call("listOrders", storeId),
+  };
+}
+
+// An answer that did not come from the gateway, such as an error page of the platform, has another shape.
+function isResult<T>(body: unknown): body is Result<T> {
+  if (typeof body !== "object" || body === null || !("ok" in body)) return false;
+  if (body.ok === true) return "data" in body;
+  return body.ok === false && "error" in body && typeof body.error === "object" && body.error !== null && "code" in body.error;
+}

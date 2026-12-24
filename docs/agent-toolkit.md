@@ -50,3 +50,8 @@ Add a row, with a screenshot or commit, each time the skill guides a build step.
 | 2026-12-23 | Mapped the planned architecture to Gen 3 building blocks | `docs/architecture.md` |
 | 2026-12-24 | Chose a Next.js version the Gen 3 adapter supports and left Cache Components off, following `getting-started.md` | `package.json`, `next.config.ts` |
 | 2026-12-24 | Designed the public store's caching with `isr-cache.md`: one tag per store, a 5-minute limit and no per-visitor data in a shared response | `src/app/s/[slug]/page.tsx`, `src/contract/cache.ts` |
+| 2026-12-24 | Designed the data model, permissions, AI flow and free plan limits from the skill's backend, integration and runtime references | `docs/superpowers/specs/2026-12-24-store-builder-design.md` |
+| 2026-12-24 | Added the backend with `aws amplifygen3 local init --type fullstack`, following `backend-start.md` | `amplify.jsonc` |
+| 2026-12-24 | Wrote the first migration with `backend-migrations-create.md`: tables in `public`, an index per foreign key, row level security on and no grants to browsers | `migrations/` |
+| 2026-12-24 | Connected server code to the database and to sign-in with `backend-database-connect.md` and `backend-auth-signin.md`, keeping the session in an HTTP-only cookie | `src/server/shared/pool.ts`, `src/server/modules/identity` |
+| 2026-12-24 | Chose Amplify's own Git deploys over a deploy workflow, and one deploy per merge to save free plan compute, following `deployment-ci-cd.md` and `core-git.md` | `docs/ci-cd.md` |
