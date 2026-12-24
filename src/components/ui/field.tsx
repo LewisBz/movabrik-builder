@@ -24,6 +24,10 @@ export type FieldProps = {
   counter?: boolean;
   maxLength?: number;
   className?: string;
+  // Keeps the label for assistive technology only, where the control's surroundings already say what it is.
+  hideLabel?: boolean;
+  // Actions shown under the control, on the same row as the counter. An error then sits above them.
+  footer?: ReactNode;
   children: ReactNode;
 };
 
@@ -36,6 +40,8 @@ export function Field({
   counter = false,
   maxLength,
   className,
+  hideLabel = false,
+  footer,
   children,
 }: FieldProps) {
   const id = useId();
@@ -52,7 +58,7 @@ export function Field({
   return (
     <FieldContext.Provider value={{ id, invalid, required, describedBy, maxLength, setLength }}>
       <div className={cn("flex flex-col gap-2", className)}>
-        <label htmlFor={id} className="flex items-baseline gap-1 text-sm font-medium text-fg">
+        <label htmlFor={id} className={cn("flex items-baseline gap-1 text-sm font-medium text-fg", hideLabel && "sr-only")}>
           <span>{label}</span>
           {required ? (
             <span aria-hidden="true" className="text-danger-text">
@@ -67,18 +73,16 @@ export function Field({
           ) : null}
         </label>
         {children}
-        <div className="flex min-h-5 items-start justify-between gap-3 text-sm">
+        {footer && invalid ? <FieldError id={errorId}>{error}</FieldError> : null}
+        <div className={cn("flex min-h-5 justify-between gap-3 text-sm", footer ? "items-center" : "items-start")}>
           <div className="min-w-0 flex-1">
-            {invalid ? (
-              <p id={errorId} className="flex items-start gap-1.5 text-danger-text">
-                <AlertIcon aria-hidden="true" className="mt-0.5 size-4" />
-                <span>{error}</span>
-              </p>
+            {footer ?? (invalid ? (
+              <FieldError id={errorId}>{error}</FieldError>
             ) : hint ? (
               <p id={hintId} className="text-fg-muted">
                 {hint}
               </p>
-            ) : null}
+            ) : null)}
           </div>
           {counter ? (
             <p id={counterId} className="shrink-0 tabular-nums text-fg-subtle">
@@ -89,6 +93,15 @@ export function Field({
         </div>
       </div>
     </FieldContext.Provider>
+  );
+}
+
+function FieldError({ id, children }: Readonly<{ id: string; children: ReactNode }>) {
+  return (
+    <p id={id} className="flex items-start gap-1.5 text-sm text-danger-text">
+      <AlertIcon aria-hidden="true" className="mt-0.5 size-4" />
+      <span>{children}</span>
+    </p>
   );
 }
 

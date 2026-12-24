@@ -18,7 +18,7 @@ test("from the landing to the editor with one click on the demo", async ({ page 
 
   await expect(page).toHaveURL("/builder");
   await expect(page.getByRole("heading", { level: 1, name: "Builder" })).toBeVisible();
-  await expect(page.getByText("This is a demo kept in this browser.")).toBeVisible();
+  await expect(page.getByText("This demo stays in this browser. Creating an account starts a new store; this one stays here.")).toBeVisible();
   expect(errors).toEqual([]);
 });
 

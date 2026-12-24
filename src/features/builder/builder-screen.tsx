@@ -1,67 +1,116 @@
 "use client";
 
+import { useState } from "react";
 import type { Store } from "@/contract";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui";
-import { StoreRenderer } from "@/features/blocks/store-renderer";
 import { useGatewayQuery } from "@/features/gateway/hooks";
 import { useCurrentStore } from "@/features/shell/current-store";
-import { loadDraft, toPublicStore } from "./load-draft";
+import { EditorWorkspace, type DeviceChoice, type PaneChoice, type WorkspaceSession } from "./editor-workspace";
+import { loadWorkspace } from "./load-draft";
+import { addToHistory } from "./prompt-rules";
+import { readPromptDraft, writePromptDraft } from "./prompt-draft";
 
 export function BuilderScreen() {
   const { store } = useCurrentStore();
   if (store === null) return null;
-  return <DraftPreview store={store} />;
+  return <BuilderWorkspace key={store.id} store={store} />;
 }
 
-function DraftPreview({ store }: { readonly store: Store }) {
-  const query = useGatewayQuery(`draft:${store.id}:${store.draftRevId}`, (gateway) => loadDraft(gateway, store));
-  const draft = query.data;
+const WIDE_QUERY = "(min-width: 64rem)";
 
-  return (
-    <section aria-labelledby="builder-title" className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 id="builder-title" className="font-display text-3xl font-semibold text-fg">
+// Client only: the workspace mounts after the page has loaded, so the window is known.
+function startingDevice(): DeviceChoice {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "desktop";
+  return window.matchMedia(WIDE_QUERY).matches ? "desktop" : "phone";
+}
+
+// Loads the editor once, and owns what outlives a change of draft: the typed request, the session history and
+// the view choices. A newer draft is taken in by the editor itself, so nothing here is mounted again.
+export function BuilderWorkspace({ store }: { readonly store: Store }) {
+  const query = useGatewayQuery(`workspace:${store.id}`, loadWorkspace);
+  const [prompt, setPrompt] = useState(() => readPromptDraft(store.id));
+  const [history, setHistory] = useState<readonly string[]>([]);
+  // A narrow screen starts on the phone layout, so the store is readable without zooming it down.
+  const [device, setDevice] = useState<DeviceChoice>(startingDevice);
+  const [pane, setPane] = useState<PaneChoice>("assistant");
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (query.status === "loading") {
+    return (
+      <section aria-labelledby="builder-title" className="flex min-h-0 flex-1 flex-col gap-4">
+        <h1 id="builder-title" className="font-display text-2xl font-semibold text-fg">
           Builder
         </h1>
-        <p className="text-fg-muted">Draft of {store.name}</p>
-      </div>
-
-      {query.status === "loading" ? (
-        <div role="status" aria-label="Loading the draft">
-          <Skeleton className="aspect-[4/3] w-full" />
+        <div role="status" aria-label="Loading the store" className="flex min-h-0 flex-1 flex-col">
+          <Skeleton className="min-h-64 flex-1" />
         </div>
-      ) : null}
+      </section>
+    );
+  }
 
-      {query.status === "error" ? (
+  if (query.status === "error") {
+    return (
+      <section aria-labelledby="builder-title" className="flex flex-col gap-4">
+        <h1 id="builder-title" className="font-display text-2xl font-semibold text-fg">
+          Builder
+        </h1>
         <ErrorState
           title="The draft could not be loaded"
           text="Check your connection, then try again."
           onRetry={query.retry}
         />
-      ) : null}
+      </section>
+    );
+  }
 
-      {query.status === "success" && draft !== undefined && draft.snapshot === null ? (
-        <EmptyState
-          title="This store has no draft yet"
-          text="A draft is written from a description of what you sell."
-        />
-      ) : null}
+  const workspace = query.data;
+  if (workspace === undefined) return null;
 
-      {query.status === "success" && draft !== undefined && draft.snapshot !== null ? (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-fg-muted">
-            This is a preview of the draft. Its links and buttons do not work here.
-          </p>
-          <div className="overflow-hidden rounded-card border border-border bg-surface">
-            <StoreRenderer
-              snapshot={draft.snapshot}
-              store={toPublicStore(store)}
-              products={draft.products}
-              mode="preview"
-            />
-          </div>
-        </div>
-      ) : null}
-    </section>
+  if (workspace.snapshot === null) {
+    return (
+      <section aria-labelledby="builder-title" className="flex flex-col gap-4">
+        <h1 id="builder-title" className="font-display text-2xl font-semibold text-fg">
+          Builder
+        </h1>
+        <EmptyState title="This store has no draft yet" text="A draft is written from a description of what you sell." />
+      </section>
+    );
+  }
+
+  const session: WorkspaceSession = {
+    prompt,
+    onPromptChange: (text) => {
+      setPrompt(text);
+      writePromptDraft(store.id, text);
+    },
+    history,
+    onBuilt: ({ prompt: request, usedFallback, summary }) => {
+      setHistory((current) => addToHistory(current, request));
+      // A fallback keeps the request in the box, so the user can try again with it.
+      if (!usedFallback) {
+        setPrompt("");
+        writePromptDraft(store.id, "");
+      }
+      setPane("preview");
+      setNotice(
+        usedFallback
+          ? "The request could not be turned into a store. A safe template is in the preview."
+          : `New store ready in the preview. ${summary}.`,
+      );
+    },
+    device,
+    onDeviceChange: setDevice,
+    pane,
+    onPaneChange: setPane,
+    notice,
+    onNotice: setNotice,
+  };
+
+  return (
+    <EditorWorkspace
+      store={store}
+      workspace={{ revisionId: workspace.revisionId, snapshot: workspace.snapshot, products: workspace.products }}
+      session={session}
+    />
   );
 }

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { RequireSession } from "@/features/auth/require-session";
 import { SessionBoundary } from "@/features/auth/session-boundary";
 import { AppShell } from "@/features/shell/app-shell";
-import { CurrentStoreProvider } from "@/features/shell/current-store";
+import { AccountStore } from "@/features/shell/account-store";
 
 // Private screens: never indexed, and every one of them waits for a confirmed session and store.
 export const metadata: Metadata = {
@@ -14,9 +14,9 @@ export default function DashboardLayout({ children }: Readonly<{ children: React
   return (
     <SessionBoundary>
       <RequireSession>
-        <CurrentStoreProvider>
+        <AccountStore>
           <AppShell>{children}</AppShell>
-        </CurrentStoreProvider>
+        </AccountStore>
       </RequireSession>
     </SessionBoundary>
   );
