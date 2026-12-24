@@ -9,7 +9,8 @@ export function changeFor(gateway: StorefrontGateway): Change {
 }
 
 export type PublishOutcome =
-  | { readonly kind: "published"; readonly store: Store }
+  // `savedFirst` marks a publication that had to save the unsaved changes before it.
+  | { readonly kind: "published"; readonly store: Store; readonly savedFirst?: boolean }
   // The number was not saved, so nothing was published.
   | { readonly kind: "number-not-saved"; readonly error: GatewayError }
   // `numberSaved` tells the user whether the number they typed is already stored.
@@ -35,4 +36,4 @@ export async function publishStore(change: Change, input: PublishInput): Promise
 }
 
 // Everything the publish control can be told about one attempt, including the two that happen before publishing.
-export type PublishResult = PublishOutcome | { readonly kind: "save-failed"; readonly error: GatewayError } | { readonly kind: "busy" };
+export type PublishResult = PublishOutcome | { readonly kind: "save-failed"; readonly error: GatewayError } | { readonly kind: "busy" } | { readonly kind: "invalid-fields" };

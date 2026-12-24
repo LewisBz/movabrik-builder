@@ -99,7 +99,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         </div>
       }
     >
-      Loading it discards the changes you have not saved.
+      Loading it sets your unsaved changes aside, and you can recover them.
     </Notice>
   ) : null;
 

@@ -42,6 +42,7 @@ export function PublishControl(props: PublishControlProps) {
     setDialog(which);
   };
   const [live, setLive] = useState(false);
+  const [savedFirst, setSavedFirst] = useState(false);
   const [publishing, setPublishing] = useState(false);
   // Read at the moment of a click, so a second click while a publish runs is refused.
   const inFlight = useRef(false);
@@ -65,7 +66,10 @@ export function PublishControl(props: PublishControlProps) {
     inFlight.current = false;
     setPublishing(false);
     const message = publishFailureMessage(result);
-    if (message === null) setLive(true);
+    if (message === null) {
+      setSavedFirst(result.kind === "published" && result.savedFirst === true);
+      setLive(true);
+    }
     return message;
   }
 
@@ -197,7 +201,13 @@ export function PublishControl(props: PublishControlProps) {
         onClose={() => setDialog(null)}
         onSave={saveSettings}
       />
-      <LiveDialog open={live} address={address} storeName={store.name} onClose={() => setLive(false)} />
+      <LiveDialog
+        open={live}
+        address={address}
+        storeName={store.name}
+        savedNote={savedFirst ? "Your unsaved changes were saved as a new version first, so the store shows what you had in the editor." : undefined}
+        onClose={() => setLive(false)}
+      />
     </div>
   );
 }

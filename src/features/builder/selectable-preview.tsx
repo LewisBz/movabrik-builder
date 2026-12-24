@@ -1,0 +1,61 @@
+"use client";
+
+import { useEffect, useRef, type MouseEvent } from "react";
+import { StorePreview, type StorePreviewProps } from "@/features/store-preview/store-preview";
+
+export interface SelectablePreviewProps extends StorePreviewProps {
+  // The block the editor is on. It is outlined and brought into view.
+  readonly selectedId: string | null;
+  // Reports a click on a block. Undefined when the preview is only shown, for an earlier version.
+  readonly onPick: ((sectionId: string) => void) | undefined;
+  // Changes when the preview comes on screen, so the selection is brought into view then.
+  readonly pane: string;
+}
+
+// The editor's preview: the public preview plus block selection. It lives in the builder only, so the public store
+// renders without any of this code. The wrapper has no box of its own, so the layout is the preview's.
+export function SelectablePreview({ selectedId, onPick, pane, className, ...preview }: SelectablePreviewProps) {
+  const wrapper = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (selectedId === null || wrapper.current === null) return;
+    const frame = wrapper.current.querySelector<HTMLElement>("[data-store-frame]");
+    const block = frame?.querySelector<HTMLElement>(`[data-block][id="${selectedId}"]`);
+    if (!frame || !block || frame.clientHeight === 0) return;
+    const area = frame.getBoundingClientRect();
+    const target = block.getBoundingClientRect();
+    // A block already on screen stays put: the store never jumps under a click.
+    const visible = Math.min(target.bottom, area.bottom) - Math.max(target.top, area.top);
+    if (visible >= Math.min(target.height, area.height) * 0.9) return;
+    const offset =
+      target.height > area.height ? target.top - area.top : target.top - area.top - (area.height - target.height) / 2;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    frame.scrollTo({ top: frame.scrollTop + offset, behavior: reduce ? "auto" : "smooth" });
+  }, [selectedId, pane]);
+
+  function pick(event: MouseEvent<HTMLDivElement>) {
+    if (onPick === undefined || wrapper.current === null) return;
+    const { clientX: x, clientY: y } = event;
+    for (const block of wrapper.current.querySelectorAll<HTMLElement>("[data-store-canvas] [data-block][id]")) {
+      const area = block.getBoundingClientRect();
+      if (x >= area.left && x <= area.right && y >= area.top && y <= area.bottom) {
+        onPick(block.id);
+        return;
+      }
+    }
+  }
+
+  return (
+    <div ref={wrapper} className={`contents ${onPick === undefined ? "" : "*:cursor-pointer"}`} onClick={onPick === undefined ? undefined : pick}>
+      {selectedId === null ? null : <style>{selectionCss(selectedId)}</style>}
+      <StorePreview {...preview} className={className} />
+    </div>
+  );
+}
+
+// Drawn over the block and inside its edges, so the frame cannot clip it. Ink with a white line inside reads on a
+// light palette and on a dark one.
+function selectionCss(sectionId: string): string {
+  const block = `[data-store-canvas] [data-block][id="${sectionId}"]`;
+  return `${block} { position: relative; isolation: isolate; } ${block}::after { content: ""; position: absolute; inset: 0; z-index: 30; pointer-events: none; box-shadow: inset 0 0 0 4px #14201C, inset 0 0 0 7px #FFFFFF; }`;
+}

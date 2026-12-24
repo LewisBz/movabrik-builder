@@ -356,3 +356,19 @@ describe("publishing", () => {
   });
 
 });
+
+describe("edits and a draft that moves elsewhere", () => {
+  it("keeps the version the first edit was made on, so saving later meets a conflict", () => {
+    const loaded = { revisionId: "rev-1", snapshot: createDefaultSnapshot("Shop", "en") };
+    const bigger = { ...loaded.snapshot, theme: { ...loaded.snapshot.theme, scale: "lg" as const } };
+    const first = editorReducer(createEditorState(loaded), { type: "edited", snapshot: bigger, saved: loaded });
+    const moved = { revisionId: "rev-2", snapshot: loaded.snapshot };
+    const second = editorReducer(first, { type: "edited", snapshot: { ...bigger, language: "es" }, saved: moved });
+    expect(second.edit?.baseRevisionId).toBe("rev-1");
+  });
+
+  it("asks before building over work the snapshot does not hold", () => {
+    const state = createEditorState({ revisionId: "rev-1", snapshot: createDefaultSnapshot("Shop", "en") });
+    expect(editorReducer(state, { type: "build-requested", prompt: "shoes", unsaved: true }).confirming?.kind).toBe("build");
+  });
+});

@@ -30,7 +30,7 @@ export function HeroBanner({ props, ctx }: BlockProps<HeroProps>) {
   const copy: ReactNode = (
     <>
       <Heading
-        className="text-balance break-words"
+        className="text-balance wrap-anywhere"
         style={{ fontFamily: "var(--store-heading-font)", fontSize: headlineSize, lineHeight: 1.05 }}
       >
         {props.headline}

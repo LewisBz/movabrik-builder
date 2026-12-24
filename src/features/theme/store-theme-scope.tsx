@@ -23,7 +23,8 @@ export function StoreThemeScope({ theme, children, className }: StoreThemeScopeP
     fontFamily: "var(--store-body-font)",
   } as CSSProperties;
 
-  const classes = [storeFontClassNames(theme), "store-theme", className].filter(Boolean).join(" ");
+  // A long word breaks instead of running out of the store, also inside flex and grid items.
+  const classes = [storeFontClassNames(theme), "store-theme wrap-anywhere", className].filter(Boolean).join(" ");
 
   return (
     <div className={classes} style={style}>

@@ -3,7 +3,7 @@ import { cn } from "./cn";
 
 export type IconProps = SVGProps<SVGSVGElement>;
 
-function Icon({ className, children, ...props }: IconProps) {
+export function Icon({ className, children, ...props }: IconProps) {
   return (
     <svg
       aria-hidden="true"

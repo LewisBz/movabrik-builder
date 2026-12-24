@@ -34,9 +34,11 @@ export type TabsProps = {
   className?: string;
   // For a layout that switches between the panels from somewhere else.
   listClassName?: string;
+  // Extra classes for each tab, for a tight row such as a narrow side panel.
+  tabClassName?: string;
 };
 
-export function Tabs({ label, items, value, defaultValue, onValueChange, children, className, listClassName }: TabsProps) {
+export function Tabs({ label, items, value, defaultValue, onValueChange, children, className, listClassName, tabClassName }: TabsProps) {
   const baseId = useId();
   const enabledIndexes = items.flatMap((item, index) => (item.disabled ? [] : [index]));
   const firstEnabled = items[enabledIndexes[0] ?? -1]?.value ?? "";
@@ -102,6 +104,7 @@ export function Tabs({ label, items, value, defaultValue, onValueChange, childre
                   "-mb-px min-h-11 border-b-2 px-3 text-base font-medium whitespace-nowrap transition-colors duration-fast ease-out sm:px-4",
                   selected ? "border-ink text-fg" : "border-transparent text-fg-muted hover:text-fg",
                   item.disabled && "cursor-not-allowed opacity-50",
+                  tabClassName,
                 )}
               >
                 {item.label}
