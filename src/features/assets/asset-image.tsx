@@ -1,3 +1,4 @@
+import type { Language } from "@/contract";
 import { AssetFallback } from "./asset-fallback";
 import { AssetPicture } from "./asset-picture";
 import { resolveAsset } from "./resolve-asset";
@@ -12,14 +13,16 @@ export interface AssetImageProps {
   // CSS aspect ratio of the frame, for example "16 / 9". Defaults to 4 / 3.
   readonly aspectRatio?: string;
   readonly className?: string;
+  // The language of the text around the image.
+  readonly language?: Language;
 }
 
-const UNKNOWN_LABEL = "Image unavailable";
+const UNKNOWN_LABEL: Readonly<Record<Language, string>> = { en: "Image unavailable", es: "Imagen no disponible" };
 
-export function AssetImage({ assetId, sizes, priority = false, decorative = false, aspectRatio, className }: AssetImageProps) {
-  const asset = resolveAsset(assetId);
+export function AssetImage({ assetId, sizes, priority = false, decorative = false, aspectRatio, className, language = "en" }: AssetImageProps) {
+  const asset = resolveAsset(assetId, language);
   if (!asset) {
-    return <AssetFallback label={decorative ? null : UNKNOWN_LABEL} aspectRatio={aspectRatio} className={className} />;
+    return <AssetFallback label={decorative ? null : UNKNOWN_LABEL[language]} aspectRatio={aspectRatio} className={className} />;
   }
   return (
     <AssetPicture

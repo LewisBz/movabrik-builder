@@ -12,6 +12,13 @@ describe("AssetImage", () => {
     expect(screen.getByAltText(ALT)).toBeInTheDocument();
   });
 
+  it("describes the picture in the language of the store", () => {
+    const { rerender } = render(<AssetImage assetId={KNOWN} sizes="100vw" language="es" />);
+    expect(screen.getByAltText("Frasco de perfume de vidrio oscuro sobre piedra negra")).toBeInTheDocument();
+    rerender(<AssetImage assetId="missing-id" sizes="100vw" language="es" />);
+    expect(screen.getByRole("img", { name: "Imagen no disponible" })).toBeInTheDocument();
+  });
+
   it("shows a labelled fallback for an unknown id, never a broken image", () => {
     const { container } = render(<AssetImage assetId="missing-id" sizes="100vw" />);
     expect(screen.getByRole("img", { name: "Image unavailable" })).toBeInTheDocument();
