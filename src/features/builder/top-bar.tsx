@@ -98,23 +98,23 @@ export function TopBar({
           ))}
         </div>
         <div role="group" aria-label={copy.previewSize} className="inline-flex rounded-[8px] bg-surface-sunken p-0.5">
-        {devices.map((item) => {
-          const DeviceIcon = DEVICE_ICONS[item.value];
-          return (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={device === item.value}
-              title={item.width}
-              onClick={() => onDeviceChange(item.value)}
-              className={segment(device === item.value)}
-            >
-              <DeviceIcon className="size-4" />
-              {/* With their names they do not fit on a phone, nor beside the other buttons of a small computer. */}
-              <span className="max-sm:sr-only lg:max-xl:sr-only">{item.label}</span>
-            </button>
-          );
-        })}
+          {devices.map((item) => {
+            const DeviceIcon = DEVICE_ICONS[item.value];
+            return (
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={device === item.value}
+                title={item.width}
+                onClick={() => onDeviceChange(item.value)}
+                className={segment(device === item.value)}
+              >
+                <DeviceIcon className="size-4" />
+                {/* With their names they do not fit on a phone, nor beside the other buttons of a small computer. */}
+                <span className="max-sm:sr-only lg:max-xl:sr-only">{item.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
       <div data-slot="publish" className="ml-auto flex items-center py-0.5 lg:ml-0 lg:py-1">
