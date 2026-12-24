@@ -71,10 +71,14 @@ test("a merchant opens a store and a customer buys in it", async ({ page, browse
     await expect(visitor.getByText("ORD-000001").first()).toBeVisible();
   });
 
-  await test.step("only the merchant sees the order", async () => {
+  await test.step("only the merchant sees the order and who bought", async () => {
     const orders = (await ask(page, "listOrders", store.id)).data as unknown as { number: string }[];
     expect(orders.map((order) => order.number)).toEqual(["ORD-000001"]);
-    expect((await ask(visitor, "listOrders", store.id)).error?.code).toBe("UNAUTHENTICATED");
+    const customers = (await ask(page, "listCustomers", store.id)).data as unknown as { name: string; orderCount: number }[];
+    expect(customers).toEqual([expect.objectContaining({ name: "María Pérez", orderCount: 1 })]);
+    for (const operation of ["listOrders", "listCustomers"]) {
+      expect((await ask(visitor, operation, store.id)).error?.code).toBe("UNAUTHENTICATED");
+    }
   });
 
   await test.step("a change reaches the public page at once", async () => {

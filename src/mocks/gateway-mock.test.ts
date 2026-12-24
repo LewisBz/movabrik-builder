@@ -81,7 +81,12 @@ describe("persistence", () => {
 
 describe("shared storage", () => {
   const customer = { name: "Ana Pérez", phone: "3001234567", address: "Calle 10 # 5-20", city: "Bogotá", notes: "" };
-  const order = { slug: PERFUME_SLUG, items: [{ productId: "prod-esencia-01", quantity: 1 }], customer };
+  const order = () => ({
+    requestId: crypto.randomUUID(),
+    slug: PERFUME_SLUG,
+    items: [{ productId: "prod-esencia-01", quantity: 1 }],
+    customer,
+  });
 
   it("sees writes made by another gateway and does not overwrite them", async () => {
     const storage = createMemoryStorage();
@@ -89,10 +94,10 @@ describe("shared storage", () => {
     const second = createMockGateway({ storage, latencyMs: 0 });
     const before = expectOk(await first.listOrders("store-esencia")).length;
 
-    expectOk(await second.createOrder(order));
+    expectOk(await second.createOrder(order()));
     expect(expectOk(await first.listOrders("store-esencia"))).toHaveLength(before + 1);
 
-    expectOk(await first.createOrder(order));
+    expectOk(await first.createOrder(order()));
     expect(expectOk(await second.listOrders("store-esencia"))).toHaveLength(before + 2);
   });
 

@@ -5,6 +5,7 @@ import type {
   Product,
   Session,
   Store,
+  StoreCustomer,
   StoreRevision,
 } from "./entities";
 import type { CreateOrderInput, Credentials, SignUpInput } from "./inputs";
@@ -62,6 +63,7 @@ export interface DemoStart {
 //   createOrder answers VALIDATION for them.
 // - importCatalog gives every imported product a suggested price.
 // - createOrder answers VALIDATION when the order total exceeds MONEY_MAX_MINOR.
+// - createOrder records a requestId once per store. Sent again, it answers the receipt of the first order.
 // - An operation that fails changes nothing.
 export interface StorefrontGateway {
   getSession(): Promise<Result<Session | null>>;
@@ -97,6 +99,8 @@ export interface StorefrontGateway {
   getPublishedStore(slug: string): Promise<Result<PublishedStore>>;
   createOrder(input: CreateOrderInput): Promise<Result<OrderReceipt>>;
   listOrders(storeId: string): Promise<Result<Order[]>>;
+  // The customer with the latest order first.
+  listCustomers(storeId: string): Promise<Result<StoreCustomer[]>>;
 }
 
 export type GatewayOperation = keyof StorefrontGateway;

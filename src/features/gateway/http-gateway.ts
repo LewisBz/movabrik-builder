@@ -50,6 +50,7 @@ export function createHttpGateway(send: Fetcher = (url, init) => fetch(url, init
     updateProductPrice: (input) => call("updateProductPrice", input),
     getPublishedStore: (slug) => call("getPublishedStore", slug),
     createOrder: (input) => call("createOrder", input),
+    listCustomers: (storeId) => call("listCustomers", storeId),
     listOrders: (storeId) => call("listOrders", storeId),
   };
 }

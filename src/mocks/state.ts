@@ -36,6 +36,8 @@ export const MockStateSchema = z.strictObject({
   products: z.array(ProductSchema),
   orders: z.array(OrderSchema),
   orderSequence: z.number().int().min(0),
+  // Which order each requestId created. Data saved before it existed has none.
+  orderRequests: z.array(z.strictObject({ requestId: idSchema, orderId: idSchema })).default([]),
   promptLog: z.array(z.strictObject({ userId: idSchema, at: isoDateSchema })),
 });
 
@@ -59,6 +61,7 @@ export interface MockState {
   products: Product[];
   orders: Order[];
   orderSequence: number;
+  orderRequests: { requestId: string; orderId: string }[];
   promptLog: { userId: string; at: string }[];
 }
 
@@ -84,6 +87,7 @@ export function createFixtureState(): MockState {
     products: FIXTURES.products.map((product) => ({ ...product })),
     orders: structuredClone(FIXTURES.orders),
     orderSequence: FIXTURES.orders.length,
+    orderRequests: [],
     promptLog: [],
   };
 }

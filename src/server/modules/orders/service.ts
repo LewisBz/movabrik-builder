@@ -1,5 +1,6 @@
 import {
   MONEY_MAX_MINOR,
+  phoneKey,
   profit,
   type CreateOrderInput,
   type Currency,
@@ -8,6 +9,7 @@ import {
   type OrderReceipt,
   type Product,
   type Result,
+  type StoreCustomer,
 } from "@/contract";
 import type { Database, Queryable } from "@/server/shared/database";
 import type { OwnedStoreId } from "@/server/shared/owned-store";
@@ -31,19 +33,34 @@ export type Orders = ReturnType<typeof createOrders>;
 export function createOrders({ db, findSellable }: OrdersDeps) {
   return {
     // Prices come from the catalogue. The visitor only says which products and how many.
-    async create(shop: OpenShop, { items, customer }: CreateOrderInput): Promise<Result<OrderReceipt>> {
-      return db.transact(async (tx) => {
-        const products = await findSellable(tx, shop.storeId, items.map((item) => item.productId));
+    async create(shop: OpenShop, { requestId, items, customer }: CreateOrderInput): Promise<Result<OrderReceipt>> {
+      const { storeId, currency, whatsappPhone } = shop;
+      const receipt = (order: Pick<Order, "number" | "total">): Result<OrderReceipt> =>
+        ok({ number: order.number, total: order.total, currency, whatsappPhone });
+
+      const earlier = await repository.findByRequest(db, storeId, requestId);
+      if (earlier) return receipt(earlier);
+      const created = await db.transact(async (tx) => {
+        const products = await findSellable(tx, storeId, items.map((item) => item.productId));
         const priced = priceOrder(items, products);
         if (!priced) return fail("VALIDATION");
-        const number = await repository.nextOrderNumber(tx, shop.storeId);
-        await repository.insertOrder(tx, { ...priced, number, storeId: shop.storeId, customer });
-        return ok({ number, total: priced.total, currency: shop.currency, whatsappPhone: shop.whatsappPhone });
+        const number = await repository.nextOrderNumber(tx, storeId);
+        const customerId = await repository.findOrAddCustomer(tx, storeId, phoneKey(customer.phone, currency));
+        const stored = await repository.insertOrder(tx, { ...priced, number, storeId, customer, customerId, requestId });
+        return stored ? receipt({ number, total: priced.total }) : fail("CONFLICT");
       });
+      if (created.ok || created.error.code !== "CONFLICT") return created;
+      // The same order arrived twice at the same moment and the other one was stored.
+      const winner = await repository.findByRequest(db, storeId, requestId);
+      return winner ? receipt(winner) : created;
     },
 
     async list(storeId: OwnedStoreId): Promise<Result<Order[]>> {
       return ok(await repository.listOrders(db, storeId));
+    },
+
+    async listCustomers(storeId: OwnedStoreId): Promise<Result<StoreCustomer[]>> {
+      return ok(await repository.listCustomers(db, storeId));
     },
   };
 }

@@ -1,7 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { REFUSED_ERROR } from "@/config/refused";
 import { classifyOrderFailure } from "./order-failure";
-import { clearDraft, getDraft, isCartOpen, setCartOpen, setDraft, subscribeCartSession } from "./cart-session";
+import {
+  clearDraft,
+  forgetRequest,
+  getDraft,
+  isCartOpen,
+  requestIdFor,
+  setCartOpen,
+  setDraft,
+  subscribeCartSession,
+} from "./cart-session";
 import { emptyCustomerDraft } from "./customer-form";
 
 describe("order failures", () => {
@@ -34,5 +43,14 @@ describe("cart session memory", () => {
     expect(getDraft("session-c")).toEqual(draft);
     clearDraft("session-c");
     expect(getDraft("session-c")).toEqual(emptyCustomerDraft());
+  });
+
+  it("keeps the id of an order until its content changes or it is received", () => {
+    const first = requestIdFor("session-d", { items: [1] });
+    expect(requestIdFor("session-d", { items: [1] })).toBe(first);
+    const changed = requestIdFor("session-d", { items: [2] });
+    expect(changed).not.toBe(first);
+    forgetRequest("session-d");
+    expect(requestIdFor("session-d", { items: [2] })).not.toBe(changed);
   });
 });

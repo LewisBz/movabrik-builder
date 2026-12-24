@@ -82,7 +82,7 @@ export const CHECKOUT_COPY = {
     placeOrder: "Place order",
     sending: "Sending your order...",
     networkError:
-      "The connection failed. Your order may already have been received, so check WhatsApp or ask the store before you send it again.",
+      "The connection failed. Send the order again without changing it: if the store already has it, it will not be repeated.",
     validationError: "A product in your cart is no longer available. We refreshed your cart, so check it before you order.",
     notFoundError: "This store is no longer taking orders.",
     refusedError: "The security filter blocked your details. Remove symbols such as < and >, or web addresses, then try again.",
@@ -136,7 +136,7 @@ export const CHECKOUT_COPY = {
     placeOrder: "Hacer pedido",
     sending: "Enviando tu pedido...",
     networkError:
-      "Falló la conexión. Tu pedido puede haber llegado, así que revisa WhatsApp o pregúntale a la tienda antes de enviarlo otra vez.",
+      "Falló la conexión. Envía el pedido otra vez sin cambiarlo: si la tienda ya lo tiene, no se repetirá.",
     validationError: "Un producto de tu carrito ya no está disponible. Actualizamos tu carrito; revísalo antes de pedir.",
     notFoundError: "Esta tienda ya no recibe pedidos.",
     refusedError: "El filtro de seguridad bloqueó tus datos. Quita símbolos como < y >, o direcciones web, e inténtalo de nuevo.",
