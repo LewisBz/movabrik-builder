@@ -5,6 +5,9 @@ import { SessionBoundary } from "@/features/auth/session-boundary";
 import { AppShell } from "@/features/shell/app-shell";
 import { AccountStore } from "@/features/shell/account-store";
 
+// One day. Without a time, Amplify Hosting answers a link with the whole HTML page (see navigation-data.test.ts).
+export const revalidate = 86400;
+
 // Private screens: never indexed, and every one of them waits for a confirmed session and store.
 export const metadata: Metadata = {
   robots: { index: false, follow: false },

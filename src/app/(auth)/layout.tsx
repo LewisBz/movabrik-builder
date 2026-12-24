@@ -6,6 +6,9 @@ import { SessionBoundary } from "@/features/auth/session-boundary";
 import { EXAMPLE_STORES } from "@/features/marketing/examples";
 import { BrowserBar, FramedStore } from "@/features/marketing/framed-store";
 
+// One day. Without a time, Amplify Hosting answers a link with the whole HTML page (see navigation-data.test.ts).
+export const revalidate = 86400;
+
 // The form on one side and, on wide screens, an example of what the account is for on the other.
 export default function AuthLayout({ children }: Readonly<{ children: ReactNode }>) {
   const example = EXAMPLE_STORES[0];
