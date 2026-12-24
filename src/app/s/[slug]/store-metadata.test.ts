@@ -41,7 +41,7 @@ describe("buildStoreMetadata for a found store", () => {
     const customized = {
       ...snapshot,
       sections: snapshot.sections.map((section): Section =>
-        section.type === "HeroBanner" ? { id: section.id, type: "Composition", props: compositionFromHero(section.props) } : section,
+        section.type === "HeroBanner" ? { id: section.id, type: "Composition", props: compositionFromHero(section.props, snapshot.theme) } : section,
       ),
     };
     expect(buildStoreMetadata("casa-prueba", found(customized), ORIGIN)).toEqual(buildStoreMetadata("casa-prueba", found(snapshot), ORIGIN));
