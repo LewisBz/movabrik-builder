@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { LIMITS } from "@/contract";
+import { LIMITS, type Niche } from "@/contract";
+import { detectLanguage, isDarkRequest, matchNiche, normalisePrompt } from "@/mocks/generation";
 import { addToHistory, HISTORY_LIMIT, promptProblem, REQUEST_EXAMPLES } from "./prompt-rules";
 
 describe("promptProblem", () => {
@@ -20,10 +21,33 @@ describe("promptProblem", () => {
 });
 
 describe("REQUEST_EXAMPLES", () => {
-  it("offers four requests, one of them the Spanish perfume request", () => {
-    expect(REQUEST_EXAMPLES).toHaveLength(4);
-    expect(REQUEST_EXAMPLES.map((example) => example.text)).toContain("quiero vender perfumes elegantes, estilo oscuro");
-    for (const example of REQUEST_EXAMPLES) expect(promptProblem(example.text)).toBeNull();
+  it("offers four requests in each language, one of them the Spanish perfume request", () => {
+    expect(REQUEST_EXAMPLES.en).toHaveLength(4);
+    expect(REQUEST_EXAMPLES.es).toHaveLength(4);
+    expect(REQUEST_EXAMPLES.es.map((example) => example.text)).toContain("quiero vender perfumes elegantes, estilo oscuro");
+    for (const examples of Object.values(REQUEST_EXAMPLES)) {
+      for (const example of examples) expect(promptProblem(example.text)).toBeNull();
+    }
+  });
+
+  // The simulated assistant reads the words of a request: each example must lead to the store it names, in its language.
+  it("leads the simulated assistant to the niche, the look and the language it names", () => {
+    const leads: Readonly<Record<string, { readonly niche: Niche; readonly dark: boolean }>> = {
+      "perfume-dark": { niche: "perfume", dark: true },
+      "fashion-light": { niche: "fashion", dark: false },
+      "home-light": { niche: "home", dark: false },
+      "tech-dark": { niche: "tech", dark: true },
+    };
+    for (const language of ["en", "es"] as const) {
+      for (const example of REQUEST_EXAMPLES[language]) {
+        const normalised = normalisePrompt(example.text);
+        const lead = leads[example.key];
+        expect(lead, example.key).toBeDefined();
+        expect(matchNiche(normalised), example.text).toBe(lead?.niche);
+        expect(isDarkRequest(normalised), example.text).toBe(lead?.dark);
+        expect(detectLanguage(normalised), example.text).toBe(language);
+      }
+    }
   });
 });
 

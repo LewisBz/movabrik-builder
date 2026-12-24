@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatMoney } from "@/contract";
-import { buildOrderMessage, buildWhatsappUrl, MESSAGE_MAX_LENGTH, type OrderMessageInput } from "./whatsapp-message";
+import { buildMerchantMessage, buildOrderMessage, buildWhatsappUrl, MESSAGE_MAX_LENGTH, type OrderMessageInput } from "./whatsapp-message";
 
 const customer = { name: "María Pérez", phone: "3001234567", address: "Calle 10 # 5-20 & apto 301", city: "Medellín", notes: "" };
 
@@ -97,5 +97,37 @@ describe("order message", () => {
   it("has no link when the store has no number, or the number is not digits", () => {
     expect(buildWhatsappUrl(null, "hola")).toBeNull();
     expect(buildWhatsappUrl("+57 300", "hola")).toBeNull();
+  });
+});
+
+describe("message from the store to its customer", () => {
+  it("speaks as the store, greets the customer and asks to confirm the order", () => {
+    const text = buildMerchantMessage(input());
+    expect(text.split("\n")[0]).toBe("Hola María Pérez, te escribimos de Casa Esencia. Recibimos tu pedido ORD-000042.");
+    expect(text).not.toContain("quiero confirmar mi pedido");
+    expect(text).toContain("2 x Amber oud 50 ml");
+    expect(text).toContain("Dirección: Calle 10 # 5-20 & apto 301");
+    expect(text).toContain("Pago contra entrega");
+    expect(text.split("\n").at(-1)).toBe("¿Nos confirmas que estos datos están bien para enviarlo?");
+  });
+
+  it("writes the English version in English", () => {
+    const text = buildMerchantMessage(input({ language: "en" }));
+    expect(text.split("\n")[0]).toBe("Hello María Pérez, this is Casa Esencia. We received your order ORD-000042.");
+    expect(text.split("\n").at(-1)).toBe("Can you confirm that these details are right, so we can send it?");
+  });
+
+  it("keeps the question at the end, whatever the size of the order", () => {
+    const lines = Array.from({ length: 60 }, (_, index) => ({ title: `Product number ${index}`, quantity: 1, unitPrice: 1000, lineTotal: 1000 }));
+    const text = buildMerchantMessage(input({ lines }));
+    expect(text.length).toBeLessThanOrEqual(MESSAGE_MAX_LENGTH);
+    expect(text).toContain("productos más");
+    expect(text.endsWith("para enviarlo?")).toBe(true);
+  });
+});
+
+describe("chat link without a text", () => {
+  it("opens the chat with nothing written", () => {
+    expect(buildWhatsappUrl("573001234567", "")).toBe("https://wa.me/573001234567");
   });
 });

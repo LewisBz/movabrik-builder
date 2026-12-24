@@ -9,13 +9,19 @@ import type { InvalidDraft } from "./field-rules";
 
 const KEY_PREFIX = "movabrik-builder:unsaved:";
 
+const ProblemSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("empty") }),
+  z.object({ kind: z.literal("too-short"), min: z.number().int().min(0).max(10_000) }),
+  z.object({ kind: z.literal("too-long"), max: z.number().int().min(0).max(10_000) }),
+  z.object({ kind: z.literal("rejected") }),
+]);
+
 const DraftSchema = z.object({
   key: z.string().max(200),
   sectionId: z.string().max(64),
   field: z.string().max(80),
-  label: z.string().max(80),
   text: z.string().max(10_000),
-  message: z.string().max(200),
+  problem: ProblemSchema,
 });
 
 const RecordSchema = z.object({

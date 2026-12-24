@@ -23,7 +23,7 @@ const edits: UnsavedEdits = {
   baseRevisionId: "rev-1",
   edited: true,
   snapshot: { ...base, theme: { ...base.theme, scale: "lg" } },
-  drafts: [{ key: "hero.headline", sectionId: "hero", field: "headline", label: "Headline", text: "", message: "Write something here." }],
+  drafts: [{ key: "hero.headline", sectionId: "hero", field: "headline", text: "", problem: { kind: "empty" } }],
 };
 
 const read = (storage: Storage, store = "store-1") => listUnsaved(store, PRODUCTS, storage).map((record) => record.edits);

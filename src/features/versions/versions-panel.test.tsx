@@ -2,6 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createDefaultSnapshot, type StoreRevision } from "@/contract";
+import { PageLanguage } from "@/i18n/language-context";
 import { buildVersionRows } from "./revision-rows";
 import { VersionsPanel } from "./versions-panel";
 
@@ -103,5 +104,23 @@ describe("VersionsPanel", () => {
   it("says so when there are no versions", () => {
     render(<VersionsPanel rows={[]} error={undefined} onRetry={() => {}} viewingId={null} onSelect={() => {}} />);
     expect(screen.getByText("No versions yet")).toBeInTheDocument();
+  });
+});
+
+describe("VersionsPanel in Spanish", () => {
+  it("writes the badges and the day in Spanish, and the relative time with its number", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-22T10:02:10.000Z") });
+    try {
+      render(
+        <PageLanguage language="es">
+          <VersionsPanel rows={rowsOf(three, "third", "second")} error={undefined} onRetry={() => {}} viewingId={null} onSelect={() => {}} />
+        </PageLanguage>,
+      );
+      const newest = screen.getByRole("button", { name: /Summary third/ });
+      expect(within(newest).getByText("Borrador")).toBeInTheDocument();
+      expect(newest).toHaveTextContent("hace 2 minutos");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

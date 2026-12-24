@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
+import { useCopy } from "@/i18n/language-context";
 import { cn } from "./cn";
+import { UI_COPY } from "./copy";
 
 export type SwitchProps = Omit<ComponentPropsWithRef<"input">, "type" | "role" | "aria-checked"> & {
   label: ReactNode;
@@ -9,6 +11,7 @@ export type SwitchProps = Omit<ComponentPropsWithRef<"input">, "type" | "role" |
 };
 
 export function Switch({ label, hint, className, id, ref, ...props }: SwitchProps) {
+  const copy = useCopy(UI_COPY);
   const autoId = useId();
   const inputId = id ?? autoId;
   const hintId = `${inputId}-hint`;
@@ -35,10 +38,10 @@ export function Switch({ label, hint, className, id, ref, ...props }: SwitchProp
             className="peer sr-only"
           />
           <span aria-hidden="true" className="hidden text-sm text-fg-muted peer-checked:inline">
-            On
+            {copy.on}
           </span>
           <span aria-hidden="true" className="text-sm text-fg-muted peer-checked:hidden">
-            Off
+            {copy.off}
           </span>
           <span
             aria-hidden="true"

@@ -35,17 +35,23 @@ interface Answer<T> {
 
 // Loads through the gateway. `key` names the inputs: when it changes, the old answer is dropped.
 // Only the newest request may write its answer, and nothing is written after unmount.
-export function useGatewayQuery<T>(key: string, call: GatewayCall<T>): GatewayQuery<T> {
+// `known` is the answer for the first key when the caller already has it, so it is not asked for again.
+export function useGatewayQuery<T>(key: string, call: GatewayCall<T>, known?: T): GatewayQuery<T> {
   const gateway = useGateway();
   const callRef = useRef(call);
   const [attempt, setAttempt] = useState(0);
-  const [answer, setAnswer] = useState<Answer<T> | null>(null);
+  const [answer, setAnswer] = useState<Answer<T> | null>(() =>
+    known === undefined ? null : { key, attempt: 0, result: { ok: true, data: known } },
+  );
+  const knownKey = useRef(known === undefined ? null : key);
 
   useEffect(() => {
     callRef.current = call;
   });
 
   useEffect(() => {
+    if (knownKey.current === key && attempt === 0) return;
+    knownKey.current = null;
     let current = true;
     void settle(() => callRef.current(gateway)).then((result) => {
       if (current) setAnswer({ key, attempt, result });

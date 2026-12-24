@@ -28,6 +28,8 @@ vi.mock("next/font/google", () => {
 });
 
 const PERFUME_REQUEST = "quiero vender perfumes elegantes, estilo oscuro";
+// The first example of the English screen; the Spanish one is PERFUME_REQUEST.
+const PERFUME_EXAMPLE = "I want to sell elegant perfumes, dark style";
 
 interface Harness {
   readonly gateway: StorefrontGateway;
@@ -83,12 +85,106 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("loading", () => {
+  it("reads the store, its versions and its products once each", async () => {
+    const harness = await demoHarness();
+    const reads = {
+      store: vi.spyOn(harness.gateway, "getMyStore"),
+      versions: vi.spyOn(harness.gateway, "listRevisions"),
+      products: vi.spyOn(harness.gateway, "listProducts"),
+    };
+    await renderWorkspace(harness);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(Object.entries(reads).map(([name, spy]) => [name, spy.mock.calls.length])).toEqual([
+      ["store", 1],
+      ["versions", 1],
+      ["products", 1],
+    ]);
+  });
+});
+
+describe("leaving while a store is being built", () => {
+  // The dashboard keeps the store provider while the pages under it change.
+  const at = (harness: Harness, page: "builder" | "orders") => (
+    <GatewayProvider gateway={harness.gateway}>
+      <CurrentStoreProvider>
+        <ToastProvider>{page === "builder" ? <Signed /> : <p>Orders page</p>}</ToastProvider>
+      </CurrentStoreProvider>
+    </GatewayProvider>
+  );
+
+  // Builds wait until the test lets them go on, so it can leave the page in between.
+  function holdBuilds(harness: Harness) {
+    const build = harness.gateway.generateStore.bind(harness.gateway);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const spy = vi.spyOn(harness.gateway, "generateStore").mockImplementation(async (input) => {
+      await held;
+      return build(input);
+    });
+    return { release: () => act(async () => release()), spy };
+  }
+
+  it("still shows the build on coming back, does not start another, and ends with its result", async () => {
+    const harness = await demoHarness();
+    const { release, spy } = holdBuilds(harness);
+    const { rerender } = render(at(harness, "builder"));
+    await screen.findByLabelText("Describe your store");
+    await buildWith(PERFUME_REQUEST);
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect((await screen.findAllByText("Building your store")).length).toBeGreaterThan(0);
+
+    rerender(at(harness, "orders"));
+    expect(screen.getByText("Orders page")).toBeInTheDocument();
+    rerender(at(harness, "builder"));
+    expect((await screen.findAllByText("Building your store")).length).toBeGreaterThan(0);
+
+    await release();
+    const heading = await screen.findByRole("heading", { level: 2, name: "Last change" }, { timeout: 5000 });
+    expect(within(heading.closest("section") as HTMLElement).getByText(`“${PERFUME_REQUEST}”`)).toBeInTheDocument();
+    expect(screen.queryByText("Updated to the latest version of your store")).not.toBeInTheDocument();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("says how the build ended when the user is on another page", async () => {
+    const harness = await demoHarness();
+    const { release } = holdBuilds(harness);
+    const { rerender } = render(at(harness, "builder"));
+    await screen.findByLabelText("Describe your store");
+    await buildWith(PERFUME_REQUEST);
+    rerender(at(harness, "orders"));
+    await release();
+    expect(await screen.findByText("Your new store is ready")).toBeInTheDocument();
+
+    rerender(at(harness, "builder"));
+    expect(await screen.findByLabelText("Describe your store")).toHaveValue("");
+    expect(screen.queryByText("Building your store")).not.toBeInTheDocument();
+  });
+
+  it("keeps the request and says so when the build fails on another page", async () => {
+    const harness = await demoHarness();
+    harness.failures.generateStore = { code: "AI_UNAVAILABLE" };
+    const { release } = holdBuilds(harness);
+    const { rerender } = render(at(harness, "builder"));
+    await screen.findByLabelText("Describe your store");
+    await buildWith(PERFUME_REQUEST);
+    rerender(at(harness, "orders"));
+    await release();
+    expect(await screen.findByText("Your store could not be built")).toBeInTheDocument();
+
+    rerender(at(harness, "builder"));
+    expect(await screen.findByLabelText("Describe your store")).toHaveValue(PERFUME_REQUEST);
+  });
+});
+
 describe("first use and sending", () => {
   it("shows the draft as saved, with the first-use button and what the assistant chooses from", async () => {
     await renderWorkspace(await demoHarness());
     expect(screen.getByRole("heading", { level: 1, name: "Builder" })).toBeInTheDocument();
     expect(screen.getByText("Draft saved")).toBeInTheDocument();
-    expect(screen.getByText(/chooses among tested blocks, approved images and your store's own products/)).toBeInTheDocument();
+    expect(screen.getByText(/chooses among tested sections, approved images and your store's own products/)).toBeInTheDocument();
     expect(buildButton()).toBeEnabled();
   });
 
@@ -109,8 +205,20 @@ describe("first use and sending", () => {
 
     expect(screen.getByRole("button", { name: "Apply changes" })).toBeInTheDocument();
     expect(requestBox()).toHaveValue("");
-    expect(screen.getByRole("heading", { level: 2, name: "Recent requests" })).toBeInTheDocument();
     expect(screen.getAllByText(/New store ready in the preview/).length).toBeGreaterThan(0);
+  });
+
+  it("lists the requests before the last one, which is already shown with its result", async () => {
+    await renderWorkspace(await demoHarness());
+    await buildWith(PERFUME_REQUEST);
+    await screen.findByRole("heading", { level: 2, name: "Last change" });
+    expect(screen.queryByRole("heading", { name: "Earlier requests" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Try an example" })).not.toBeInTheDocument();
+
+    await userEvent.type(requestBox(), "tienda de tecnología oscura");
+    await userEvent.click(buildButton("Apply changes"));
+    const heading = await screen.findByRole("heading", { level: 2, name: "Earlier requests" });
+    expect(within(heading.closest("section") as HTMLElement).getAllByRole("button").map((item) => item.textContent)).toEqual([PERFUME_REQUEST]);
   });
 
   it("sends with Ctrl + Enter", async () => {
@@ -133,10 +241,10 @@ describe("first use and sending", () => {
     expect(screen.getByText("Write at least 3 characters so the assistant has something to build from.")).toBeInTheDocument();
   });
 
-  it("fills the field from an example, including the Spanish one", async () => {
+  it("fills the field from an example written in the language of the screen", async () => {
     await renderWorkspace(await demoHarness());
-    await userEvent.click(screen.getByRole("button", { name: PERFUME_REQUEST }));
-    expect(requestBox()).toHaveValue(PERFUME_REQUEST);
+    await userEvent.click(screen.getByRole("button", { name: PERFUME_EXAMPLE }));
+    expect(requestBox()).toHaveValue(PERFUME_EXAMPLE);
   });
 
   it("keeps a typed request when the page is opened again in this session", async () => {
@@ -154,13 +262,13 @@ describe("states of a build", () => {
     await renderWorkspace(await demoHarness(300));
     await buildWith(PERFUME_REQUEST);
 
-    expect(await screen.findByText(/Working for/)).toBeInTheDocument();
+    expect(await screen.findByText("Building your store")).toBeInTheDocument();
     expect(screen.getByText("Your text is kept while we build.")).toBeInTheDocument();
     expect(requestBox()).toBeDisabled();
     // While loading, the button also carries the spinner's "Loading" label. It refuses clicks without being
     // disabled, which would drop the keyboard focus.
     expect(screen.getByRole("button", { name: /Build my store/ })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("button", { name: PERFUME_REQUEST })).toBeDisabled();
+    expect(screen.getByRole("button", { name: PERFUME_EXAMPLE })).toBeDisabled();
     expect(screen.getByRole("region", { name: /Store preview/ })).toBeInTheDocument();
     await screen.findByRole("heading", { level: 2, name: "Last change" }, { timeout: 3000 });
   });

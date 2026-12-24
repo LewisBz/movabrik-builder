@@ -1,7 +1,9 @@
 "use client";
 
+import { useCopy } from "@/i18n/language-context";
 import { Button } from "./button";
 import { cn } from "./cn";
+import { UI_COPY } from "./copy";
 import { AlertIcon } from "./icons";
 
 export type ErrorStateProps = {
@@ -13,7 +15,8 @@ export type ErrorStateProps = {
   className?: string;
 };
 
-export function ErrorState({ title, text, onRetry, retryLabel = "Try again", headingLevel = 2, className }: ErrorStateProps) {
+export function ErrorState({ title, text, onRetry, retryLabel, headingLevel = 2, className }: ErrorStateProps) {
+  const copy = useCopy(UI_COPY);
   const Heading = headingLevel === 1 ? "h1" : headingLevel === 3 ? "h3" : "h2";
   return (
     <div role="alert" className={cn("flex flex-col items-start gap-3 rounded-card border border-danger-text/30 bg-danger-subtle p-6", className)}>
@@ -24,7 +27,7 @@ export function ErrorState({ title, text, onRetry, retryLabel = "Try again", hea
       <p className="text-base text-fg-muted">{text}</p>
       {onRetry ? (
         <Button variant="secondary" onClick={() => onRetry()}>
-          {retryLabel}
+          {retryLabel ?? copy.tryAgain}
         </Button>
       ) : null}
     </div>

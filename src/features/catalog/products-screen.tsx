@@ -2,15 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Button, ConfirmDialog, EmptyState, ErrorState, Notice, Skeleton, useToast } from "@/components/ui";
+import { Button, ConfirmDialog, EmptyState, ErrorState, Notice, TableSkeleton, useToast } from "@/components/ui";
 import type { Product, Store, StorefrontGateway } from "@/contract";
 import { describeError } from "@/config/errors";
 import { useCurrentStore } from "@/features/shell/current-store";
 import { setLeaveGuard } from "@/features/shell/leave-guard";
 import { useGatewayAction, useGatewayQuery } from "@/features/gateway/hooks";
 import { useOutsideChanges } from "@/features/gateway/outside-changes";
+import { useCopy, useLanguage } from "@/i18n/language-context";
 import { CatalogueImport, ImportButton, ImportStatus, NoProducts, ProductFilters, ProductSummary, type ImportNotice } from "./product-controls";
 import { ProductTable } from "./product-table";
+import { PRODUCTS_COPY } from "./products-copy";
 import {
   categoriesOf,
   listQueryParams,
@@ -33,6 +35,8 @@ export function ProductsScreen() {
 }
 
 function ProductsWorkspace({ store }: { readonly store: Store }) {
+  const language = useLanguage();
+  const copy = useCopy(PRODUCTS_COPY);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const toast = useToast();
@@ -56,22 +60,22 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
   const base = query.data ?? kept ?? NO_PRODUCTS;
   const published = store.publishedRevId !== null;
 
-  const titleOf = (productId: string) => base.find((product) => product.id === productId)?.title ?? "A product";
+  const titleOf = (productId: string) => base.find((product) => product.id === productId)?.title ?? copy.aProduct;
   function reportSaved(product: Product) {
     const off = product.price === 0;
-    const where = published ? "your published store" : "your store";
+    const where = published ? copy.publishedStore : copy.store;
     toast.show({
       tone: "success",
-      title: off ? "Price removed" : "Price saved",
-      description: off ? `${product.title} is off sale until you set a price.` : `${product.title} has its new price in ${where}.`,
+      title: off ? copy.priceRemoved : copy.priceSaved,
+      description: off ? copy.offSale(product.title) : copy.hasPrice(product.title, where),
     });
   }
   function reportFailed(outcome: SaveOutcome) {
     if (outcome.ok) return;
     toast.show({
       tone: "danger",
-      title: `Price not saved: ${titleOf(outcome.productId)}`,
-      description: describeError(outcome.error).action,
+      title: copy.priceNotSaved(titleOf(outcome.productId)),
+      description: describeError(outcome.error, language).action,
     });
   }
 
@@ -179,10 +183,7 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
     return (
       <section aria-labelledby="products-title" className="flex flex-col gap-6">
         <PageTitle />
-        <div role="status" aria-label="Loading products" className="flex flex-col gap-3">
-          <Skeleton className="h-24" />
-          <Skeleton className="h-64" />
-        </div>
+        <TableSkeleton label={copy.loading} picture />
       </section>
     );
   }
@@ -191,7 +192,7 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
     return (
       <section aria-labelledby="products-title" className="flex flex-col gap-6">
         <PageTitle />
-        <ErrorState title="The products could not be loaded" text="Check your connection, then try again." onRetry={query.retry} />
+        <ErrorState title={copy.loadFailed} text={copy.checkConnection} onRetry={query.retry} />
       </section>
     );
   }
@@ -221,14 +222,14 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
       {query.error !== undefined ? (
         <Notice
           tone="warning"
-          title="The products could not be refreshed"
+          title={copy.refreshFailed}
           action={
             <Button size="sm" variant="secondary" onClick={query.retry}>
-              Try again
+              {copy.tryAgain}
             </Button>
           }
         >
-          {describeError(query.error).action}
+          {describeError(query.error, language).action}
         </Notice>
       ) : null}
 
@@ -252,11 +253,11 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
           {view.length === 0 ? (
             <EmptyState
               headingLevel={2}
-              title="No products match these filters"
-              text="Try another search or category, or clear the filters to see every product."
+              title={copy.noMatch}
+              text={copy.noMatchText}
               action={
                 <Button variant="secondary" onClick={clearFilters}>
-                  Clear filters
+                  {copy.clearFilters}
                 </Button>
               }
             />
@@ -277,10 +278,10 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
 
       <ConfirmDialog
         open={leaving !== null}
-        title="A price is still saving"
-        description="If you sign out now, the new price may not be saved."
-        confirmLabel="Sign out anyway"
-        cancelLabel="Wait"
+        title={copy.leaveTitle}
+        description={copy.leaveText}
+        confirmLabel={copy.signOutAnyway}
+        cancelLabel={copy.wait}
         onCancel={() => setLeaving(null)}
         onConfirm={() => {
           setLeaving(null);
@@ -292,9 +293,10 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
 }
 
 function PageTitle() {
+  const copy = useCopy(PRODUCTS_COPY);
   return (
     <h1 id="products-title" className="font-display text-2xl font-semibold text-fg md:text-3xl">
-      Products
+      {copy.title}
     </h1>
   );
 }

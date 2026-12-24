@@ -1,11 +1,14 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { PALETTES, BODY_FONTS, HEADING_FONTS, RADII, SCALES, type Language, type Palette, type StoreSnapshot, type Theme } from "@/contract";
+import { PALETTES, BODY_FONTS, HEADING_FONTS, RADII, SCALES, type Palette, type StoreSnapshot, type Theme } from "@/contract";
 import { fontStack } from "@/features/theme/font-stacks";
 import { FONT_CLASS_NAMES } from "@/features/theme/fonts";
 import { RADIUS_TOKENS } from "@/features/theme/tokens";
+import { LANGUAGE_NAMES, type Language } from "@/i18n/language";
+import { useCopy, useLanguage } from "@/i18n/language-context";
 import { ChoiceGroup, type ChoiceOption } from "./choice-group";
+import { DESIGN_COPY } from "./design-copy";
 import { setLanguage, setTheme, type EditResult } from "./manual-edits";
 
 export interface DesignPanelProps {
@@ -15,10 +18,7 @@ export interface DesignPanelProps {
   readonly productIds: readonly string[];
 }
 
-const SCALE_LABEL: Record<(typeof SCALES)[number], string> = { sm: "Small", md: "Medium", lg: "Large" };
 const SCALE_SIZE: Record<(typeof SCALES)[number], string> = { sm: "0.875rem", md: "1rem", lg: "1.125rem" };
-const RADIUS_LABEL: Record<(typeof RADII)[number], string> = { none: "Square", sm: "Slight", md: "Rounded", lg: "Pill" };
-const LANGUAGE_LABEL: Record<Language, string> = { en: "English", es: "Español" };
 
 // Dark text on light colours and light text on dark ones, so the button sample stays readable.
 export function readableOn(hex: string): "#14201C" | "#FFFFFF" {
@@ -31,17 +31,18 @@ export function readableOn(hex: string): "#14201C" | "#FFFFFF" {
 }
 
 function PaletteSample({ palette }: { readonly palette: Palette }) {
+  const copy = useCopy(DESIGN_COPY);
   return (
     <span className="flex w-full flex-col gap-1.5 rounded-control p-2" style={{ backgroundColor: palette.background, color: palette.text }}>
-      <span className="text-xs font-semibold">Aa Heading</span>
+      <span className="text-xs font-semibold">{copy.headingSample}</span>
       <span className="flex items-center gap-2 text-[11px]">
         <span
           className="rounded-control px-2 py-0.5 font-medium"
           style={{ backgroundColor: palette.primary, color: readableOn(palette.primary) }}
         >
-          Button
+          {copy.button}
         </span>
-        <span className="opacity-80">Body text</span>
+        <span className="opacity-80">{copy.bodyText}</span>
       </span>
     </span>
   );
@@ -49,6 +50,8 @@ function PaletteSample({ palette }: { readonly palette: Palette }) {
 
 // Fonts are fetched when an option is pointed at, focused or chosen, so opening the panel loads at most two.
 export function DesignPanel({ snapshot, locked, edit, productIds }: DesignPanelProps) {
+  const language = useLanguage();
+  const copy = DESIGN_COPY[language];
   const theme: Theme = snapshot.theme;
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set([theme.headingFont, theme.bodyFont]));
   const reveal = (font: string) => setShown((current) => (current.has(font) ? current : new Set([...current, font])));
@@ -65,9 +68,9 @@ export function DesignPanel({ snapshot, locked, edit, productIds }: DesignPanelP
 
   return (
     <div className="flex flex-col gap-6">
-      <Group label="Colours">
+      <Group label={copy.colours}>
         <ChoiceGroup
-          label="Colours"
+          label={copy.colours}
           columns={2}
           value={theme.paletteId}
           disabled={locked}
@@ -76,14 +79,14 @@ export function DesignPanel({ snapshot, locked, edit, productIds }: DesignPanelP
         />
       </Group>
 
-      <Group label="Heading font">
+      <Group label={copy.headingFont}>
         <ChoiceGroup
-          label="Heading font"
+          label={copy.headingFont}
           columns={2}
           value={theme.headingFont}
           disabled={locked}
           onHover={reveal}
-          options={HEADING_FONTS.map((font) => fontOption(font, shown.has(font), "Aa Heading"))}
+          options={HEADING_FONTS.map((font) => fontOption(font, shown.has(font), copy.headingSample))}
           onChange={(headingFont) => {
             reveal(headingFont);
             apply({ headingFont });
@@ -91,14 +94,14 @@ export function DesignPanel({ snapshot, locked, edit, productIds }: DesignPanelP
         />
       </Group>
 
-      <Group label="Body font">
+      <Group label={copy.bodyFont}>
         <ChoiceGroup
-          label="Body font"
+          label={copy.bodyFont}
           columns={2}
           value={theme.bodyFont}
           disabled={locked}
           onHover={reveal}
-          options={BODY_FONTS.map((font) => fontOption(font, shown.has(font), "Body text in this font."))}
+          options={BODY_FONTS.map((font) => fontOption(font, shown.has(font), copy.fontSample))}
           onChange={(bodyFont) => {
             reveal(bodyFont);
             apply({ bodyFont });
@@ -106,30 +109,30 @@ export function DesignPanel({ snapshot, locked, edit, productIds }: DesignPanelP
         />
       </Group>
 
-      <Group label="Text size">
+      <Group label={copy.textSize}>
         <ChoiceGroup
-          label="Text size"
+          label={copy.textSize}
           columns={3}
           value={theme.scale}
           disabled={locked}
           options={SCALES.map((scale) => ({
             value: scale,
-            label: SCALE_LABEL[scale],
+            label: copy.scale[scale],
             sample: <span className="leading-none" style={{ fontSize: SCALE_SIZE[scale] }}>Aa</span>,
           }))}
           onChange={(scale) => apply({ scale })}
         />
       </Group>
 
-      <Group label="Corners">
+      <Group label={copy.corners}>
         <ChoiceGroup
-          label="Corners"
+          label={copy.corners}
           columns={4}
           value={theme.radius}
           disabled={locked}
           options={RADII.map((radius) => ({
             value: radius,
-            label: RADIUS_LABEL[radius],
+            label: copy.radius[radius],
             sample: (
               <span
                 aria-hidden="true"
@@ -142,14 +145,14 @@ export function DesignPanel({ snapshot, locked, edit, productIds }: DesignPanelP
         />
       </Group>
 
-      <Group label="Language">
+      <Group label={copy.language}>
         <ChoiceGroup
-          label="Language"
+          label={copy.language}
           columns={2}
           value={snapshot.language}
           disabled={locked}
-          options={(["en", "es"] as const).map((language) => ({ value: language, label: LANGUAGE_LABEL[language] }))}
-          onChange={(language) => edit((current) => setLanguage(current, language, productIds))}
+          options={(["en", "es"] as const).map((storeLanguage: Language) => ({ value: storeLanguage, label: LANGUAGE_NAMES[storeLanguage] }))}
+          onChange={(storeLanguage) => edit((current) => setLanguage(current, storeLanguage, productIds))}
         />
       </Group>
     </div>

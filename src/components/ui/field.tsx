@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
+import { useCopy } from "@/i18n/language-context";
 import { cn } from "./cn";
+import { UI_COPY } from "./copy";
 import { AlertIcon } from "./icons";
 
 type FieldContextValue = {
@@ -47,6 +49,7 @@ export function Field({
   footer,
   children,
 }: FieldProps) {
+  const copy = useCopy(UI_COPY);
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -71,7 +74,7 @@ export function Field({
           {optional ? (
             <>
               {" "}
-              <span className="font-normal text-fg-muted">(optional)</span>
+              <span className="font-normal text-fg-muted">{copy.optional}</span>
             </>
           ) : null}
         </label>

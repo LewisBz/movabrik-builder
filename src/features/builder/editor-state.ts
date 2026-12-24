@@ -6,7 +6,8 @@ export type GenerationFailure = { readonly kind: "gateway"; readonly error: Gate
 
 export type Operation =
   | { readonly kind: "idle" }
-  | { readonly kind: "generating"; readonly prompt: string }
+  // `startedAt` is set when the editor finds a build that was already running.
+  | { readonly kind: "generating"; readonly prompt: string; readonly startedAt?: number }
   | {
       readonly kind: "failed";
       readonly prompt: string;

@@ -4,20 +4,18 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Field, Notice, Textarea } from "@/components/ui";
 import { LIMITS, type Currency, type Product, type StoreSnapshot } from "@/contract";
 import { featuredProblems } from "@/features/blocks/stored-snapshot";
+import { useLanguage } from "@/i18n/language-context";
 import type { BuildOutcome, Operation } from "./editor-state";
+import { ASSISTANT_COPY } from "./assistant-copy";
 import { secondsUntil } from "./failure-copy";
 import { BuildFailure } from "./build-failure";
 import { BuildPlan, BuildTimer } from "./build-progress";
 import { FeaturedNotice } from "./featured-notice";
-import { chosenProducts, profitSummary } from "@/features/profit/profit-summary";
+import { chosenProducts } from "@/features/profit/chosen-products";
+import { profitSummary } from "@/features/profit/profit-summary";
 import { ResultCard } from "./result-card";
 import { promptProblem, REQUEST_EXAMPLES, type PromptProblem } from "./prompt-rules";
 import { useClock } from "./use-clock";
-
-const PROBLEM_TEXT: Record<PromptProblem, string> = {
-  "too-short": `Write at least ${LIMITS.prompt.min} characters so the assistant has something to build from.`,
-  "too-long": `Keep it to ${LIMITS.prompt.max} characters or fewer.`,
-};
 
 export interface AssistantPanelProps {
   readonly className: string;
@@ -45,6 +43,8 @@ export interface AssistantPanelProps {
 // its place in the tree in both arrangements, so typing and focus survive the change.
 export function AssistantPanel(props: AssistantPanelProps) {
   const { className, prompt, onPromptChange, operation, outcome, history, products, currency, snapshot } = props;
+  const language = useLanguage();
+  const copy = ASSISTANT_COPY[language];
   const [problem, setProblem] = useState<PromptProblem | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -114,19 +114,19 @@ export function AssistantPanel(props: AssistantPanelProps) {
   const elsewhere = props.changedElsewhere ? (
     <Notice
       tone="warning"
-      title="The store changed in another tab"
+      title={copy.changedElsewhere}
       action={
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={props.onLoadLatest}>
-            Load the latest version
+            {copy.loadLatest}
           </Button>
           <Button variant="ghost" size="sm" onClick={props.onKeepChanges}>
-            Keep my changes
+            {copy.keepMine}
           </Button>
         </div>
       }
     >
-      Loading it sets your unsaved changes aside, and you can recover them.
+      {copy.changedElsewhereText}
     </Notice>
   ) : null;
 
@@ -134,37 +134,49 @@ export function AssistantPanel(props: AssistantPanelProps) {
     props.products.length === 0 ? (
       <Notice
         tone="info"
-        title="Your store has no products yet"
+        title={copy.noProducts}
         action={
           <Button variant="secondary" size="sm" loading={props.importing} onClick={props.onImport}>
-            Import supplier catalogue
+            {copy.importCatalogue}
           </Button>
         }
       >
-        The assistant chooses from your products, so give it some to choose from.
+        {copy.noProductsText}
       </Notice>
     ) : null;
 
   const featured = <FeaturedNotice {...featuredProblems(snapshot, products)} />;
 
+  // The last request is already shown with its result.
+  const earlier = history.filter((request) => request !== outcome?.prompt);
   const suggestions = (
     <>
-      <RequestList id="examples-title" title="Try an example" items={REQUEST_EXAMPLES.map((example) => example.text)} disabled={generating} onPick={fill} boxed />
-      {history.length > 0 ? <RequestList id="history-title" title="Recent requests" items={history} disabled={generating} onPick={fill} /> : null}
+      {/* Examples help to start. After the first build they would only push the result out of view. */}
+      {hasBuilt ? null : (
+        <RequestList
+          id="examples-title"
+          title={copy.tryExample}
+          items={REQUEST_EXAMPLES[language].map((example) => example.text)}
+          disabled={generating}
+          onPick={fill}
+          boxed
+        />
+      )}
+      {earlier.length > 0 ? <RequestList id="history-title" title={copy.earlier} items={earlier} disabled={generating} onPick={fill} /> : null}
     </>
   );
 
   const send = (
     // While building it is loading, not disabled: a disabled button loses the focus.
     <Button size={hasBuilt ? "md" : "lg"} loading={generating} disabled={!generating && (waiting || props.blocked)} onClick={() => submit(prompt)}>
-      {hasBuilt ? "Apply changes" : "Build my store"}
+      {hasBuilt ? copy.apply : copy.build}
     </Button>
   );
 
   return (
     <section
       ref={panel}
-      aria-label="Assistant"
+      aria-label={copy.panel}
       // On a very short screen, such as one zoomed to 200%, the whole panel scrolls as one: two areas that scroll
       // on their own would leave a few lines for the result.
       className={`flex min-h-0 flex-col bg-surface ${hasBuilt ? "overflow-hidden [@media(max-height:30rem)]:overflow-y-auto" : "overflow-y-auto"} ${className}`}
@@ -189,14 +201,14 @@ export function AssistantPanel(props: AssistantPanelProps) {
         {status ??
           (hasBuilt ? null : (
             <p className="text-sm text-fg-muted">
-              Describe what you sell. The assistant chooses among tested blocks, approved images and your store&apos;s own products.
+              {copy.describeHint}
             </p>
           ))}
         <Field
-          label="Describe your store"
+          label={copy.describeLabel}
           counter
           maxLength={LIMITS.prompt.max}
-          error={problem === null ? undefined : PROBLEM_TEXT[problem]}
+          error={problem === null ? undefined : problem === "too-short" ? copy.tooShort(LIMITS.prompt.min) : copy.tooLong(LIMITS.prompt.max)}
           className={hasBuilt ? "gap-2" : "gap-1"}
           // Under a result the box sits at the bottom, chat-like: its button shares the counter's row.
           hideLabel={hasBuilt}
@@ -204,7 +216,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
             hasBuilt ? (
               <div className="flex items-center gap-3">
                 {send}
-                {generating ? <BuildTimer /> : null}
+                {operation.kind === "generating" ? <BuildTimer startedAt={operation.startedAt} /> : null}
               </div>
             ) : undefined
           }
@@ -215,7 +227,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
             className={hasBuilt ? "min-h-16!" : undefined}
             value={prompt}
             disabled={generating}
-            placeholder={hasBuilt ? "Describe the change you want" : "A dark shop for perfumes, elegant and calm"}
+            placeholder={hasBuilt ? copy.placeholderChange : copy.placeholderNew}
             onChange={(event) => {
               setProblem(null);
               onPromptChange(event.target.value);
@@ -226,7 +238,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         {hasBuilt ? null : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {send}
-            {generating ? <BuildTimer /> : <p className="text-sm text-fg-subtle">Ctrl + Enter or Cmd + Enter sends.</p>}
+            {operation.kind === "generating" ? <BuildTimer startedAt={operation.startedAt} /> : <p className="text-sm text-fg-subtle">{copy.sendsHint}</p>}
           </div>
         )}
       </div>
@@ -262,7 +274,7 @@ function RequestList({
       <h2 id={id} className="text-sm font-semibold text-fg">
         {title}
       </h2>
-      <ul className="flex flex-col gap-2">
+      <ul className={`flex flex-col gap-2 ${boxed ? "" : "-mx-3"}`}>
         {items.map((item) => (
           <li key={item}>
             <button

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Button, ButtonLink, EmptyState, ErrorState, Input, Notice, Skeleton, cn } from "@/components/ui";
+import { Button, ButtonLink, EmptyState, ErrorState, Input, Notice, TableSkeleton, choiceClassName, cn } from "@/components/ui";
 import { describeError } from "@/config/errors";
 import { ROUTES } from "@/config/routes";
 import type { Order, Store } from "@/contract";
@@ -10,8 +10,10 @@ import { signInHref } from "@/features/auth/safe-next";
 import { formatMinor, formatPercent } from "@/features/profit/profit-summary";
 import { useCurrentStore } from "@/features/shell/current-store";
 import { useNarrowScreen } from "@/features/catalog/use-narrow-screen";
+import { useCopy, useLanguage } from "@/i18n/language-context";
 import { OrderList, rowButtonId } from "./order-list";
 import { OrderPanel } from "./order-panel";
+import { ORDERS_COPY } from "./orders-copy";
 import { formatUpdatedAt } from "./format";
 import {
   PAGE_SIZE,
@@ -27,8 +29,6 @@ import {
 } from "./order-model";
 import { useLastVisit } from "./use-last-visit";
 import { useOrdersFeed } from "./use-orders-feed";
-
-const PERIOD_LABELS: Record<Period, string> = { today: "Today", "7d": "7 days", "30d": "30 days", all: "All" };
 
 export function OrdersScreen() {
   const { store } = useCurrentStore();
@@ -46,6 +46,8 @@ function readAddress(params: { get(name: string): string | null }): Address {
 }
 
 function OrdersWorkspace({ store }: { readonly store: Store }) {
+  const language = useLanguage();
+  const copy = useCopy(ORDERS_COPY);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const feed = useOrdersFeed(store.id);
@@ -172,12 +174,12 @@ function OrdersWorkspace({ store }: { readonly store: Store }) {
       <div className="flex min-w-0 flex-col gap-4">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <h1 id="orders-title" className="font-display text-3xl font-semibold text-fg">
-            Orders
+            {copy.title}
           </h1>
           {status === "ended" ? null : (
             <div className="flex items-center gap-3">
               {feed.state.status === "ready" ? (
-                <span className="text-xs text-fg-muted tabular-nums">Updated {formatUpdatedAt(feed.state.updatedAt)}</span>
+                <span className="text-xs text-fg-muted tabular-nums">{copy.updated(formatUpdatedAt(feed.state.updatedAt, language))}</span>
               ) : null}
               <Button
                 variant="secondary"
@@ -188,7 +190,7 @@ function OrdersWorkspace({ store }: { readonly store: Store }) {
                   feed.refresh();
                 }}
               >
-                {feed.refreshing ? "Refreshing" : "Refresh"}
+                {feed.refreshing ? copy.refreshing : copy.refresh}
               </Button>
             </div>
           )}
@@ -205,30 +207,30 @@ function OrdersWorkspace({ store }: { readonly store: Store }) {
         {status === "ready" && feed.state.error !== undefined ? (
           <Notice
             tone="warning"
-            title="The orders could not be refreshed"
+            title={copy.refreshFailed}
             action={
               <Button size="sm" variant="secondary" onClick={feed.refresh}>
-                Try again
+                {copy.tryAgain}
               </Button>
             }
           >
-            {describeError(feed.state.error).action} The list below was last updated at {formatUpdatedAt(feed.state.updatedAt)}.
+            {copy.lastUpdated(describeError(feed.state.error, language).action, formatUpdatedAt(feed.state.updatedAt, language))}
           </Notice>
         ) : null}
 
         {status === "loading" ? <OrdersLoading /> : null}
 
         {status === "error" ? (
-          <ErrorState title="The orders could not be loaded" text={describeError(feed.state.error).action} onRetry={feed.refresh} />
+          <ErrorState title={copy.loadFailed} text={describeError(feed.state.error, language).action} onRetry={feed.refresh} />
         ) : null}
 
         {status === "ended" ? (
           <EmptyState
-            title="You are signed out"
-            text="Sign in again to see your orders."
+            title={copy.signedOut}
+            text={copy.signedOutText}
             action={
               <ButtonLink href={signInHref(pathname)} variant="primary">
-                Sign in
+                {copy.signIn}
               </ButtonLink>
             }
           />
@@ -236,21 +238,21 @@ function OrdersWorkspace({ store }: { readonly store: Store }) {
 
         {status === "ready" && shown.length === 0 ? (
           <EmptyState
-            title="No orders yet"
-            text="When a customer places an order on your public store, it appears here with their details and the amount to collect."
+            title={copy.noOrders}
+            text={copy.noOrdersText}
             action={
               <div className="flex flex-wrap gap-2">
                 {published ? (
                   <ButtonLink href={`/s/${store.slug}`} variant="primary">
-                    Open your public store
+                    {copy.openStore}
                   </ButtonLink>
                 ) : (
                   <ButtonLink href={ROUTES.builder} variant="primary">
-                    Publish your store
+                    {copy.publishStore}
                   </ButtonLink>
                 )}
                 <ButtonLink href={ROUTES.products} variant="secondary">
-                  Check your products
+                  {copy.checkProducts}
                 </ButtonLink>
               </div>
             }
@@ -261,37 +263,39 @@ function OrdersWorkspace({ store }: { readonly store: Store }) {
           <>
             {/* On a phone the figures wrap instead of being cut: half an amount reads as another amount. */}
             <dl className="flex flex-wrap justify-between gap-x-4 gap-y-2 border-y border-border py-3 sm:grid sm:grid-cols-4 sm:gap-8">
-              <Figure label="Orders">{summary.count}</Figure>
-              <Figure label={`Sales, ${store.currency}`}>{formatMinor(summary.sales, store.currency)}</Figure>
-              <Figure label={`Profit, ${store.currency}`}>
-                <span className={summary.profit < 0 ? "text-danger-text" : "text-success-text"}>{formatMinor(summary.profit, store.currency)}</span>
+              <Figure label={copy.ordersLabel}>{summary.count}</Figure>
+              <Figure label={copy.salesLabel(store.currency)}>{formatMinor(summary.sales, store.currency, language)}</Figure>
+              <Figure label={copy.profitLabel(store.currency)}>
+                <span className={summary.profit < 0 ? "text-danger-text" : "text-success-text"}>
+                  {formatMinor(summary.profit, store.currency, language)}
+                </span>
               </Figure>
-              <Figure label="Avg. margin">
-                {summary.averageMargin === null ? "–" : formatPercent(summary.averageMargin)}
+              <Figure label={copy.averageMargin}>
+                {summary.averageMargin === null ? "–" : formatPercent(summary.averageMargin, language)}
               </Figure>
             </dl>
-            <p className="-mt-2 text-xs text-fg-muted md:-mt-4">Average margin is total profit divided by total sales.</p>
+            <p className="-mt-2 text-xs text-fg-muted md:-mt-4">{copy.averageNote}</p>
 
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div role="group" aria-label="Period" className="flex flex-wrap gap-1">
+              <div role="group" aria-label={copy.period} className="flex flex-wrap gap-1">
                 {PERIODS.map((period) => (
-                  <Button
+                  <button
                     key={period}
-                    variant={address.period === period ? "primary" : "secondary"}
-                    size="sm"
+                    type="button"
                     aria-pressed={address.period === period}
                     onClick={() => choosePeriod(period)}
+                    className={choiceClassName(address.period === period)}
                   >
-                    {PERIOD_LABELS[period]}
-                  </Button>
+                    {copy.periods[period]}
+                  </button>
                 ))}
               </div>
               <div className="md:w-72">
                 <Input
                   type="search"
-                  aria-label="Search orders"
+                  aria-label={copy.search}
                   value={query}
-                  placeholder="Search orders"
+                  placeholder={copy.search}
                   autoComplete="off"
                   onChange={(event) => {
                     setQuery(event.target.value);
@@ -303,22 +307,18 @@ function OrdersWorkspace({ store }: { readonly store: Store }) {
 
             {matched.length === 0 ? (
               <EmptyState
-                title="No orders match"
-                text={
-                  periodOrders.length === 0
-                    ? "No order was placed in this period."
-                    : "Try another number, name, phone or product, or clear the search."
-                }
+                title={copy.noMatch}
+                text={periodOrders.length === 0 ? copy.noMatchNoPeriod : copy.noMatchSearch}
                 action={
                   <div className="flex flex-wrap gap-2">
                     {query !== "" ? (
                       <Button variant="secondary" onClick={() => setQuery("")}>
-                        Clear search
+                        {copy.clearSearch}
                       </Button>
                     ) : null}
                     {address.period !== "all" ? (
                       <Button variant="secondary" onClick={() => choosePeriod("all")}>
-                        Show all periods
+                        {copy.showAllPeriods}
                       </Button>
                     ) : null}
                   </div>
@@ -336,12 +336,10 @@ function OrdersWorkspace({ store }: { readonly store: Store }) {
                   onOpen={openOrder}
                 />
                 <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-fg-muted">
-                  <span className="tabular-nums">
-                    Showing {visible.length} of {matched.length}
-                  </span>
+                  <span className="tabular-nums">{copy.showing(visible.length, matched.length)}</span>
                   {visible.length < matched.length ? (
                     <Button variant="secondary" size="sm" onClick={() => setPages((count) => count + 1)}>
-                      Show {Math.min(PAGE_SIZE, matched.length - visible.length)} more
+                      {copy.showMore(Math.min(PAGE_SIZE, matched.length - visible.length))}
                     </Button>
                   ) : null}
                 </div>
@@ -358,12 +356,12 @@ function OrdersWorkspace({ store }: { readonly store: Store }) {
           className="fixed inset-0 z-40 flex flex-col gap-3 bg-canvas p-4 lg:sticky lg:top-4 lg:inset-auto lg:z-auto lg:rounded-card lg:border lg:border-border lg:bg-surface lg:p-5"
         >
           <h2 id="order-missing-title" className="font-display text-2xl font-semibold text-fg">
-            Order not found
+            {copy.notFound}
           </h2>
-          <p className="text-sm text-fg-muted">This order is not in this store. Check the link, or go back to the list.</p>
+          <p className="text-sm text-fg-muted">{copy.notFoundText}</p>
           <div>
             <Button variant="secondary" onClick={closeOrder}>
-              Back to orders
+              {copy.backToOrders}
             </Button>
           </div>
         </aside>
@@ -388,10 +386,6 @@ function useScrolled(): boolean {
   );
 }
 
-function ordersCount(count: number): string {
-  return count === 1 ? "1 new order" : `${count} new orders`;
-}
-
 // What the page says about orders that came in while it was open. The region is always there, so each change is
 // announced. A notice shows only when there is something to do: show waiting orders, or widen the view.
 function NewOrders({
@@ -407,31 +401,28 @@ function NewOrders({
   readonly outsideSearch: number;
   readonly onShow: () => void;
 }) {
+  const copy = useCopy(ORDERS_COPY);
   const hidden = outsidePeriod + outsideSearch;
   const count = waiting > 0 ? waiting : hidden;
   const one = count === 1;
   const why =
-    outsidePeriod > 0
-      ? `${one ? "It was" : "Some were"} not placed in the period you chose.`
-      : outsideSearch > 0
-        ? `${one ? "It does" : "Some do"} not match your search.`
-        : "The list stays still while you read it.";
+    outsidePeriod > 0 ? copy.newOutsidePeriod(one) : outsideSearch > 0 ? copy.newOutsideSearch(one) : copy.newStill;
   return (
     <div role="status" aria-live="polite" className={cn("empty:hidden", waiting > 0 && "sticky top-2 z-30 rounded-card shadow-float")}>
       {count > 0 ? (
         <Notice
           tone="info"
-          title={ordersCount(count)}
+          title={copy.newOrders(count)}
           action={
             <Button size="sm" variant="secondary" onClick={onShow}>
-              Show {one ? "it" : "them"}
+              {copy.showNew(one)}
             </Button>
           }
         >
           {why}
         </Notice>
       ) : arrived > 0 ? (
-        <span className="sr-only">{ordersCount(arrived)}</span>
+        <span className="sr-only">{copy.newOrders(arrived)}</span>
       ) : null}
     </div>
   );
@@ -447,10 +438,6 @@ function Figure({ label, children }: { readonly label: string; readonly children
 }
 
 function OrdersLoading() {
-  return (
-    <div role="status" aria-label="Loading orders" className="flex flex-col gap-3">
-      <Skeleton className="h-16" />
-      <Skeleton className="h-64" />
-    </div>
-  );
+  const copy = useCopy(ORDERS_COPY);
+  return <TableSkeleton label={copy.loading} />;
 }

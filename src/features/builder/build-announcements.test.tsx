@@ -8,8 +8,8 @@ describe("counting seconds", () => {
   it("keeps the build timer out of the announcements", () => {
     render(<BuildTimer />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("Working for 0 s");
-    expect(screen.getByText("0")).toHaveAttribute("aria-live", "off");
+    expect(screen.getByRole("status")).toHaveTextContent(/^Building your store$/);
+    expect(screen.getByText("0").closest("[aria-hidden=true]")).not.toBeNull();
   });
 
   it("says the rate limit once and counts down silently", () => {

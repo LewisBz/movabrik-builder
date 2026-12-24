@@ -29,12 +29,9 @@ export async function loadHistory(gateway: StorefrontGateway, storeId: string): 
   return { ok: true, data: { revisions: revisions.data, products: products.data } };
 }
 
-// The draft pointer is read from the gateway here, never taken from what a screen loaded earlier.
-export async function loadWorkspace(gateway: StorefrontGateway): Promise<Result<Workspace>> {
-  const mine = await gateway.getMyStore();
-  if (!mine.ok) return mine;
-  const store = mine.data;
-  if (store === null) return { ok: false, error: { code: "NOT_FOUND" } };
+// `store` is the one the signed-in area holds, so its pointer is not read a second time. If the pointer moves
+// while this loads, the editor reads the history again.
+export async function loadWorkspace(gateway: StorefrontGateway, store: Store): Promise<Result<Workspace>> {
   const history = await loadHistory(gateway, store.id);
   if (!history.ok) return history;
   const draft = history.data.revisions.find((revision) => revision.id === store.draftRevId);

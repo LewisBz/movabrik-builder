@@ -8,7 +8,7 @@ import { StoreShowcase } from "./store-showcase";
 // The first screen: the pitch beside a real example store that bleeds to the right edge of the window.
 export function Hero() {
   const intro = (
-    <div className="flex flex-col gap-3 lg:gap-4">
+    <div className="flex flex-col gap-4 lg:gap-5 lg:pt-10">
       <h1 id="hero-title" className="font-display text-3xl font-semibold text-balance text-fg sm:text-5xl">
         From an idea to a store that sells, without anything breaking
       </h1>
@@ -26,7 +26,7 @@ export function Hero() {
     <section
       id="example"
       aria-labelledby="hero-title"
-      className="w-full pt-4 pb-10 sm:pt-6 [--hero-gutter:max(1.5rem,calc((100vw-72rem)/2+1.5rem))] lg:pt-4 lg:pb-12"
+      className="w-full pt-8 pb-12 [--hero-gutter:max(1.5rem,calc((100vw-72rem)/2+1.5rem))] lg:pt-6 lg:pb-16"
     >
       <StoreShowcase intro={intro} />
     </section>

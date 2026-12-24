@@ -10,8 +10,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useCopy } from "@/i18n/language-context";
 import { Button } from "./button";
 import { cn } from "./cn";
+import { UI_COPY } from "./copy";
 import { IconButton } from "./icon-button";
 import { AlertIcon, CheckIcon, CloseIcon } from "./icons";
 
@@ -50,9 +52,23 @@ const iconClass: Record<ToastTone, string> = {
   danger: "text-danger-text",
 };
 
+// More than this covers a phone screen.
+const MAX_TOASTS = 3;
+
+// A message that says what one on screen already says takes its place. Over the limit, the oldest one that would
+// have left by itself goes first, and only then the oldest failure.
+function withToast(current: readonly ToastRecord[], next: ToastRecord): ToastRecord[] {
+  const others = current.filter((toast) => toast.title !== next.title || toast.tone !== next.tone);
+  const all = [...others, next];
+  if (all.length <= MAX_TOASTS) return all;
+  const leaving = others.find((toast) => (toast.duration ?? defaultDuration[toast.tone]) !== undefined) ?? others[0];
+  return all.filter((toast) => toast !== leaving);
+}
+
 export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
   const nextId = useRef(0);
+  const copy = useCopy(UI_COPY);
 
   const dismiss = useCallback((id: number) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
@@ -61,7 +77,7 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
   const show = useCallback((options: ToastOptions) => {
     nextId.current += 1;
     const id = nextId.current;
-    setToasts((current) => [...current, { ...options, tone: options.tone ?? "info", id }]);
+    setToasts((current) => withToast(current, { ...options, tone: options.tone ?? "info", id }));
     return id;
   }, []);
 
@@ -72,7 +88,7 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
       {children}
       <div
         role="region"
-        aria-label="Notifications"
+        aria-label={copy.notifications}
         aria-live="polite"
         className="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+var(--toast-offset,0px))] z-50 flex flex-col items-end gap-3 sm:inset-x-auto sm:right-6 sm:bottom-[calc(1.5rem+var(--toast-offset,0px))] sm:w-full sm:max-w-sm"
       >
@@ -91,6 +107,7 @@ export function useToast(): ToastContextValue {
 }
 
 function ToastView({ toast, onDismiss }: Readonly<{ toast: ToastRecord; onDismiss: (id: number) => void }>) {
+  const copy = useCopy(UI_COPY);
   const duration = toast.duration ?? defaultDuration[toast.tone];
   const [paused, setPaused] = useState(false);
   const remaining = useRef(duration ?? 0);
@@ -116,7 +133,7 @@ function ToastView({ toast, onDismiss }: Readonly<{ toast: ToastRecord; onDismis
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
       }}
-      className="pointer-events-auto flex w-full gap-3 rounded-card border border-border bg-surface p-4 shadow-float motion-safe:animate-toast-in"
+      className="pointer-events-auto flex w-full gap-3 rounded-card border border-border bg-surface p-4 shadow-float message-in"
     >
       <Icon aria-hidden="true" className={cn("mt-0.5 size-5", iconClass[toast.tone])} />
       <div className="flex min-w-0 flex-1 flex-col gap-1 wrap-break-word">
@@ -140,7 +157,7 @@ function ToastView({ toast, onDismiss }: Readonly<{ toast: ToastRecord; onDismis
       {/* As tall as one title line, so the larger button stays centred on it, touch size included. */}
       <div className="-mr-1 flex h-6 items-center">
         <IconButton
-          label="Dismiss notification"
+          label={copy.dismissNotification}
           icon={<CloseIcon className="size-4" />}
           variant="ghost"
           size="sm"

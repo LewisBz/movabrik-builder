@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CredentialsSchema, PasswordResetSchema, SignUpSchema } from "@/contract";
 import { validateEmailOnly, validateSignIn, validateSignUp, validateStoreName } from "./validation";
 
 describe("sign-in validation", () => {
@@ -45,5 +46,37 @@ describe("reset and store name validation", () => {
     expect(validateStoreName("  Casa Luna  ")).toEqual({ ok: true, name: "Casa Luna" });
     expect(validateStoreName("A")).toEqual({ ok: false, message: "Use at least 2 characters." });
     expect(validateStoreName("x".repeat(61))).toEqual({ ok: false, message: "Use 60 characters or fewer." });
+  });
+});
+
+describe("the light checks and the contract", () => {
+  const emails = [
+    "ana@example.com", "  Ana@Example.COM ", "ana.maria+tienda@correo.com.co", "o'neil@example.com", "a@b.co", "", " ", "ana", "ana@", "@example.com",
+    "ana@example", "ana@@example.com", "ana..maria@example.com", ".ana@example.com", "ana.@example.com", "ana maria@example.com", "ana@-example.com",
+    "ana@exam_ple.com", "ñandú@example.com", `${"a".repeat(242)}@example.com`, `${"a".repeat(243)}@example.com`,
+  ];
+  const passwords = ["", " ", "x", "1234567", "12345678", "a".repeat(72), "a".repeat(73)];
+
+  it("accept and refuse the same values, and give the same data", () => {
+    for (const email of emails) {
+      const reset = PasswordResetSchema.safeParse({ email });
+      const mine = validateEmailOnly(email);
+      expect([email, mine.ok ? mine.email : null]).toEqual([email, reset.success ? reset.data.email : null]);
+      for (const password of passwords) {
+        for (const [schema, validate] of [[CredentialsSchema, validateSignIn], [SignUpSchema, validateSignUp]] as const) {
+          const parsed = schema.safeParse({ email, password });
+          const checked = validate({ email, password });
+          expect([email, password, checked.ok ? checked.data : null]).toEqual([email, password, parsed.success ? parsed.data : null]);
+        }
+      }
+    }
+  });
+
+  it("speak the language of the page", () => {
+    expect(validateSignIn({ email: "ana", password: "" }, "es")).toEqual({
+      ok: false,
+      errors: { email: "Escribe un correo, por ejemplo nombre@ejemplo.com.", password: "Escribe tu contraseña." },
+    });
+    expect(validateSignUp({ email: "ana@example.com", password: "corta" }, "es")).toEqual({ ok: false, errors: { password: "Usa al menos 8 caracteres." } });
   });
 });

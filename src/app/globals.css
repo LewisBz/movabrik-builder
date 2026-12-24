@@ -8,8 +8,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-display: var(--font-bricolage-grotesque);
+  --font-sans: var(--font-geist-sans, ui-sans-serif, system-ui, sans-serif);
+  --font-display: var(--font-bricolage-grotesque, ui-sans-serif, system-ui, sans-serif);
 }
 
 @theme {
@@ -90,14 +90,28 @@
   --shadow-float: 0 4px 12px -2px rgb(15 23 20 / 0.12), 0 2px 4px rgb(15 23 20 / 0.06);
   --shadow-overlay: 0 20px 48px -12px rgb(15 23 20 / 0.28), 0 4px 12px rgb(15 23 20 / 0.08);
 
-  --duration-fast: 120ms;
-  --duration-base: 160ms;
-  --duration-slow: 200ms;
-  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  /* Tailwind reads `duration-fast` from this name. */
+  --transition-duration-fast: 120ms;
+  --transition-duration-base: 160ms;
+  --transition-duration-slow: 200ms;
+  --transition-duration-drawer: 280ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :root {
   color-scheme: light;
+  accent-color: var(--color-ink);
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-ink);
+}
+
+.store-theme ::selection {
+  background: var(--store-primary);
+  color: var(--store-on-primary);
 }
 
 .surface-inverse {
@@ -117,48 +131,95 @@
   outline-offset: 2px;
 }
 
-::backdrop {
+/* Transitions and not keyframes, so an opening or closing that is interrupted goes on from where it was.
+   Leaving is faster than arriving. A browser without @starting-style shows the same without the movement. */
+dialog,
+dialog::backdrop {
+  opacity: 0;
+  transition-property: opacity, transform, overlay, display;
+  transition-duration: var(--transition-duration-fast);
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+dialog {
+  transform: var(--dialog-away, translateY(8px) scale(0.98));
+}
+
+dialog::backdrop {
   background: var(--color-scrim);
 }
 
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+dialog[open],
+dialog[open]::backdrop {
+  opacity: 1;
+  transition-duration: var(--dialog-duration, var(--transition-duration-slow));
 }
 
 dialog[open] {
-  animation: dialog-in var(--duration-base) var(--ease-out);
+  transform: none;
 }
 
+@starting-style {
+  dialog[open],
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+
+  dialog[open] {
+    transform: var(--dialog-away, translateY(8px) scale(0.98));
+  }
+}
+
+/* A press is answered at once. For anything that acts when pressed and is about the size of a button. */
+@utility pressable {
+  transition-property: color, background-color, border-color, box-shadow, scale;
+  transition-duration: var(--transition-duration-fast);
+  transition-timing-function: var(--ease-out);
+
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    scale: 0.97;
+  }
+}
+
+/* A small panel grows out of the button that opened it. Set the corner with an origin-* class. */
+@utility panel-in {
+  transition-property: opacity, scale;
+  transition-duration: var(--transition-duration-base);
+  transition-timing-function: var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+/* A message rises from the edge it sits on. */
+@utility message-in {
+  transition-property: opacity, translate;
+  transition-duration: var(--transition-duration-slow);
+  transition-timing-function: var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+}
+
+/* Less motion, not no feedback: fades and colours stay, and nothing moves, grows or spins. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  *::backdrop {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: opacity, color, background-color, border-color, box-shadow, overlay, display !important;
     scroll-behavior: auto !important;
   }
-}
 
-@theme {
-  --animate-toast-in: toast-in var(--duration-base) var(--ease-out);
-}
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+  *:active {
+    scale: none !important;
   }
 }
 

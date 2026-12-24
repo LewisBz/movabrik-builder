@@ -1,63 +1,60 @@
-import { CredentialsSchema, SignUpSchema, PasswordResetSchema, LIMITS, type Credentials, type SignUpInput } from "@/contract";
-import { z } from "zod";
+import { EMAIL_PATTERN } from "@/config/patterns";
+import type { Credentials, SignUpInput } from "@/contract";
+import { LIMITS } from "@/contract/limits";
+import type { Language } from "@/i18n/language";
+import { VALIDATION_COPY } from "./validation-copy";
+
+// The same rules as the schemas of the contract, which the gateway applies again. They are written out here so that
+// the sign-in pages do not load a validation library for two fields; validation.test.ts compares both.
 
 export type FieldErrors<K extends string> = Partial<Record<K, string>>;
 
 export type SignInFields = "email" | "password";
 export type SignUpFields = "email" | "password";
 
-const EMAIL_MESSAGE = "Enter an email address, for example name@example.com.";
+type Checked<T, K extends string> = { ok: true; data: T } | { ok: false; errors: FieldErrors<K> };
 
-// Each field keeps the first problem it has, in plain words.
-function collect<K extends string>(error: z.ZodError, messages: (path: string, code: string) => string | undefined): FieldErrors<K> {
-  const out: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const field = String(issue.path[0] ?? "");
-    if (out[field] !== undefined) continue;
-    const message = messages(field, issue.code);
-    if (message !== undefined) out[field] = message;
-  }
-  return out as FieldErrors<K>;
+// The address as the contract stores it, or null when it is not one.
+function readEmail(raw: string): string | null {
+  const email = raw.trim().toLowerCase();
+  const fits = email.length >= LIMITS.email.min && email.length <= LIMITS.email.max;
+  return fits && EMAIL_PATTERN.test(email) ? email : null;
 }
 
-export function validateSignIn(input: { email: string; password: string }): { ok: true; data: Credentials } | { ok: false; errors: FieldErrors<SignInFields> } {
-  const parsed = CredentialsSchema.safeParse(input);
-  if (parsed.success) return { ok: true, data: parsed.data };
+function check(input: { email: string; password: string }, passwordProblem: string | undefined, language: Language) {
+  const email = readEmail(input.email);
+  if (email !== null && passwordProblem === undefined) return { ok: true as const, data: { email, password: input.password } };
   return {
-    ok: false,
-    errors: collect<SignInFields>(parsed.error, (field) => {
-      if (field === "email") return EMAIL_MESSAGE;
-      if (field === "password") return "Enter your password.";
-      return undefined;
-    }),
+    ok: false as const,
+    errors: {
+      ...(email === null ? { email: VALIDATION_COPY[language].email } : {}),
+      ...(passwordProblem === undefined ? {} : { password: passwordProblem }),
+    },
   };
 }
 
-export function validateSignUp(input: { email: string; password: string }): { ok: true; data: SignUpInput } | { ok: false; errors: FieldErrors<SignUpFields> } {
-  const parsed = SignUpSchema.safeParse(input);
-  if (parsed.success) return { ok: true, data: parsed.data };
-  return {
-    ok: false,
-    errors: collect<SignUpFields>(parsed.error, (field, code) => {
-      if (field === "email") return EMAIL_MESSAGE;
-      if (field === "password") {
-        if (code === "too_big") return `Use ${LIMITS.password.max} characters or fewer.`;
-        return `Use at least ${LIMITS.password.min} characters.`;
-      }
-      return undefined;
-    }),
-  };
+export function validateSignIn(input: { email: string; password: string }, language: Language = "en"): Checked<Credentials, SignInFields> {
+  const { length } = input.password;
+  return check(input, length < 1 || length > LIMITS.password.max ? VALIDATION_COPY[language].password : undefined, language);
 }
 
-export function validateEmailOnly(email: string): { ok: true; email: string } | { ok: false; message: string } {
-  const parsed = PasswordResetSchema.safeParse({ email });
-  if (parsed.success) return { ok: true, email: parsed.data.email };
-  return { ok: false, message: EMAIL_MESSAGE };
+export function validateSignUp(input: { email: string; password: string }, language: Language = "en"): Checked<SignUpInput, SignUpFields> {
+  return check(input, lengthProblem(input.password, LIMITS.password, language), language);
 }
 
-export function validateStoreName(name: string): { ok: true; name: string } | { ok: false; message: string } {
-  const trimmed = name.trim();
-  if (trimmed.length < LIMITS.storeName.min) return { ok: false, message: `Use at least ${LIMITS.storeName.min} characters.` };
-  if (trimmed.length > LIMITS.storeName.max) return { ok: false, message: `Use ${LIMITS.storeName.max} characters or fewer.` };
-  return { ok: true, name: trimmed };
+export function validateEmailOnly(raw: string, language: Language = "en"): { ok: true; email: string } | { ok: false; message: string } {
+  const email = readEmail(raw);
+  return email === null ? { ok: false, message: VALIDATION_COPY[language].email } : { ok: true, email };
+}
+
+export function validateStoreName(raw: string, language: Language = "en"): { ok: true; name: string } | { ok: false; message: string } {
+  const name = raw.trim();
+  const message = lengthProblem(name, LIMITS.storeName, language);
+  return message === undefined ? { ok: true, name } : { ok: false, message };
+}
+
+function lengthProblem(text: string, range: { readonly min: number; readonly max: number }, language: Language): string | undefined {
+  if (text.length < range.min) return VALIDATION_COPY[language].atLeast(range.min);
+  if (text.length > range.max) return VALIDATION_COPY[language].atMost(range.max);
+  return undefined;
 }

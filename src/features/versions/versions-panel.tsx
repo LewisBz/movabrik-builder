@@ -4,8 +4,10 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Badge, EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import type { GatewayError } from "@/contract";
 import { describeError } from "@/config/errors";
+import { useCopy, useLanguage } from "@/i18n/language-context";
 import { exactDate, relativeTime } from "./relative-time";
 import { groupRowsByDay, type VersionRow } from "./revision-rows";
+import { PANEL_COPY } from "./panel-copy";
 
 export interface VersionsPanelProps {
   // Undefined until the first list arrives.
@@ -31,22 +33,24 @@ function useNow(): number {
 
 // The history of the store, newest first. Selecting a version only shows it; the draft changes when it is restored.
 export function VersionsPanel({ rows, error, onRetry, viewingId, onSelect }: VersionsPanelProps) {
+  const language = useLanguage();
+  const copy = useCopy(PANEL_COPY);
   const container = useRef<HTMLDivElement>(null);
   const headingBase = useId();
   const now = useNow();
 
   if (rows === undefined && error !== undefined) {
-    const copy = describeError(error);
+    const problem = describeError(error, language);
     return (
       <div className="p-4 sm:p-6">
-        <ErrorState title="The versions could not be loaded" text={`${copy.title}. ${copy.action}`} onRetry={onRetry} headingLevel={2} />
+        <ErrorState title={copy.loadFailed} text={`${problem.title}. ${problem.action}`} onRetry={onRetry} headingLevel={2} />
       </div>
     );
   }
 
   if (rows === undefined) {
     return (
-      <div role="status" aria-label="Loading versions" className="flex flex-col gap-2 p-4 sm:p-6">
+      <div role="status" aria-label={copy.loading} className="flex flex-col gap-2 p-4 sm:p-6">
         <Skeleton className="h-16" />
         <Skeleton className="h-16" />
         <Skeleton className="h-16" />
@@ -57,15 +61,18 @@ export function VersionsPanel({ rows, error, onRetry, viewingId, onSelect }: Ver
   if (rows.length === 0) {
     return (
       <div className="p-4 sm:p-6">
-        <EmptyState title="No versions yet" text="Each build and each save is kept here as a version." />
+        <EmptyState title={copy.empty} text={copy.emptyText} />
       </div>
     );
   }
 
-  const groups = groupRowsByDay(rows, new Date(now));
+  const groups = groupRowsByDay(rows, new Date(now), language);
   const current = rows.find((row) => (viewingId === null ? row.isDraft : row.id === viewingId));
+  // The summary is already in the language of the screen: the rows are built with it.
   const announcement = current
-    ? `${viewingId === null ? "Showing the draft" : "Viewing an earlier version"}: ${current.summary}, ${exactDate(current.time)}`
+    ? viewingId === null
+      ? copy.showingDraft(current.summary, exactDate(current.time, language))
+      : copy.viewingEarlier(current.summary, exactDate(current.time, language))
     : "";
 
   // Arrow keys, Home and End move between versions. Tab still leaves the list in the usual way.
@@ -86,7 +93,7 @@ export function VersionsPanel({ rows, error, onRetry, viewingId, onSelect }: Ver
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <p className="px-4 pt-4 text-sm text-fg-muted sm:px-6">Every build and save is kept as a version. Restore any of them in one click.</p>
+      <p className="px-4 pt-4 text-sm text-fg-muted sm:px-6">{copy.intro}</p>
       <div ref={container} onKeyDown={moveFocus} className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 sm:px-4">
         {groups.map((group, groupIndex) => (
           <section key={group.key} aria-labelledby={`${headingBase}-${groupIndex}`}>
@@ -96,7 +103,7 @@ export function VersionsPanel({ rows, error, onRetry, viewingId, onSelect }: Ver
             <ul className="flex flex-col gap-1">
               {group.rows.map((row) => {
                 const selected = current?.id === row.id;
-                const time = relativeTime(row.time, now);
+                const time = relativeTime(row.time, now, language);
                 return (
                   <li key={row.id}>
                     <button
@@ -104,20 +111,20 @@ export function VersionsPanel({ rows, error, onRetry, viewingId, onSelect }: Ver
                       data-version-row
                       aria-current={selected ? "true" : undefined}
                       onClick={() => onSelect(row)}
-                      className={`flex w-full min-w-0 flex-col gap-1.5 rounded-control border-y border-r px-3 py-2.5 text-left transition-colors duration-fast ease-out hover:bg-surface-sunken pointer-coarse:min-h-11 ${
-                        selected ? "border-l-2 border-l-accent border-y-border-strong border-r-border-strong bg-surface-sunken" : "border-l-2 border-l-transparent border-y-transparent border-r-transparent"
+                      className={`flex w-full min-w-0 flex-col gap-1.5 rounded-control border px-3 py-2.5 text-left transition-colors duration-fast ease-out hover:bg-surface-sunken pointer-coarse:min-h-11 ${
+                        selected ? "border-ink bg-surface-sunken" : "border-transparent"
                       }`}
                     >
                       {/* Time and author always on the left, the state of the version always on the right. */}
                       <span className="flex min-h-6 items-center gap-2 text-xs text-fg-subtle">
-                        <Badge>{row.authorType === "AI" ? "AI" : "Manual"}</Badge>
-                        <time dateTime={row.createdAt} title={exactDate(row.time)} className="truncate">
+                        <Badge>{row.authorType === "AI" ? copy.ai : copy.manual}</Badge>
+                        <time dateTime={row.createdAt} title={exactDate(row.time, language)} className="truncate">
                           {time}
                         </time>
                         <span className="ml-auto flex shrink-0 gap-1">
-                          {row.isDraft ? <Badge>Draft</Badge> : null}
-                          {row.isPublished ? <Badge>Published</Badge> : null}
-                          {selected && viewingId !== null ? <Badge tone="accent">Viewing</Badge> : null}
+                          {row.isDraft ? <Badge>{copy.draft}</Badge> : null}
+                          {row.isPublished ? <Badge>{copy.published}</Badge> : null}
+                          {selected && viewingId !== null ? <Badge tone="accent">{copy.viewing}</Badge> : null}
                         </span>
                       </span>
                       <span className="min-w-0 font-medium break-words text-fg">{row.summary}</span>

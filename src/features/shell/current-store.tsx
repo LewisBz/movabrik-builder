@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { GatewayError, Result, Store } from "@/contract";
+import { firstStoreRead } from "@/features/gateway/early-store";
 import { settle, type GatewayCall } from "@/features/gateway/hooks";
 import { useOutsideChanges } from "@/features/gateway/outside-changes";
 import { useGateway } from "@/features/gateway/provider";
@@ -26,21 +27,24 @@ export function CurrentStoreProvider({ children }: Readonly<{ children: ReactNod
   const [answer, setAnswer] = useState<Result<Store | null> | null>(null);
   // Only the newest read may be written: an older one that finishes late is ignored.
   const newest = useRef(0);
-  const newestRead = useRef<Promise<void>>(Promise.resolve());
+  const newestRead = useRef<Promise<boolean>>(Promise.resolve(false));
 
-  // Resolves once the newest read has been written, also when a later read overtakes this one.
-  const refresh = useCallback(
-    function read(): Promise<void> {
-      const ticket = ++newest.current;
-      const done = settle(() => gateway.getMyStore()).then((next) => {
-        if (ticket !== newest.current) return newestRead.current;
-        setAnswer((shown) => keepShown(shown, next));
-      });
-      newestRead.current = done;
-      return done;
-    },
-    [gateway],
-  );
+  // Resolves once the newest read has been written, also when a later read overtakes this one. False when it failed.
+  const read = useCallback((): Promise<boolean> => {
+    const ticket = ++newest.current;
+    const answer = ticket === 1 ? firstStoreRead(gateway) : settle(() => gateway.getMyStore());
+    const done = answer.then((next) => {
+      if (ticket !== newest.current) return newestRead.current;
+      setAnswer((shown) => keepShown(shown, next));
+      return next.ok;
+    });
+    newestRead.current = done;
+    return done;
+  }, [gateway]);
+
+  const refresh = useCallback(async () => {
+    await read();
+  }, [read]);
 
   useEffect(() => {
     void refresh();
@@ -51,10 +55,11 @@ export function CurrentStoreProvider({ children }: Readonly<{ children: ReactNod
   const change = useCallback(
     async function change<T>(operation: GatewayCall<T>): Promise<Result<T>> {
       const result = await settle(() => operation(gateway));
-      await refresh();
+      // After a change the screen must not stay on the old store because of one failed read.
+      if (!(await read())) await read();
       return result;
     },
-    [gateway, refresh],
+    [gateway, read],
   );
 
   const value = useMemo<CurrentStoreValue>(() => {

@@ -83,3 +83,39 @@ Add a row, with a screenshot or commit, each time the skill guides a build step.
 | 2026-12-24 | Chose Amplify's own Git deploys over a deploy workflow, and one deploy per merge to save free plan compute, following `deployment-ci-cd.md` and `core-git.md` | `docs/ci-cd.md` |
 | 2026-12-24 | Separated businesses with forced row level security, after `backend-database-cloud.md` and `backend-auth-policies.md` showed that the app connects as `amplify_admin`, which owns the tables and cannot switch roles | `migrations/20261224151500_add_organizations.sql`, [Many businesses, one database](architecture.md#many-businesses-one-database) |
 | 2026-12-24 | First deployment with a database and sign-in, `aws amplifygen3 deploy` to `preview` | [First deployment](#first-deployment) |
+| 2026-12-24 | Frontend: read `SKILL.md`, `getting-started.md`, `backend-start.md`, `backend-sdk-auth.md` and `isr-cache.md` before planning the screens, the sign-in flow and the data layer | `src/contract`, `src/features/gateway` |
+| 2026-12-24 | Frontend: took the public address of the site from the variable Amplify provides, after `core-env.md`, `core-var.md` and `domains.md` | `src/config/site.ts` |
+| 2026-12-24 | Frontend: loaded the skill to fix links that reloaded the whole page on Amplify Hosting, following `isr-cache.md` and `core-routes.md` | [Page navigation](#page-navigation-on-amplify-hosting) |
+
+### Screenshots
+
+Pictures live in `docs/evidence/agent-toolkit/`, named `<area>-<number>-<what it shows>.png`. Before adding one, check that it shows no email, account ID, key or token: this repository is public.
+
+| Picture | What it shows |
+|---|---|
+| ![The aws-amplify skill folder in this repository](evidence/agent-toolkit/frontend-01-skill-installed.png) | The `aws-amplify` skill installed in the repository, added from the AWS Agent Toolkit |
+| ![The skills lock file](evidence/agent-toolkit/frontend-02-skill-lock.png) | `skills-lock.json`: the source is `aws/agent-toolkit-for-aws`, pinned to one commit |
+
+### Page navigation on Amplify Hosting
+
+The skill was loaded in Claude Code on 2026-12-24 at 18:32 UTC for this problem.
+
+**Problem.** On the deployed site, every link in the dashboard loaded the whole document again and asked for the session and the store again. A link asks for navigation data (`RSC: 1`), and the answer was the HTML page:
+
+```text
+GET /products              200  text/html
+GET /products  + RSC: 1    200  text/html      <- should be text/x-component
+```
+
+**Cause.** The build output has both `static/products.html` and `static/products.rsc.html`, but a page with no revalidation time is served by path alone, so the second file is never used.
+
+**Fix.** `isr-cache.md` says that the app answers pages with a revalidation time and that the edge keeps them for `s-maxage` seconds. The three page groups now set one day, and `src/app/navigation-data.test.ts` keeps it that way.
+
+**Check.** The bundle made by `npx @aws-amplifygen3/adapter-nextjs`, opened in a browser before the deploy:
+
+```text
+GET /products              Cache-Control: s-maxage=86400, stale-while-revalidate=31449600
+                           Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+
+Orders -> Products -> Builder -> Products: the same document in all four steps
+```

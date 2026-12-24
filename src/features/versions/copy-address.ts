@@ -1,3 +1,6 @@
+import type { Language } from "@/i18n/language";
+import { PUBLISH_COPY } from "./publish-copy";
+
 // Copies the address. Returns false when the browser blocks the clipboard, so the caller can select the text instead.
 export async function copyAddress(address: string): Promise<boolean> {
   try {
@@ -16,6 +19,6 @@ export function publicAddress(slug: string): string {
 }
 
 // Opens the WhatsApp share sheet with the address. No number: the visitor picks whom to send it to.
-export function whatsappShareUrl(storeName: string, address: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(`Visit ${storeName}: ${address}`)}`;
+export function whatsappShareUrl(storeName: string, address: string, language: Language = "en"): string {
+  return `https://wa.me/?text=${encodeURIComponent(PUBLISH_COPY[language].share(storeName, address))}`;
 }

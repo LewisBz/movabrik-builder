@@ -59,10 +59,11 @@ export function StartDemoButton({ size = "lg", variant = "primary", className }:
         variant={variant}
         size={size}
         loading={pending}
+        loadingLabel="Starting"
         disabled={state.status === "loading"}
         onClick={() => void start()}
       >
-        {pending ? "Starting the demo" : "Try the demo"}
+        Try the demo
       </Button>
       {copy !== null ? (
         <p role="alert" className="text-sm text-danger-text">

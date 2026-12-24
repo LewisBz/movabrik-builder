@@ -1,4 +1,5 @@
 import { LIMITS } from "@/contract";
+import type { Language } from "@/i18n/language";
 
 export type PromptProblem = "too-short" | "too-long";
 
@@ -15,13 +16,22 @@ export interface RequestExample {
   readonly text: string;
 }
 
-// Each example names a niche and a look that the catalogue can fill. One is in Spanish on purpose.
-export const REQUEST_EXAMPLES: readonly RequestExample[] = [
-  { key: "perfume-dark", text: "quiero vender perfumes elegantes, estilo oscuro" },
-  { key: "fashion-light", text: "Fashion store for linen shirts and leather bags, clean and light" },
-  { key: "home-light", text: "tienda de hogar con lámparas y platos de cerámica, estilo claro" },
-  { key: "tech-dark", text: "Tech gadgets store with headphones and speakers, dark and bold" },
-];
+// Each example names a niche and a look that the catalogue can fill, written as a merchant would in that language.
+// The simulated assistant reads the words of each one, so every example leads to the store it names.
+export const REQUEST_EXAMPLES: Readonly<Record<Language, readonly RequestExample[]>> = {
+  en: [
+    { key: "perfume-dark", text: "I want to sell elegant perfumes, dark style" },
+    { key: "fashion-light", text: "I want to sell fashion clothing, clean and light style" },
+    { key: "home-light", text: "I want to sell home decor and furniture, light and warm" },
+    { key: "tech-dark", text: "I want to sell tech gadgets and headphones, dark and bold" },
+  ],
+  es: [
+    { key: "perfume-dark", text: "quiero vender perfumes elegantes, estilo oscuro" },
+    { key: "fashion-light", text: "quiero vender ropa de moda, estilo claro" },
+    { key: "home-light", text: "tienda de hogar con lámparas y platos de cerámica, estilo claro" },
+    { key: "tech-dark", text: "quiero vender tecnología y audífonos, estilo oscuro" },
+  ],
+};
 
 export const HISTORY_LIMIT = 5;
 

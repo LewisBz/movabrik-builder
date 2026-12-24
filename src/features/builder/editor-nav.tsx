@@ -1,5 +1,7 @@
 import type { ComponentType } from "react";
 import { ClockIcon, EyeIcon, Icon, SparkleIcon, type IconProps } from "@/components/ui/icons";
+import { useCopy } from "@/i18n/language-context";
+import { TOP_BAR_COPY } from "./top-bar-copy";
 
 // Drawn here: only the editor uses them, so no other screen downloads them.
 function LayersIcon(props: IconProps) {
@@ -20,25 +22,26 @@ function PaletteIcon(props: IconProps) {
 
 export type EditorView = "assistant" | "sections" | "design" | "versions" | "preview";
 
-const VIEWS: readonly { readonly value: EditorView; readonly label: string; readonly Icon: ComponentType<IconProps> }[] = [
-  { value: "assistant", label: "Assistant", Icon: SparkleIcon },
-  { value: "sections", label: "Sections", Icon: LayersIcon },
-  { value: "design", label: "Design", Icon: PaletteIcon },
-  { value: "versions", label: "Versions", Icon: ClockIcon },
-  { value: "preview", label: "Preview", Icon: EyeIcon },
+const VIEWS: readonly { readonly value: EditorView; readonly Icon: ComponentType<IconProps> }[] = [
+  { value: "assistant", Icon: SparkleIcon },
+  { value: "sections", Icon: LayersIcon },
+  { value: "design", Icon: PaletteIcon },
+  { value: "versions", Icon: ClockIcon },
+  { value: "preview", Icon: EyeIcon },
 ];
 
 // The one switch of a narrow screen, at the bottom as in phone editors: the panels of the editor and the preview.
 // A wide screen shows the tabs of the side column beside the preview instead.
 export function EditorNav({ view, onViewChange }: { readonly view: EditorView; readonly onViewChange: (view: EditorView) => void }) {
+  const copy = useCopy(TOP_BAR_COPY);
   return (
     <div
       role="group"
-      aria-label="Show"
+      aria-label={copy.show}
       data-bottom-bar
       className="grid shrink-0 grid-cols-5 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      {VIEWS.map(({ value, label, Icon }) => {
+      {VIEWS.map(({ value, Icon }) => {
         const pressed = view === value;
         return (
           <button
@@ -51,7 +54,7 @@ export function EditorNav({ view, onViewChange }: { readonly view: EditorView; r
             }`}
           >
             <Icon className="size-5" />
-            {label}
+            {copy.views[value]}
           </button>
         );
       })}

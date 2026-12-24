@@ -105,4 +105,33 @@ describe("Toast action", () => {
     expect(calls).toEqual(["undo"]);
     await waitFor(() => expect(screen.queryByText("Restored")).not.toBeInTheDocument());
   });
+
+  it("keeps at most three messages, and gives up the ones that leave by themselves first", async () => {
+    function Many() {
+      const toast = useToast();
+      return (
+        <Button
+          onClick={() => {
+            toast.show({ tone: "danger", title: "First failure" });
+            toast.show({ tone: "info", title: "Something changed" });
+            toast.show({ tone: "danger", title: "Second failure" });
+            toast.show({ tone: "danger", title: "Third failure" });
+          }}
+        >
+          Fail
+        </Button>
+      );
+    }
+    render(<ToastProvider><Many /></ToastProvider>);
+    await userEvent.click(screen.getByRole("button", { name: "Fail" }));
+    expect(screen.getAllByRole("alert")).toHaveLength(3);
+    expect(screen.queryByText("Something changed")).not.toBeInTheDocument();
+  });
+
+  it("says the same thing once, however often it happens", async () => {
+    renderToasts();
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    expect(screen.getAllByText("Publish failed")).toHaveLength(1);
+  });
 });

@@ -3,10 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon, Button, ChevronDownIcon, IconButton, Notice, PlusIcon, TrashIcon } from "@/components/ui";
 import { BLOCK_REGISTRY } from "@/features/blocks/block-registry";
+import { SECTION_LABELS } from "@/features/blocks/section-labels";
 import { MAX_SECTIONS, SECTION_TYPES, type Product, type Section, type SectionType, type StoreSnapshot } from "@/contract";
+import { useLanguage } from "@/i18n/language-context";
+import type { Language } from "@/i18n/language";
 import { SectionForm, type FormContext } from "./section-form";
+import { fieldLabel } from "./section-form-copy";
+import { MANUAL_EDITS_COPY } from "./manual-edits-copy";
+import { SECTIONS_COPY } from "./sections-copy";
 import { addBlockedReason, addSection, moveBlockedReason, moveSection, nextSectionId, sectionHint, type Direction } from "./manual-edits";
-import type { InvalidDraft } from "./field-rules";
+import { fieldProblemText, type InvalidDraft } from "./field-rules";
 
 export interface SectionsPanelProps extends Omit<FormContext, "snapshot" | "products" | "currency"> {
   readonly snapshot: StoreSnapshot;
@@ -17,13 +23,19 @@ export interface SectionsPanelProps extends Omit<FormContext, "snapshot" | "prod
   readonly onRemove: (id: string) => void;
 }
 
+// A message about the last action. It is kept as what happened, and written in the language of the screen when shown.
+type Say = (language: Language) => string;
+
 // The ordered blocks: select, move, remove and add. Choosing a block shows its form in place of the list, so the
 // two are never far apart. Everything here goes through the same edit function as the forms.
 export function SectionsPanel(props: SectionsPanelProps) {
   const { snapshot, selectedId, onSelect, onRemove, products, drafts, locked } = props;
-  const [announcement, setAnnouncement] = useState("");
+  const language = useLanguage();
+  const copy = SECTIONS_COPY[language];
+  const names = SECTION_LABELS[language];
+  const [announcement, setAnnouncement] = useState<Say | null>(null);
   // Why the last move did nothing, shown as well as announced.
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Say | null>(null);
   const [adding, setAdding] = useState(false);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const heading = useRef<HTMLHeadingElement>(null);
@@ -57,33 +69,37 @@ export function SectionsPanel(props: SectionsPanelProps) {
 
   function move(section: Section, direction: Direction) {
     const index = snapshot.sections.findIndex((item) => item.id === section.id);
-    const result = props.edit((current) => moveSection(current, section.id, direction, productIds));
+    const result = props.edit((current) => moveSection(current, section.id, direction, productIds, language));
     if (!result.ok) {
-      refuse(result.reason);
+      refuse((lang) => moveBlockedReason(snapshot, section.id, direction, lang) ?? MANUAL_EDITS_COPY[lang].notAllowed);
       return;
     }
     setRefusal(null);
     pendingFocus.current = `${section.id}:${direction < 0 ? "up" : "down"}`;
-    const label = BLOCK_REGISTRY[section.type].label;
-    setAnnouncement(`${label} moved to position ${index + direction + 1} of ${snapshot.sections.length}.`);
+    announce((lang) => SECTIONS_COPY[lang].moved(SECTION_LABELS[lang][section.type], index + direction + 1, snapshot.sections.length));
   }
 
-  function refuse(reason: string) {
-    setRefusal(reason);
-    setAnnouncement(reason);
+  function refuse(say: Say) {
+    setRefusal(() => say);
+    announce(say);
+  }
+
+  function announce(say: Say) {
+    setAnnouncement(() => say);
   }
 
   function add(type: SectionType) {
     const id = nextSectionId(type, snapshot.sections);
-    const result = props.edit((current) => addSection(current, type, productIds));
+    const result = props.edit((current) => addSection(current, type, productIds, language));
     if (!result.ok) {
-      refuse(result.reason);
+      refuse((lang) => addBlockedReason(snapshot, type, lang) ?? MANUAL_EDITS_COPY[lang].notAllowed);
       return;
     }
     setRefusal(null);
     setAdding(false);
     onSelect(id);
-    setAnnouncement(`${BLOCK_REGISTRY[type].label} added at position ${addedPosition(type, snapshot.sections.length)}. Its form is open.`);
+    const position = addedPosition(type, snapshot.sections.length);
+    announce((lang) => SECTIONS_COPY[lang].added(SECTION_LABELS[lang][type], position));
   }
 
   function addedPosition(type: SectionType, count: number): number {
@@ -112,19 +128,19 @@ export function SectionsPanel(props: SectionsPanelProps) {
         <div>
           <Button variant="ghost" size="sm" className="-ml-2" onClick={() => onSelect(null)}>
             <ChevronDownIcon className="size-4 rotate-90" />
-            Back to sections
+            {copy.backToSections}
           </Button>
         </div>
       )}
 
       {elsewhere.length > 0 ? (
-        <Notice tone="warning" title={elsewhere.length === 1 ? "One field needs a fix" : `${elsewhere.length} fields need a fix`}>
-          <p className="text-fg-muted">The store keeps the last valid text.</p>
+        <Notice tone="warning" title={elsewhere.length === 1 ? copy.oneFieldNeedsFix : copy.fieldsNeedFix(elsewhere.length)}>
+          <p className="text-fg-muted">{copy.keepsLastValid}</p>
           <ul className="mt-2 flex flex-col items-start gap-1">
             {elsewhere.map((draft) => (
               <li key={draft.key}>
                 <button type="button" className="text-left underline underline-offset-2" onClick={() => onSelect(draft.sectionId)}>
-                  {sectionLabel(snapshot, draft)}: {draft.label}. {draft.message}
+                  {invalidSummary(snapshot, draft, language)}
                 </button>
               </li>
             ))}
@@ -137,13 +153,13 @@ export function SectionsPanel(props: SectionsPanelProps) {
           <section aria-labelledby="sections-heading" className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
               <h2 id="sections-heading" className="text-base font-semibold text-fg">
-                Blocks in your store
+                {copy.sectionsInStore}
               </h2>
-              <p className="text-sm text-fg-muted">Choose a block here or click it in the preview to edit it.</p>
+              <p className="text-sm text-fg-muted">{copy.chooseHint}</p>
             </div>
             <ol className="flex flex-col gap-2">
-              {snapshot.sections.map((section, index) => {
-                const label = BLOCK_REGISTRY[section.type].label;
+              {snapshot.sections.map((section) => {
+                const label = names[section.type];
                 // The Navbar and the Footer never move, so they offer no arrows at all.
                 const fixed = BLOCK_REGISTRY[section.type].placement !== "any";
                 const hint = sectionHint(section).trim();
@@ -156,11 +172,9 @@ export function SectionsPanel(props: SectionsPanelProps) {
                       onClick={() => onSelect(section.id)}
                       className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center rounded-control px-2 py-1 text-left"
                     >
-                      <span className="text-sm font-medium text-fg">
-                        {index + 1}. {label}
-                      </span>
+                      <span className="text-sm font-medium text-fg">{label}</span>
                       <span className={`line-clamp-2 w-full text-sm break-words ${needsFix ? "text-warning-text" : "text-fg-muted"}`}>
-                        {needsFix ? "Needs a fix" : hint === "" ? "No text yet" : hint}
+                        {needsFix ? copy.needsFix : hint === "" ? copy.noTextYet : hint}
                       </span>
                     </button>
                     <div className="flex shrink-0 items-center">
@@ -168,20 +182,23 @@ export function SectionsPanel(props: SectionsPanelProps) {
                         <>
                           {([-1, 1] as const).map((direction) => {
                             const word = direction < 0 ? "up" : "down";
-                            const blocked = moveBlockedReason(snapshot, section.id, direction);
+                            const blocked = moveBlockedReason(snapshot, section.id, direction, language);
                             const Arrow = direction < 0 ? ArrowUpIcon : ArrowDownIcon;
                             return (
                               <IconButton
                                 key={word}
                                 ref={(element) => setButton(buttons.current, `${section.id}:${word}`, element)}
-                                label={`Move ${label} ${word}`}
+                                label={direction < 0 ? copy.moveUp(label) : copy.moveDown(label)}
                                 icon={<Arrow className="size-4" />}
                                 aria-disabled={blocked !== null || locked || undefined}
                                 title={blocked ?? undefined}
                                 className="aria-disabled:cursor-not-allowed aria-disabled:opacity-35 aria-disabled:hover:bg-transparent"
                                 onClick={() => {
-                                  if (blocked !== null) refuse(blocked);
-                                  else if (!locked) move(section, direction);
+                                  if (blocked !== null) {
+                                    refuse((lang) => moveBlockedReason(snapshot, section.id, direction, lang) ?? MANUAL_EDITS_COPY[lang].notAllowed);
+                                  } else if (!locked) {
+                                    move(section, direction);
+                                  }
                                 }}
                               />
                             );
@@ -189,10 +206,10 @@ export function SectionsPanel(props: SectionsPanelProps) {
                         </>
                       )}
                       <IconButton
-                        label={`Remove ${label}`}
+                        label={copy.removeNamed(label)}
                         icon={<TrashIcon className="size-4" />}
                         disabled={locked || only}
-                        title={only ? "A store needs at least one block." : undefined}
+                        title={only ? copy.atLeastOne : undefined}
                         onClick={() => {
                           setRefusal(null);
                           onRemove(section.id);
@@ -203,43 +220,41 @@ export function SectionsPanel(props: SectionsPanelProps) {
                 );
               })}
             </ol>
-            {refusal === null ? null : <p className="text-sm text-fg">{refusal}</p>}
-            {only ? <p className="text-sm text-fg-muted">A store needs at least one block, so this one cannot be removed.</p> : null}
+            {refusal === null ? null : <p className="text-sm text-fg">{refusal(language)}</p>}
+            {only ? <p className="text-sm text-fg-muted">{copy.onlyOneCannotRemove}</p> : null}
             {snapshot.sections.some((section) => BLOCK_REGISTRY[section.type].placement !== "any") ? (
-              <p className="text-xs text-fg-subtle">The Navbar always stays first and the Footer always stays last.</p>
+              <p className="text-xs text-fg-subtle">{copy.fixedRule}</p>
             ) : null}
           </section>
 
           <section aria-labelledby="add-heading" className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
               <h2 id="add-heading" className="text-base font-semibold text-fg">
-                Add a block
+                {copy.addHeading}
               </h2>
               <Button variant="secondary" size="sm" aria-expanded={adding} disabled={locked} onClick={() => setAdding((open) => !open)}>
                 <PlusIcon className="size-4" aria-hidden="true" />
-                Add section
+                {copy.addButton}
               </Button>
             </div>
-            {snapshot.sections.length >= MAX_SECTIONS ? (
-              <p className="text-sm text-fg-muted">A store can have at most {MAX_SECTIONS} blocks. Remove one to add another.</p>
-            ) : null}
+            {snapshot.sections.length >= MAX_SECTIONS ? <p className="text-sm text-fg-muted">{copy.maxSections(MAX_SECTIONS)}</p> : null}
             {adding ? (
               <ul className="flex flex-col gap-2">
                 {SECTION_TYPES.map((type) => {
-                  const blocked = addBlockedReason(snapshot, type);
+                  const blocked = addBlockedReason(snapshot, type, language);
                   return (
                     <li key={type}>
                       <button
                         type="button"
                         aria-disabled={blocked !== null || locked || undefined}
                         onClick={() => {
-                          if (blocked !== null) setAnnouncement(blocked);
+                          if (blocked !== null) announce((lang) => addBlockedReason(snapshot, type, lang) ?? "");
                           else if (!locked) add(type);
                         }}
                         className="flex min-h-11 w-full flex-col items-start gap-0.5 rounded-card border border-border bg-surface p-3 text-left hover:border-border-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:border-border"
                       >
-                        <span className="text-sm font-medium text-fg">{BLOCK_REGISTRY[type].label}</span>
-                        <span className="text-sm text-fg-muted">{blocked ?? BLOCK_REGISTRY[type].description}</span>
+                        <span className="text-sm font-medium text-fg">{names[type]}</span>
+                        <span className="text-sm text-fg-muted">{blocked ?? copy.descriptions[type]}</span>
                       </button>
                     </li>
                   );
@@ -252,18 +267,16 @@ export function SectionsPanel(props: SectionsPanelProps) {
         <section aria-labelledby="edit-heading" className="flex flex-col gap-4">
           <div>
             <h2 id="edit-heading" ref={heading} tabIndex={-1} className="text-base font-semibold text-fg">
-              Edit {BLOCK_REGISTRY[selected.type].label}
+              {copy.editHeading(names[selected.type])}
             </h2>
-            <p className="text-sm text-fg-muted">
-              Block {selectedIndex + 1} of {snapshot.sections.length}
-            </p>
+            <p className="text-sm text-fg-muted">{copy.sectionOf(selectedIndex + 1, snapshot.sections.length)}</p>
           </div>
           <SectionForm key={selected.id} ctx={formContext} section={selected} />
         </section>
       )}
 
       <p role="status" aria-live="polite" className="sr-only">
-        {announcement}
+        {announcement === null ? "" : announcement(language)}
       </p>
     </div>
   );
@@ -274,7 +287,9 @@ function setButton(map: Map<string, HTMLButtonElement>, key: string, element: HT
   else map.delete(key);
 }
 
-function sectionLabel(snapshot: StoreSnapshot, draft: InvalidDraft): string {
+// "Header: Store name. Needs a fix" style line for a field that is still wrong, in the language of the screen.
+function invalidSummary(snapshot: StoreSnapshot, draft: InvalidDraft, language: Language): string {
   const section = snapshot.sections.find((item) => item.id === draft.sectionId);
-  return section === undefined ? "Removed block" : BLOCK_REGISTRY[section.type].label;
+  const name = section === undefined ? SECTIONS_COPY[language].removedSection : SECTION_LABELS[language][section.type];
+  return `${name}: ${fieldLabel(draft.field, language)}. ${fieldProblemText(draft.problem, language)}`;
 }

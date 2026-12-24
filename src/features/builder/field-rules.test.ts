@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LIMITS } from "@/contract";
-import { checkText, removeListDrafts } from "./field-rules";
+import { checkText, removeListDrafts, type InvalidDraft } from "./field-rules";
 
 describe("checkText", () => {
   it("keeps the trimmed value when the text is within the limits", () => {
@@ -27,17 +27,16 @@ describe("checkText", () => {
 });
 
 describe("wrong texts of a list item that is removed", () => {
-  const draft = (index: number) => ({
+  const draft = (index: number): InvalidDraft => ({
     key: `trust.badges.${index}.text`,
     sectionId: "trust",
     field: `badges.${index}.text`,
-    label: `Badge ${index + 1} text`,
     text: `typed ${index}`,
-    message: "wrong",
+    problem: { kind: "rejected" },
   });
 
   it("forgets that one and moves the later ones up, keeping the rest", () => {
-    const other = { ...draft(0), key: "footer.text", sectionId: "footer", field: "text", label: "Closing text" };
+    const other = { ...draft(0), key: "footer.text", sectionId: "footer", field: "text" };
     const before = Object.fromEntries([draft(0), draft(1), draft(2), other].map((item) => [item.key, item]));
     const after = removeListDrafts(before, "trust.badges", 1);
     expect(Object.keys(after)).toEqual(["trust.badges.0.text", "trust.badges.1.text", "footer.text"]);
