@@ -146,7 +146,7 @@ const TEXTS: Readonly<Record<Language, Readonly<Record<ExampleKey, ExampleText>>
   },
   es: {
     perfume: {
-      label: "Tienda de perfumes",
+      label: "Perfumes",
       request: "Una tienda de perfumes con un aire oscuro y elegante. Pago contra entrega y pedidos por WhatsApp.",
       headline: "Perfumes para la noche",
       subheadline: "Aromas de larga duración en vidrio oscuro, entregados en tu puerta.",
@@ -161,7 +161,7 @@ const TEXTS: Readonly<Record<Language, Readonly<Record<ExampleKey, ExampleText>>
       categories: ["Perfume", "Perfume", "Perfume", "Perfume"],
     },
     clothes: {
-      label: "Ropa de todos los días",
+      label: "Ropa",
       request: "Ropa de todos los días en colores suaves para toda la semana.",
       headline: "Ropa de todos los días para toda la semana",
       subheadline: "Prendas sencillas en colores suaves que combinan con lo que ya tienes.",
@@ -176,7 +176,7 @@ const TEXTS: Readonly<Record<Language, Readonly<Record<ExampleKey, ExampleText>>
       categories: ["Camisas", "Abrigos", "Accesorios", "Calzado"],
     },
     home: {
-      label: "Cosas para el hogar",
+      label: "Hogar",
       request: "Cosas para el hogar con un aire cálido y sencillo.",
       headline: "Cosas que hacen que la casa se sienta completa",
       subheadline: "Piezas cálidas y útiles para la cocina, la sala y el rincón de lectura.",
