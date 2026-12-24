@@ -84,6 +84,8 @@ test("from the landing to an order with the keyboard only", async ({ page, brows
   await page.goto(address);
   await expect(page.getByRole("button", { name: /^Carrito, 1 / })).toBeVisible();
   await press(page, /^Carrito, 1 /);
+  // Its code arrives with the first press. The test could go around the whole page with Tab before that.
+  await expect(page.getByRole("dialog", { name: "Tu carrito" })).toBeVisible();
   await write(page, /^Nombre completo/, "Lucía Torres");
   await write(page, /^Número de teléfono/, "300 123 4567");
   await write(page, /^Dirección/, "Carrera 7 # 12-30");
