@@ -8,7 +8,7 @@ Describe what you want to sell and get a complete online store. The AI never wri
 
 ## Status
 
-The landing page, sign-up, demo, builder, versions, publishing, public stores and cash-on-delivery orders work. The server and its database are built and tested. **There is no deployment yet**, and prompts are answered by a keyword generator until Amazon Bedrock is connected.
+The landing page, sign-up, demo, builder, versions, publishing, public stores and cash-on-delivery orders work. Each business has its data apart from the others, in one database. There is a [preview](https://preview-3mbt--movabrik-builder.amplify.app) and no production yet, and prompts are answered by a keyword generator until Amazon Bedrock is connected.
 
 ## Run locally
 
@@ -20,9 +20,10 @@ npm run dev        # development server at http://localhost:3000, on simulated d
 npm run lint       # ESLint
 npm run typecheck  # TypeScript, strict mode
 npm run test       # unit tests (Vitest)
-npm run test:db    # server tests on a throwaway Postgres, see docs/architecture.md
+npm run test:db    # server tests on a throwaway Postgres, see docs/testing.md
 npm run build      # production build
 npm run test:e2e   # end-to-end tests (Playwright); run `npx playwright install chromium` once
+npm run test:live  # sign-up to order on the real server, see docs/testing.md
 ```
 
 With Docker and the AWS CLI, `aws amplifygen3 local run` starts the app with its own local database and sign-in.
@@ -39,6 +40,7 @@ The repository includes the `aws-amplify` skill from the [Agent Toolkit for AWS]
 
 - [Hackathon requirements](docs/hackathon-requirements.md)
 - [Architecture](docs/architecture.md)
+- [Testing](docs/testing.md)
 - [Agent toolkit setup](docs/agent-toolkit.md)
 - [CI/CD, branches and releases](docs/ci-cd.md)
 

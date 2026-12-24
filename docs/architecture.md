@@ -8,7 +8,7 @@ Movabrik is one Next.js app and one database: a **modular monolith** on AWS Ampl
 │ Screens          │  POST     │ src/app/api/gateway    one endpoint        │    │               │
 │ src/app          │ ────────> │ src/server/gateway     use cases           │    │ PostgreSQL 17 │
 │ src/features     │           │ src/server/modules                         │ ─> │ Sign-in       │
-│                  │           │   identity stores catalog orders generation│    │               │
+│                  │           │   identity organizations stores ...        │    │               │
 │ StorefrontGateway│           │ src/server/shared      database, results   │    └───────────────┘
 └──────────────────┘           └───────────────────────────────────────────┘
           └────────────── src/contract: types, Zod schemas, limits ─────────┘
@@ -16,9 +16,9 @@ Movabrik is one Next.js app and one database: a **modular monolith** on AWS Ampl
 
 | Need | Building block | State |
 |---|---|---|
-| Hosting and server rendering | Next.js on Amplify Hosting | Builds, not deployed yet |
-| Stores, versions, products, orders | Managed PostgreSQL 17 with SQL migrations | Built |
-| Sign-in | Sign-in of the Amplify backend | Built, still to be tried on a real backend |
+| Hosting and server rendering | Next.js on Amplify Hosting | Deployed to `preview` |
+| Organizations, stores, versions, products, orders | Managed PostgreSQL 17 with SQL migrations | Built |
+| Sign-in | Sign-in of the Amplify backend | Built and deployed, still to be tried by hand |
 | Prompt to store | Amazon Bedrock through the `bedrock` integration | A keyword generator stands in for it |
 | Image bank | Amazon S3 through the `s3` integration | The app ships a fixed set of images |
 
@@ -38,6 +38,7 @@ A build uses the server when it has an Amplify backend, and simulated data other
 | Module | Owns | Tables |
 |---|---|---|
 | `identity` | Accounts, session, demo accounts | Those of Amplify sign-in |
+| `organizations` | Businesses and who belongs to each | `organizations`, `memberships` |
 | `stores` | Stores, versions, publishing | `stores`, `store_revisions` |
 | `catalog` | Products and the supplier catalogue | `products` |
 | `orders` | Prices, totals and order numbers | `orders`, `order_items`, `order_counters` |
@@ -52,9 +53,28 @@ Four rules keep them apart. ESLint checks the first two:
 
 To add an operation: add it to the contract with its schema, to the module that owns the data, to `create-gateway.ts` and to the simulated gateway. TypeScript fails until all of them have it.
 
+## Many businesses, one database
+
+Every business is an **organization**, and every row of a business carries its `organization_id`. People belong to an organization through a membership, as `OWNER` or `STAFF`, so a business does not disappear with the account of whoever opened it.
+
+```text
+ signed-in user ── membership ──┐
+                                ├─> organization ─> transaction that names it ─> only its rows exist
+ visitor ── address of a store ─┘
+```
+
+1. **The organization never comes from the browser.** For a user it is the one of their membership, and for a visitor the one that published the store at that address. `create-gateway.ts` is the only place that decides it.
+2. **The server names it at the start of each transaction** (`app.organization_id`). `databases.forOrganization(id)` does that, and it is the only connection the modules of a business get.
+3. **The database hides everything else.** Each table has a policy that compares `organization_id` with that setting, and `force row level security` applies it to the server too. A query that forgets its filter finds nothing of another business, and a query without an organization finds nothing at all.
+4. **A row cannot point outside.** Foreign keys include `organization_id`, so an order can only belong to a store of its own organization.
+
+The queries check the organization or the store as well, because a database role with `BYPASSRLS` skips policies. The database tests run as a role without it.
+
+For now a person has one organization, and an organization has one store. Both limits are a unique constraint, to be lifted when the app can switch between them. Inviting staff is not built yet.
+
 ## Data rules
 
-- **Browsers never reach the database.** Row level security is on for every table with no policy and no grant, so Amplify's Data API answers nothing.
+- **Browsers never reach the database.** They have no grant on any table, so Amplify's Data API refuses every request.
 - **Ownership is proven, not remembered.** Private queries take an `OwnedStoreId`, a type that only the ownership check can produce. Someone else's store answers `NOT_FOUND`.
 - **Versions are immutable.** Publishing and restoring move a pointer, and a trigger refuses any rewrite. A store can only point at its own versions.
 - **Two tabs cannot overwrite each other.** A save names the version it started from, and an older one gets `CONFLICT`.
@@ -72,22 +92,18 @@ aws amplifygen3 local migration create --description "add coupons"
 
 Write the SQL in the new file under `migrations/`. Never edit one that was already applied. Every new table needs an index on each foreign key and `enable row level security`.
 
+A table with data of a business also needs `organization_id` with its default, a foreign key that includes it, the policy `organization_isolation` and `force row level security`. The latest migration that adds one is the model to copy, and a database test fails when any of it is missing.
+
+A migration that rewrites rows of those tables sees none of them, because it runs without an organization. Turn `force row level security` off at its start and on again at its end.
+
 ## Running it
 
 | Command | What it needs | What it gives |
 |---|---|---|
 | `npm run dev` | Node.js | The app on simulated data |
 | `aws amplifygen3 local run` | Docker and the AWS CLI | The app with its own local database and sign-in |
-| `npm run test:db` | A throwaway Postgres in `TEST_DATABASE_URL` | The server tested against the real migrations |
 
-For the last one:
-
-```bash
-docker run --rm -d -p 5433:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17
-TEST_DATABASE_URL=postgres://postgres@localhost:5433/postgres npm run test:db
-```
-
-The tests create a database of their own and drop it at the end.
+How to test it, by hand and automatically: [Testing](testing.md).
 
 ## Out of scope
 

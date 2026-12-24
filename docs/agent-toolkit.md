@@ -37,6 +37,32 @@ SKILLS	Cursor	aws-amplify	~/.cursor/skills\aws-amplify\SKILL.md
 SKILLS	Pi	aws-amplify	~/.pi/agent/skills\aws-amplify\SKILL.md
 ```
 
+Checked again on 2026-12-24 against the two official guides, [Set up AWS credentials for AI tools](https://docs.aws.amazon.com/agent-toolkit/latest/setup.md) and [Deploy with AI coding agents](https://docs.aws.amazon.com/amplify/latest/userguide/deploy-with-ai-agents.md): AWS CLI, uv, sign-in, skill, MCP server, and the AWS rules in [`CLAUDE.md`](../CLAUDE.md).
+
+## First deployment
+
+Made on 2026-12-24 by an AI agent that loaded the `aws-amplify` skill and followed its `getting-started.md`, `deployment-deploy.md` and `backend-deploy.md`. Account data is left out.
+
+```text
+$ aws --version
+aws-cli/2.43.5 Python/3.14.10 Windows/11 script-exe/AMD64
+
+$ aws amplifygen3 deploy -e preview
+DeploymentID c4t278j37d created in Environment preview!
+  OK Migrations applied in 21s (1 applied)
+  OK Built in 32s
+  OK Deployed in 8.7s
+  OK Deployment succeeded! (1m 05s)
+
+$ aws amplifygen3 env get --env preview
+Environment: preview
+App:         movabrik-builder
+URL:         https://preview-3mbt--movabrik-builder.amplify.app
+Active deployment:
+  ID:        c4t278j37d
+  Status:    SUCCEEDED
+```
+
 ## MCP server
 
 Requires [uv](https://docs.astral.sh/uv/) and AWS credentials. `.mcp.json` uses the AWS profile `Amplify-Your-Ideas`. To use another one, set `AWS_MCP_PROXY_PROFILES` before opening the agent.
@@ -55,3 +81,5 @@ Add a row, with a screenshot or commit, each time the skill guides a build step.
 | 2026-12-24 | Wrote the first migration with `backend-migrations-create.md`: tables in `public`, an index per foreign key, row level security on and no grants to browsers | `migrations/` |
 | 2026-12-24 | Connected server code to the database and to sign-in with `backend-database-connect.md` and `backend-auth-signin.md`, keeping the session in an HTTP-only cookie | `src/server/shared/pool.ts`, `src/server/modules/identity` |
 | 2026-12-24 | Chose Amplify's own Git deploys over a deploy workflow, and one deploy per merge to save free plan compute, following `deployment-ci-cd.md` and `core-git.md` | `docs/ci-cd.md` |
+| 2026-12-24 | Separated businesses with forced row level security, after `backend-database-cloud.md` and `backend-auth-policies.md` showed that the app connects as `amplify_admin`, which owns the tables and cannot switch roles | `migrations/20261224151500_add_organizations.sql`, [Many businesses, one database](architecture.md#many-businesses-one-database) |
+| 2026-12-24 | First deployment with a database and sign-in, `aws amplifygen3 deploy` to `preview` | [First deployment](#first-deployment) |

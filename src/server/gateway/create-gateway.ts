@@ -1,16 +1,26 @@
-import { GenerateStoreSchema, LIMITS, UpdateProductPriceSchema, type Result, type StorefrontGateway } from "@/contract";
+import {
+  CreateOrderInputSchema,
+  CreateStoreSchema,
+  GenerateStoreSchema,
+  LIMITS,
+  UpdateProductPriceSchema,
+  type Result,
+  type StorefrontGateway,
+} from "@/contract";
 import { createCatalog } from "@/server/modules/catalog";
 import { generateDraft, type SnapshotGenerator } from "@/server/modules/generation";
 import { createIdentity, type CookieJar, type IdentityProvider } from "@/server/modules/identity";
 import { createOrders } from "@/server/modules/orders";
-import { createStores } from "@/server/modules/stores";
-import type { Database } from "@/server/shared/database";
+import { createOrganizations } from "@/server/modules/organizations";
+import { createStores, findOrganizationAt, type PublishedRevision } from "@/server/modules/stores";
+import type { Databases } from "@/server/shared/database";
+import type { OrganizationId } from "@/server/shared/organization";
 import type { OwnedStore } from "@/server/shared/owned-store";
 import { RATE_LIMITS, consume, type RateLimit } from "@/server/shared/rate-limit";
 import { fail, ok } from "@/server/shared/result";
 
 export interface GatewayDeps {
-  readonly db: Database;
+  readonly databases: Databases;
   readonly identity: IdentityProvider;
   readonly generator: SnapshotGenerator;
   readonly cookies: CookieJar;
@@ -22,34 +32,71 @@ export interface GatewayDeps {
 }
 
 // The application layer: it joins the modules into the operations of the contract. Modules never call each
-// other. What one needs from another is passed in here, and here is where sessions and limits are applied.
+// other. What one needs from another is passed in here, and here is where sessions, organizations and limits apply.
 export function createGateway(deps: GatewayDeps): StorefrontGateway {
-  const { db, generator, clientAddress, onPublicChange } = deps;
+  const { databases, generator, clientAddress, onPublicChange } = deps;
   const identity = createIdentity({ provider: deps.identity, cookies: deps.cookies, passwordResetUrl: deps.passwordResetUrl });
-  const catalog = createCatalog({ db });
-  const stores = createStores({ db, listProductIds: catalog.listIds });
-  const orders = createOrders({ db, findOpenShop: stores.findPublished, findSellable: catalog.findSellable });
+  const organizations = createOrganizations({ db: databases.platform });
+
+  // The modules of one organization. Their database shows them that organization only.
+  function workspaceOf(organizationId: OrganizationId) {
+    const db = databases.forOrganization(organizationId);
+    const catalog = createCatalog({ db });
+    return {
+      organizationId,
+      catalog,
+      stores: createStores({ db, listProductIds: catalog.listIds }),
+      orders: createOrders({ db, findSellable: catalog.findSellable }),
+    };
+  }
+  type Workspace = ReturnType<typeof workspaceOf>;
 
   async function asUser<T>(work: (userId: string) => Promise<Result<T>>): Promise<Result<T>> {
     const userId = await identity.requireUserId();
     return userId.ok ? work(userId.data) : userId;
   }
 
-  function asOwner<T>(storeId: string, work: (store: OwnedStore) => Promise<Result<T>>): Promise<Result<T>> {
+  // Someone without an organization has no store either, so whatever they ask for does not exist.
+  function asMember<T>(work: (workspace: Workspace) => Promise<Result<T>>): Promise<Result<T>> {
     return asUser(async (userId) => {
-      const store = await stores.authorize(userId, storeId);
-      return store.ok ? work(store.data) : store;
+      const organizationId = await organizations.findFor(userId);
+      return organizationId ? work(workspaceOf(organizationId)) : fail("NOT_FOUND");
     });
   }
 
+  function withStore<T>(storeId: string, work: (store: OwnedStore, workspace: Workspace) => Promise<Result<T>>): Promise<Result<T>> {
+    return asMember(async (workspace) => {
+      const store = await workspace.stores.authorize(storeId);
+      return store.ok ? work(store.data, workspace) : store;
+    });
+  }
+
+  // For visitors: the address says which organization the request is about.
+  async function atAddress<T>(
+    slug: string,
+    work: (shop: PublishedRevision, workspace: Workspace) => Promise<Result<T>>,
+  ): Promise<Result<T>> {
+    const organizationId = await findOrganizationAt(databases.forAddress(slug), slug);
+    if (!organizationId) return fail("NOT_FOUND");
+    const workspace = workspaceOf(organizationId);
+    const shop = await workspace.stores.findPublished(slug);
+    return shop ? work(shop, workspace) : fail("NOT_FOUND");
+  }
+
   async function limited<T>(limit: RateLimit, subject: string, work: () => Promise<Result<T>>): Promise<Result<T>> {
-    const allowed = await consume(db, limit, subject);
+    const allowed = await consume(databases.platform, limit, subject);
     return allowed.ok ? work() : allowed;
   }
 
   // Refreshes the public page after a change that succeeded, and only when visitors can see the store.
   function announce(store: Pick<OwnedStore, "slug" | "publishedRevId">): void {
     if (store.publishedRevId !== null) onPublicChange(store.slug);
+  }
+
+  async function openStore(userId: string, name: string): Promise<Result<{ store: OwnedStore; workspace: Workspace }>> {
+    const workspace = workspaceOf(await organizations.openFor(userId, name));
+    const store = await workspace.stores.create(name);
+    return store.ok ? ok({ store: store.data, workspace }) : store;
   }
 
   return guarded({
@@ -64,88 +111,102 @@ export function createGateway(deps: GatewayDeps): StorefrontGateway {
       limited(RATE_LIMITS.demo, clientAddress, async () => {
         const demo = await identity.createDemoUser();
         if (!demo.ok) return demo;
-        const store = await stores.create(demo.data.session.userId, { name: "Demo store" });
-        if (!store.ok) return store;
-        const products = await catalog.importAll(store.data.id);
+        const { session, establish } = demo.data;
+        const opened = await openStore(session.userId, "Demo store");
+        if (!opened.ok) return opened;
+        const { store, workspace } = opened.data;
+        const products = await workspace.catalog.importAll(store.id);
         if (!products.ok) return products;
-        demo.data.establish();
-        return ok({ session: demo.data.session, storeId: store.data.id });
+        establish();
+        return ok({ session, storeId: store.id });
       }),
 
-    getMyStore: () => asUser((userId) => stores.findMine(userId)),
-    createStore: (input) => asUser((userId) => stores.create(userId, input)),
-    updateStoreSettings: (input) =>
+    getMyStore: () =>
       asUser(async (userId) => {
-        const updated = await stores.updateSettings(userId, input);
+        const organizationId = await organizations.findFor(userId);
+        return organizationId ? workspaceOf(organizationId).stores.findMine() : ok(null);
+      }),
+    createStore: (input) =>
+      asUser(async (userId) => {
+        const parsed = CreateStoreSchema.safeParse(input);
+        if (!parsed.success) return fail("VALIDATION");
+        const opened = await openStore(userId, parsed.data.name);
+        return opened.ok ? ok(opened.data.store) : opened;
+      }),
+    updateStoreSettings: (input) =>
+      asMember(async ({ stores }) => {
+        const updated = await stores.updateSettings(input);
         if (updated.ok) announce(updated.data);
         return updated;
       }),
 
     generateStore: (input) =>
-      asUser(async (userId) => {
+      asUser(async () => {
         const parsed = GenerateStoreSchema.safeParse(input);
         if (!parsed.success) return fail("VALIDATION");
         const { storeId, prompt, baseRevId } = parsed.data;
-        const store = await stores.authorize(userId, storeId);
-        if (!store.ok) return store;
-        // Checked before the prompt is counted, so a stale editor does not use up the limit.
-        if (store.data.draftRevId !== baseRevId) return fail("CONFLICT");
-        return limited(RATE_LIMITS.prompt, userId, async () => {
-          const products = await catalog.list(store.data.id);
-          if (!products.ok) return products;
-          // Outside any transaction, because a model can take many seconds. Saving checks the draft again.
-          const draft = await generateDraft(generator, { prompt, storeName: store.data.name, products: products.data });
-          const message = `Generated: ${prompt}`.slice(0, LIMITS.revisionMessage.max).trim();
-          const revision = await stores.saveRevision(
-            userId,
-            { storeId, parentRevId: baseRevId, snapshot: draft.snapshot, message },
-            "AI",
-          );
-          return revision.ok ? ok({ revision: revision.data, usedFallback: draft.usedFallback }) : revision;
+        return withStore(storeId, async (store, { organizationId, catalog, stores }) => {
+          // Checked before the prompt is counted, so a stale editor does not use up the limit.
+          if (store.draftRevId !== baseRevId) return fail("CONFLICT");
+          return limited(RATE_LIMITS.prompt, organizationId, async () => {
+            const products = await catalog.list(store.id);
+            if (!products.ok) return products;
+            // Outside any transaction, because a model can take many seconds. Saving checks the draft again.
+            const draft = await generateDraft(generator, { prompt, storeName: store.name, products: products.data });
+            const message = `Generated: ${prompt}`.slice(0, LIMITS.revisionMessage.max).trim();
+            const revision = await stores.saveRevision(
+              { storeId, parentRevId: baseRevId, snapshot: draft.snapshot, message },
+              "AI",
+            );
+            return revision.ok ? ok({ revision: revision.data, usedFallback: draft.usedFallback }) : revision;
+          });
         });
       }),
 
-    saveRevision: (input) => asUser((userId) => stores.saveRevision(userId, input)),
-    listRevisions: (storeId) => asOwner(storeId, (store) => stores.listRevisions(store.id)),
-    restoreRevision: (input) => asUser((userId) => stores.restoreRevision(userId, input)),
+    saveRevision: (input) => asMember(({ stores }) => stores.saveRevision(input)),
+    listRevisions: (storeId) => withStore(storeId, (store, { stores }) => stores.listRevisions(store.id)),
+    restoreRevision: (input) => asMember(({ stores }) => stores.restoreRevision(input)),
     publishRevision: (input) =>
-      asUser(async (userId) => {
-        const published = await stores.publishRevision(userId, input);
+      asMember(async ({ stores }) => {
+        const published = await stores.publishRevision(input);
         if (published.ok) announce(published.data);
         return published;
       }),
 
-    listProducts: (storeId) => asOwner(storeId, (store) => catalog.list(store.id)),
+    listProducts: (storeId) => withStore(storeId, (store, { catalog }) => catalog.list(store.id)),
     importCatalog: (storeId) =>
-      asOwner(storeId, async (store) => {
+      withStore(storeId, async (store, { catalog }) => {
         const imported = await catalog.importAll(store.id);
         if (imported.ok) announce(store);
         return imported;
       }),
     updateProductPrice: (input) =>
-      asUser(async (userId) => {
+      asUser(async () => {
         const parsed = UpdateProductPriceSchema.safeParse(input);
         if (!parsed.success) return fail("VALIDATION");
         const { storeId, productId, price } = parsed.data;
-        const store = await stores.authorize(userId, storeId);
-        if (!store.ok) return store;
-        const updated = await catalog.updatePrice(store.data.id, productId, price);
-        if (updated.ok) announce(store.data);
-        return updated;
+        return withStore(storeId, async (store, { catalog }) => {
+          const updated = await catalog.updatePrice(store.id, productId, price);
+          if (updated.ok) announce(store);
+          return updated;
+        });
       }),
 
-    async getPublishedStore(slug) {
-      const published = await stores.findPublished(slug);
-      if (!published) return fail("NOT_FOUND");
-      const { storeId, snapshot, name, currency, whatsappPhone } = published;
-      return ok({
-        store: { slug: published.slug, name, currency, whatsappPhone },
-        snapshot,
-        products: await catalog.listPublic(storeId),
-      });
-    },
-    createOrder: (input) => limited(RATE_LIMITS.order, clientAddress, () => orders.create(input)),
-    listOrders: (storeId) => asOwner(storeId, (store) => orders.list(store.id)),
+    getPublishedStore: (slug) =>
+      atAddress(slug, async ({ storeId, snapshot, ...shop }, { catalog }) =>
+        ok({
+          store: { slug: shop.slug, name: shop.name, currency: shop.currency, whatsappPhone: shop.whatsappPhone },
+          snapshot,
+          products: await catalog.listPublic(storeId),
+        }),
+      ),
+    createOrder: (input) =>
+      limited(RATE_LIMITS.order, clientAddress, async () => {
+        const parsed = CreateOrderInputSchema.safeParse(input);
+        if (!parsed.success) return fail("VALIDATION");
+        return atAddress(parsed.data.slug, (shop, { orders }) => orders.create(shop, parsed.data));
+      }),
+    listOrders: (storeId) => withStore(storeId, (store, { orders }) => orders.list(store.id)),
   });
 }
 

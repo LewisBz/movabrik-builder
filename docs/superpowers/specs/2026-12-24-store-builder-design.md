@@ -16,10 +16,18 @@ The first version was written without the frontend that already existed in `dev`
 | Drafts | Saved on their own | The owner saves a version. Every save is kept and can be restored |
 | Stores per user | Up to 3 | One |
 | Data access | Policies per table | Only the server reads the database. Browsers have no access to any table |
+| Owner of the data | The user | An organization with members, `OWNER` or `STAFF`. The database keeps each one apart ([Many businesses, one database](../../architecture.md#many-businesses-one-database)) |
 | Product cost | A table of its own | A private column, since no visitor can query the table |
 | Prompt result | A proposal to accept or discard | Saved as a new draft version that can be restored. Nothing is published without the owner |
 
 Still to be built from this design: drag and drop, prompts on Amazon Bedrock with changes expressed as operations, uploads to S3, the product and order screens, a page to set a new password, the blocks `ImageText`, `Faq`, `Testimonials` and `CallToAction`, and the interface in Spanish.
+
+What comes next for the data of a business, in this order:
+
+1. **Customers** of each store, with department and data consent (Law 1581 of 2012: date and version of the text), and protection against the same order sent twice.
+2. **Order states:** to confirm, confirmed, packed, shipped, delivered, cancelled and returned. A cash-on-delivery order is confirmed with the buyer before it is packed.
+3. **Variants and stock:** reserved with the order, taken out when it ships, released when it is cancelled.
+4. **Staff:** invitations by email that expire.
 
 ### Who does what
 

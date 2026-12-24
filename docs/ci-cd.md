@@ -4,7 +4,7 @@ GitHub Actions checks the code. AWS Amplify Gen 3 deploys it. No AWS key is stor
 
 | Event | GitHub Actions | Amplify |
 |---|---|---|
-| Pull request, any branch | Lint, types, unit tests, database tests, build and browser tests | Nothing |
+| Pull request, any branch | Lint, types, unit tests, database tests, build, browser tests and the full journey on a real database | Nothing |
 | Merge into `dev` | The same checks | Deploys to `preview` |
 | Merge into `main` | The same checks | Deploys to `production` |
 
@@ -12,7 +12,7 @@ GitHub Actions checks the code. AWS Amplify Gen 3 deploys it. No AWS key is stor
 
 ## Branches and commits
 
-- Branches are named `<type>/<person>/<topic>`, for example `feature/lewis/store-data`. Types: `feature`, `fix`, `chore`, `docs`.
+- Branches are named `<type>/<person>/<topic>`, with the person's GitHub name in lower case, for example `feature/lewisbz/store-data`. Types: `feature`, `fix`, `chore`, `docs`.
 - Work goes into `dev` by pull request. A pull request from `dev` into `main` releases it.
 - Commits carry the name of the person responsible for them. AI assistants are not added as co-authors.
 
