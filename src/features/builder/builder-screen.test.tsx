@@ -28,6 +28,8 @@ vi.mock("next/font/google", () => {
 });
 
 const PERFUME_REQUEST = "quiero vender perfumes elegantes, estilo oscuro";
+// The first example of the English screen; the Spanish one is PERFUME_REQUEST.
+const PERFUME_EXAMPLE = "I want to sell elegant perfumes, dark style";
 
 interface Harness {
   readonly gateway: StorefrontGateway;
@@ -182,7 +184,7 @@ describe("first use and sending", () => {
     await renderWorkspace(await demoHarness());
     expect(screen.getByRole("heading", { level: 1, name: "Builder" })).toBeInTheDocument();
     expect(screen.getByText("Draft saved")).toBeInTheDocument();
-    expect(screen.getByText(/chooses among tested blocks, approved images and your store's own products/)).toBeInTheDocument();
+    expect(screen.getByText(/chooses among tested sections, approved images and your store's own products/)).toBeInTheDocument();
     expect(buildButton()).toBeEnabled();
   });
 
@@ -239,10 +241,10 @@ describe("first use and sending", () => {
     expect(screen.getByText("Write at least 3 characters so the assistant has something to build from.")).toBeInTheDocument();
   });
 
-  it("fills the field from an example, including the Spanish one", async () => {
+  it("fills the field from an example written in the language of the screen", async () => {
     await renderWorkspace(await demoHarness());
-    await userEvent.click(screen.getByRole("button", { name: PERFUME_REQUEST }));
-    expect(requestBox()).toHaveValue(PERFUME_REQUEST);
+    await userEvent.click(screen.getByRole("button", { name: PERFUME_EXAMPLE }));
+    expect(requestBox()).toHaveValue(PERFUME_EXAMPLE);
   });
 
   it("keeps a typed request when the page is opened again in this session", async () => {
@@ -265,7 +267,7 @@ describe("states of a build", () => {
     expect(requestBox()).toBeDisabled();
     // While loading, the button also carries the spinner's "Loading" label.
     expect(screen.getByRole("button", { name: /Build my store/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: PERFUME_REQUEST })).toBeDisabled();
+    expect(screen.getByRole("button", { name: PERFUME_EXAMPLE })).toBeDisabled();
     expect(screen.getByRole("region", { name: /Store preview/ })).toBeInTheDocument();
     await screen.findByRole("heading", { level: 2, name: "Last change" }, { timeout: 3000 });
   });

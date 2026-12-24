@@ -1,6 +1,8 @@
 import { Button, ButtonLink, Notice } from "@/components/ui";
 import { ROUTES } from "@/config/routes";
 import { signInHref } from "@/features/auth/safe-next";
+import { useLanguage } from "@/i18n/language-context";
+import { ASSISTANT_COPY } from "./assistant-copy";
 import { describeFailure } from "./failure-copy";
 import type { GenerationFailure } from "./editor-state";
 
@@ -15,22 +17,24 @@ export function BuildFailure({
   readonly onRetry: () => void;
   readonly onLoadLatest: () => void;
 }) {
-  const copy = describeFailure(failure, secondsLeft);
+  const language = useLanguage();
+  const copy = describeFailure(failure, secondsLeft, language);
+  const buttons = ASSISTANT_COPY[language];
   const rateLimited = failure.kind === "gateway" && failure.error.code === "RATE_LIMITED";
   const tone = rateLimited || failure.kind === "invalid-output" ? "warning" : "danger";
 
   const action =
     copy.action === "retry" ? (
       <Button variant="secondary" size="sm" onClick={onRetry}>
-        Try again
+        {buttons.tryAgain}
       </Button>
     ) : copy.action === "sign-in" ? (
       <ButtonLink href={signInHref(ROUTES.builder)} variant="secondary" size="sm">
-        Sign in
+        {buttons.signIn}
       </ButtonLink>
     ) : copy.action === "load-latest" ? (
       <Button variant="secondary" size="sm" onClick={onLoadLatest}>
-        Load the latest version
+        {buttons.loadLatest}
       </Button>
     ) : undefined;
 

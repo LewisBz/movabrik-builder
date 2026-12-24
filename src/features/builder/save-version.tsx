@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { Button, ConfirmDialog, Dialog, Field, Input, Notice } from "@/components/ui";
 import { LIMITS, type Result } from "@/contract";
+import { useLanguage } from "@/i18n/language-context";
 import { checkText } from "./field-rules";
+import { SAVE_VERSION_COPY } from "./save-version-copy";
 
 export interface SaveVersionProps {
   // Unsaved changes exist.
@@ -30,12 +32,14 @@ type Problem = { readonly kind: "conflict" } | { readonly kind: "failed" } | nul
 // optional note; Discard changes asks first. A narrow screen shows the first word of each.
 export function SaveVersion(props: SaveVersionProps) {
   const { dirty, blocker, defaultNote, busy, onSave, onSaveOnTop, onLoadLatest, onDiscard, onSettled } = props;
+  const language = useLanguage();
+  const copy = SAVE_VERSION_COPY[language];
   const [open, setOpen] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [note, setNote] = useState(defaultNote);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
-  const noteCheck = checkText(LIMITS.revisionMessage, note.trim() === "" ? defaultNote : note);
+  const noteCheck = checkText(LIMITS.revisionMessage, note.trim() === "" ? defaultNote : note, language);
   const saveBlocked = blocker;
   const disabled = pending || busy;
 
@@ -66,12 +70,12 @@ export function SaveVersion(props: SaveVersionProps) {
         <>
           <Button variant="secondary" size="sm" disabled={saveBlocked !== null || disabled} title={saveBlocked ?? undefined} onClick={openDialog}>
             <span>
-              Save <span className="max-sm:sr-only">version</span>
+              {copy.save} <span className="max-sm:sr-only">{copy.version}</span>
             </span>
           </Button>
           <Button variant="ghost" size="sm" disabled={disabled} onClick={() => setDiscarding(true)}>
             <span>
-              Discard <span className="max-sm:sr-only">changes</span>
+              {copy.discard} <span className="max-sm:sr-only">{copy.changes}</span>
             </span>
           </Button>
         </>
@@ -79,18 +83,18 @@ export function SaveVersion(props: SaveVersionProps) {
 
       <Dialog
         open={open}
-        title="Save version"
-        description="Saves your edits as a new version and updates the draft. The published store changes only when you publish."
+        title={copy.dialogTitle}
+        description={copy.dialogText}
         onClose={() => !pending && setOpen(false)}
         footer={
           <>
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
-              Cancel
+              {copy.cancel}
             </Button>
             {/* After a conflict saving the same way cannot work: the choice is in the notice. */}
             {problem?.kind === "conflict" ? null : (
               <Button onClick={() => void run(onSave)} disabled={!noteCheck.ok || disabled}>
-                {pending ? "Saving" : "Save version"}
+                {pending ? copy.saving : copy.saveVersion}
               </Button>
             )}
           </>
@@ -98,19 +102,19 @@ export function SaveVersion(props: SaveVersionProps) {
       >
         <div className="flex flex-col gap-4">
           <Field
-            label="Note"
+            label={copy.note}
             optional
             counter
             maxLength={LIMITS.revisionMessage.max}
             softLimit
             error={noteCheck.ok ? undefined : noteCheck.message}
-            hint={noteCheck.ok && note.trim() === "" ? `Leave empty to use: ${defaultNote}` : "Shown in the version history."}
+            hint={noteCheck.ok && note.trim() === "" ? copy.leaveEmpty(defaultNote) : copy.shownInHistory}
           >
             <Input value={note} onChange={(event) => setNote(event.target.value)} disabled={pending} />
           </Field>
           {problem?.kind === "conflict" ? (
-            <Notice tone="warning" title="A newer version was saved elsewhere">
-              <p>Your edits are kept. Load the latest version, or save your edits on top of it as a new version.</p>
+            <Notice tone="warning" title={copy.conflictTitle}>
+              <p>{copy.conflictText}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button
                   variant="secondary"
@@ -120,20 +124,20 @@ export function SaveVersion(props: SaveVersionProps) {
                     onLoadLatest();
                   }}
                 >
-                  Load latest version
+                  {copy.loadLatest}
                 </Button>
                 <Button size="sm" onClick={() => void run(onSaveOnTop)} disabled={!noteCheck.ok || disabled}>
-                  Save my edits on top
+                  {copy.saveOnTop}
                 </Button>
               </div>
             </Notice>
           ) : null}
           {problem?.kind === "failed" ? (
-            <Notice tone="danger" title="The version was not saved">
-              <p>Your edits are kept. Check your connection, then try again.</p>
+            <Notice tone="danger" title={copy.failedTitle}>
+              <p>{copy.failedText}</p>
               <div className="mt-3">
                 <Button size="sm" variant="secondary" onClick={() => void run(onSave)} disabled={disabled}>
-                  Try again
+                  {copy.tryAgain}
                 </Button>
               </div>
             </Notice>
@@ -143,10 +147,10 @@ export function SaveVersion(props: SaveVersionProps) {
 
       <ConfirmDialog
         open={discarding}
-        title="Discard your unsaved changes?"
-        description="The edits since the last saved version are removed. This cannot be undone."
-        confirmLabel="Discard changes"
-        cancelLabel="Keep editing"
+        title={copy.discardTitle}
+        description={copy.discardText}
+        confirmLabel={copy.discardConfirm}
+        cancelLabel={copy.keepEditing}
         tone="danger"
         onConfirm={() => {
           setDiscarding(false);

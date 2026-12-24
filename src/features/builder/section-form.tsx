@@ -22,7 +22,6 @@ import {
   LIMITS,
   MAX_FEATURED_PRODUCTS,
   MAX_NAV_LINKS,
-  NICHES,
   TRUST_BADGES_RANGE,
   TRUST_ICONS,
   type Currency,
@@ -33,8 +32,10 @@ import {
   type TrustBadge,
 } from "@/contract";
 import type { PropsOf } from "@/features/blocks/block-context";
+import { useLanguage } from "@/i18n/language-context";
 import { ChoiceGroup } from "./choice-group";
-import { checkText, fieldKey, type InvalidDraft } from "./field-rules";
+import { checkField, fieldProblemText, fieldKey, type InvalidDraft } from "./field-rules";
+import { fieldLabel, SECTION_FORM_COPY } from "./section-form-copy";
 import { linkTargets, setSectionProps, type EditResult } from "./manual-edits";
 
 export interface FormContext {
@@ -52,6 +53,12 @@ export interface FormContext {
 
 const COLUMN_CHOICES = [2, 3, 4] as const;
 
+// The texts of the forms in the language of the screen.
+function useFormText() {
+  const language = useLanguage();
+  return { language, copy: SECTION_FORM_COPY[language] };
+}
+
 // A group label that names a set of options. The options carry their own accessible name.
 function Group({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
@@ -63,23 +70,6 @@ function Group({ label, children }: { readonly label: string; readonly children:
     </div>
   );
 }
-
-const TRUST_LABEL: Record<(typeof TRUST_ICONS)[number], string> = {
-  "cash-on-delivery": "Cash on delivery",
-  shipping: "Shipping",
-  returns: "Returns",
-  support: "Support",
-  secure: "Secure payment",
-  quality: "Quality",
-};
-
-const NICHE_LABEL: Record<(typeof NICHES)[number], string> = {
-  perfume: "Perfume",
-  fashion: "Fashion",
-  home: "Home",
-  tech: "Tech",
-  neutral: "Neutral",
-};
 
 // Saves the props of one block. The snapshot is checked by the editor before it is kept.
 function saveProps<T extends SectionType>(ctx: FormContext, section: { readonly id: string }, type: T, props: PropsOf<T>): EditResult {
@@ -95,7 +85,6 @@ export function TextField({
   ctx,
   sectionId,
   field,
-  label,
   range,
   value,
   multiline = false,
@@ -106,7 +95,6 @@ export function TextField({
   readonly ctx: FormContext;
   readonly sectionId: string;
   readonly field: string;
-  readonly label: string;
   readonly range: { readonly min: number; readonly max: number };
   readonly value: string;
   readonly multiline?: boolean;
@@ -114,6 +102,8 @@ export function TextField({
   readonly softLimit?: boolean;
   readonly commit: (text: string) => EditResult;
 }) {
+  const { language } = useFormText();
+  const label = fieldLabel(field, language);
   const key = fieldKey(sectionId, field);
   const draft = ctx.drafts[key];
   const [text, setText] = useState(value);
@@ -123,15 +113,15 @@ export function TextField({
 
   function change(next: string) {
     setText(next);
-    const checked = checkText(range, next);
+    const checked = checkField(range, next);
     if (!checked.ok) {
-      ctx.setDraft({ key, sectionId, field, label, text: next, message: checked.message });
+      ctx.setDraft({ key, sectionId, field, text: next, problem: checked.problem });
       return;
     }
     ctx.clearDraft(key);
     if (checked.value === value) return;
     const result = commit(checked.value);
-    if (!result.ok) ctx.setDraft({ key, sectionId, field, label, text: next, message: result.reason });
+    if (!result.ok) ctx.setDraft({ key, sectionId, field, text: next, problem: { kind: "rejected" } });
   }
 
   const common = {
@@ -141,7 +131,14 @@ export function TextField({
   };
 
   return (
-    <Field label={label} counter maxLength={range.max} softLimit={softLimit} error={draft?.message} hint={hint}>
+    <Field
+      label={label}
+      counter
+      maxLength={range.max}
+      softLimit={softLimit}
+      error={draft === undefined ? undefined : fieldProblemText(draft.problem, language)}
+      hint={hint}
+    >
       {multiline ? <Textarea rows={3} {...common} /> : <Input {...common} />}
     </Field>
   );
@@ -177,6 +174,7 @@ export function SectionForm({ ctx, section }: { readonly ctx: FormContext; reado
 type Typed<T extends SectionType> = Extract<Section, { readonly type: T }>;
 
 function NavbarForm({ ctx, section }: { readonly ctx: FormContext; readonly section: Typed<"Navbar"> }) {
+  const { copy } = useFormText();
   const props = section.props;
   return (
     <div className="flex flex-col gap-5">
@@ -184,14 +182,13 @@ function NavbarForm({ ctx, section }: { readonly ctx: FormContext; readonly sect
         ctx={ctx}
         sectionId={section.id}
         field="storeName"
-        label="Store name"
         range={LIMITS.storeName}
         value={props.storeName}
-        hint="Shown at the start of the Navbar."
+        hint={copy.storeNameHint}
         commit={(text) => saveProps(ctx, section, "Navbar", { ...props, storeName: text })}
       />
       <ToggleField
-        label="Show the cart"
+        label={copy.showCart}
         checked={props.showCart}
         disabled={ctx.locked}
         onChange={(checked) => saveProps(ctx, section, "Navbar", { ...props, showCart: checked })}
@@ -202,6 +199,7 @@ function NavbarForm({ ctx, section }: { readonly ctx: FormContext; readonly sect
 }
 
 function FooterForm({ ctx, section }: { readonly ctx: FormContext; readonly section: Typed<"Footer"> }) {
+  const { copy } = useFormText();
   const props = section.props;
   return (
     <div className="flex flex-col gap-5">
@@ -209,7 +207,6 @@ function FooterForm({ ctx, section }: { readonly ctx: FormContext; readonly sect
         ctx={ctx}
         sectionId={section.id}
         field="text"
-        label="Closing text"
         range={LIMITS.footerText}
         value={props.text}
         multiline
@@ -219,10 +216,9 @@ function FooterForm({ ctx, section }: { readonly ctx: FormContext; readonly sect
         ctx={ctx}
         sectionId={section.id}
         field="contact"
-        label="Contact"
         range={LIMITS.contact}
         value={props.contact}
-        hint="For example a WhatsApp invitation."
+        hint={copy.contactHint}
         commit={(text) => saveProps(ctx, section, "Footer", { ...props, contact: text })}
       />
       <LinksEditor ctx={ctx} section={section} links={props.links} onSave={(links) => saveProps(ctx, section, "Footer", { ...props, links })} />
@@ -241,9 +237,10 @@ function LinksEditor({
   readonly links: PropsOf<"Navbar">["links"];
   readonly onSave: (links: PropsOf<"Navbar">["links"]) => EditResult;
 }) {
-  const targets = linkTargets(ctx.snapshot);
+  const { language, copy } = useFormText();
+  const targets = linkTargets(ctx.snapshot, language);
   const full = links.length >= MAX_NAV_LINKS;
-  const addBlocked = full ? `At most ${MAX_NAV_LINKS} links.` : targets.length === 0 ? "No blocks to link to." : null;
+  const addBlocked = full ? copy.maxLinks(MAX_NAV_LINKS) : targets.length === 0 ? copy.noSectionsToLink : null;
 
   function addLink() {
     if (addBlocked !== null) return;
@@ -255,8 +252,8 @@ function LinksEditor({
 
   return (
     <fieldset className="flex flex-col gap-3" disabled={ctx.locked}>
-      <legend className="mb-2 text-sm font-medium text-fg">Links</legend>
-      {links.length === 0 ? <p className="text-sm text-fg-muted">No links yet. Add one to point visitors to a block.</p> : null}
+      <legend className="mb-2 text-sm font-medium text-fg">{copy.links}</legend>
+      {links.length === 0 ? <p className="text-sm text-fg-muted">{copy.noLinks}</p> : null}
       <ol className="flex flex-col gap-3">
         {links.map((link, index) => (
           <li key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-card border border-border p-3">
@@ -265,12 +262,11 @@ function LinksEditor({
                 ctx={ctx}
                 sectionId={section.id}
                 field={`links.${index}.label`}
-                label={`Link ${index + 1} text`}
                 range={LIMITS.linkLabel}
                 value={link.label}
                 commit={(text) => onSave(links.map((item, position) => (position === index ? { ...item, label: text } : item)))}
               />
-              <Field label={`Link ${index + 1} goes to`}>
+              <Field label={copy.linkGoesTo(index + 1)}>
                 <Select
                   value={link.targetSectionId}
                   disabled={ctx.locked}
@@ -287,7 +283,7 @@ function LinksEditor({
               </Field>
             </div>
             <IconButton
-              label={`Remove link ${index + 1}`}
+              label={copy.removeLink(index + 1)}
               icon={<TrashIcon className="size-4" />}
               disabled={ctx.locked}
               onClick={() => {
@@ -307,7 +303,7 @@ function LinksEditor({
           onClick={addLink}
         >
           <PlusIcon className="size-4" aria-hidden="true" />
-          Add link
+          {copy.addLink}
         </Button>
         {addBlocked !== null ? <p className="mt-2 text-sm text-fg-muted">{addBlocked}</p> : null}
       </div>
@@ -316,6 +312,7 @@ function LinksEditor({
 }
 
 function HeroForm({ ctx, section }: { readonly ctx: FormContext; readonly section: Typed<"HeroBanner"> }) {
+  const { copy } = useFormText();
   const props = section.props;
   return (
     <div className="flex flex-col gap-5">
@@ -323,7 +320,6 @@ function HeroForm({ ctx, section }: { readonly ctx: FormContext; readonly sectio
         ctx={ctx}
         sectionId={section.id}
         field="headline"
-        label="Headline"
         range={LIMITS.headline}
         value={props.headline}
         commit={(text) => saveProps(ctx, section, "HeroBanner", { ...props, headline: text })}
@@ -332,7 +328,6 @@ function HeroForm({ ctx, section }: { readonly ctx: FormContext; readonly sectio
         ctx={ctx}
         sectionId={section.id}
         field="subheadline"
-        label="Subheadline"
         range={LIMITS.subheadline}
         value={props.subheadline}
         multiline
@@ -342,26 +337,25 @@ function HeroForm({ ctx, section }: { readonly ctx: FormContext; readonly sectio
         ctx={ctx}
         sectionId={section.id}
         field="ctaText"
-        label="Button text"
         range={LIMITS.ctaText}
         value={props.ctaText}
         commit={(text) => saveProps(ctx, section, "HeroBanner", { ...props, ctaText: text })}
       />
       <ImagePicker
         ctx={ctx}
-        label="Picture"
+        label={copy.picture}
         value={props.assetId}
         onChange={(assetId) => saveProps(ctx, section, "HeroBanner", { ...props, assetId })}
       />
-      <Group label="Text alignment">
+      <Group label={copy.textAlignment}>
         <ChoiceGroup
-          label="Text alignment"
+          label={copy.textAlignment}
           columns={2}
           value={props.alignment}
           disabled={ctx.locked}
           options={[
-            { value: "left", label: "Left" },
-            { value: "center", label: "Centre" },
+            { value: "left", label: copy.left },
+            { value: "center", label: copy.centre },
           ]}
           onChange={(alignment) => saveProps(ctx, section, "HeroBanner", { ...props, alignment })}
         />
@@ -382,15 +376,20 @@ export function ImagePicker({
   readonly value: AssetId;
   readonly onChange: (assetId: AssetId) => EditResult;
 }) {
+  const { copy } = useFormText();
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const matches = ASSET_MANIFEST.filter((asset) => {
     if (query === "") return true;
-    return asset.alt.toLowerCase().includes(query) || asset.assetId.includes(query) || NICHE_LABEL[asset.niches[0]].toLowerCase().includes(query);
+    return (
+      asset.alt.toLowerCase().includes(query) ||
+      asset.assetId.includes(query) ||
+      copy.niches[asset.niches[0]].toLowerCase().includes(query)
+    );
   });
   const options = matches.map((asset) => ({
     value: asset.assetId,
-    label: <span className="text-xs">{NICHE_LABEL[asset.niches[0]]}</span>,
+    label: <span className="text-xs">{copy.niches[asset.niches[0]]}</span>,
     sample: (
       <span className="flex w-full flex-col gap-1">
         {/* Decorative: the description beside it is the name of the option. */}
@@ -402,12 +401,12 @@ export function ImagePicker({
 
   return (
     <Group label={label}>
-      <Field label="Search pictures">
-        <Input type="search" value={search} placeholder="Search by description or niche" onChange={(event) => setSearch(event.target.value)} />
+      <Field label={copy.searchPictures}>
+        <Input type="search" value={search} placeholder={copy.searchPlaceholder} onChange={(event) => setSearch(event.target.value)} />
       </Field>
       <div className="max-h-72 overflow-y-auto pr-1">
         {options.length === 0 ? (
-          <p className="text-sm text-fg-muted">No picture matches that search.</p>
+          <p className="text-sm text-fg-muted">{copy.noPicture}</p>
         ) : (
           <ChoiceGroup
             label={label}
@@ -424,6 +423,7 @@ export function ImagePicker({
 }
 
 function ProductGridForm({ ctx, section }: { readonly ctx: FormContext; readonly section: Typed<"ProductGrid"> }) {
+  const { copy } = useFormText();
   const props = section.props;
   return (
     <div className="flex flex-col gap-5">
@@ -431,14 +431,13 @@ function ProductGridForm({ ctx, section }: { readonly ctx: FormContext; readonly
         ctx={ctx}
         sectionId={section.id}
         field="title"
-        label="Title"
         range={LIMITS.sectionTitle}
         value={props.title}
         commit={(text) => saveProps(ctx, section, "ProductGrid", { ...props, title: text })}
       />
-      <Group label="Columns">
+      <Group label={copy.columns}>
         <ChoiceGroup
-          label="Columns"
+          label={copy.columns}
           columns={3}
           value={props.columns}
           disabled={ctx.locked}
@@ -448,28 +447,28 @@ function ProductGridForm({ ctx, section }: { readonly ctx: FormContext; readonly
             label: (
               <span>
                 {count}
-                <span className="sr-only"> columns</span>
+                <span className="sr-only">{copy.columnWord}</span>
               </span>
             ),
           }))}
           onChange={(columns) => saveProps(ctx, section, "ProductGrid", { ...props, columns })}
         />
       </Group>
-      <Group label="Products to show">
+      <Group label={copy.productsToShow}>
         <ChoiceGroup
-          label="Products to show"
+          label={copy.productsToShow}
           columns={2}
           value={props.filter}
           disabled={ctx.locked}
           options={[
-            { value: "all", label: "All products" },
-            { value: "featured", label: "Featured only" },
+            { value: "all", label: copy.allProducts },
+            { value: "featured", label: copy.featuredOnly },
           ]}
           onChange={(filter) => saveProps(ctx, section, "ProductGrid", { ...props, filter })}
         />
       </Group>
       <ToggleField
-        label="Show prices"
+        label={copy.showPrices}
         checked={props.showPrice}
         disabled={ctx.locked}
         onChange={(checked) => saveProps(ctx, section, "ProductGrid", { ...props, showPrice: checked })}
@@ -482,6 +481,7 @@ function ProductGridForm({ ctx, section }: { readonly ctx: FormContext; readonly
 // Featured products: the order matters, the first shows first. Products without a price are marked, and ids that
 // no longer exist in the catalogue are listed so they can be removed.
 function FeaturedPicker({ ctx, section }: { readonly ctx: FormContext; readonly section: Typed<"ProductGrid"> }) {
+  const { copy } = useFormText();
   const props = section.props;
   const ids = props.featuredProductIds;
   const byId = new Map(ctx.products.map((product) => [product.id, product]));
@@ -503,31 +503,30 @@ function FeaturedPicker({ ctx, section }: { readonly ctx: FormContext; readonly 
 
   return (
     <fieldset className="flex flex-col gap-3" disabled={ctx.locked}>
-      <legend className="mb-2 text-sm font-medium text-fg">Featured products</legend>
-      <p className="text-sm text-fg-muted">
-        Up to {MAX_FEATURED_PRODUCTS}. Used when only featured products are shown, in this order.
-      </p>
+      <legend className="mb-2 text-sm font-medium text-fg">{copy.featuredProducts}</legend>
+      <p className="text-sm text-fg-muted">{copy.featuredHint(MAX_FEATURED_PRODUCTS)}</p>
       {ids.length > 0 ? (
         <ol className="flex flex-col gap-2">
           {ids.map((id, index) => {
             const product = byId.get(id);
             const missing = product === undefined;
             const unpriced = product !== undefined && product.price === 0;
+            const name = missing ? copy.productWord : product.title;
             return (
               <li key={id} className="flex items-center gap-2 rounded-control border border-border p-2 text-sm">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-fg">{missing ? "No longer in the catalogue" : product.title}</span>
-                  {missing ? <span className="text-xs text-danger-text">Remove it to save this block.</span> : null}
-                  {unpriced ? <span className="text-xs text-warning-text">No price yet. Visitors will not see it.</span> : null}
+                  <span className="block truncate font-medium text-fg">{missing ? copy.missingProduct : product.title}</span>
+                  {missing ? <span className="text-xs text-danger-text">{copy.removeToSave}</span> : null}
+                  {unpriced ? <span className="text-xs text-warning-text">{copy.noPriceYet}</span> : null}
                 </span>
-                <IconButton label={`Move ${missing ? "product" : product.title} up`} icon={<ArrowUpIcon className="size-4" />} disabled={index === 0} onClick={() => move(index, -1)} />
+                <IconButton label={copy.moveUp(name)} icon={<ArrowUpIcon className="size-4" />} disabled={index === 0} onClick={() => move(index, -1)} />
                 <IconButton
-                  label={`Move ${missing ? "product" : product.title} down`}
+                  label={copy.moveDown(name)}
                   icon={<ArrowDownIcon className="size-4" />}
                   disabled={index === ids.length - 1}
                   onClick={() => move(index, 1)}
                 />
-                <IconButton label={`Remove ${missing ? "product" : product.title}`} icon={<TrashIcon className="size-4" />} onClick={() => save(ids.filter((item) => item !== id))} />
+                <IconButton label={copy.removeNamed(name)} icon={<TrashIcon className="size-4" />} onClick={() => save(ids.filter((item) => item !== id))} />
               </li>
             );
           })}
@@ -548,23 +547,28 @@ function FeaturedPicker({ ctx, section }: { readonly ctx: FormContext; readonly 
                   onChange={(event) => save(event.target.checked ? [...ids, product.id] : ids.filter((item) => item !== product.id))}
                 />
                 <span className="min-w-0 flex-1 truncate">{product.title}</span>
-                {product.price === 0 ? <span className="text-xs text-warning-text">No price</span> : <Money amount={product.price} currency={ctx.currency} className="text-fg-muted" />}
+                {product.price === 0 ? (
+                  <span className="text-xs text-warning-text">{copy.noPrice}</span>
+                ) : (
+                  <Money amount={product.price} currency={ctx.currency} className="text-fg-muted" />
+                )}
               </label>
-              {blocked ? <span className="sr-only">At most {MAX_FEATURED_PRODUCTS} featured products.</span> : null}
+              {blocked ? <span className="sr-only">{copy.atMostFeatured(MAX_FEATURED_PRODUCTS)}</span> : null}
             </li>
           );
         })}
       </ul>
-      {ctx.products.length === 0 ? <p className="text-sm text-fg-muted">No products yet. Import the supplier catalogue first.</p> : null}
+      {ctx.products.length === 0 ? <p className="text-sm text-fg-muted">{copy.noProducts}</p> : null}
     </fieldset>
   );
 }
 
 function TrustForm({ ctx, section }: { readonly ctx: FormContext; readonly section: Typed<"TrustBadges"> }) {
+  const { copy } = useFormText();
   const badges = section.props.badges;
   const { min, max } = TRUST_BADGES_RANGE;
-  const removeBlocked = badges.length <= min ? `Keep at least ${min} badges.` : null;
-  const addBlocked = badges.length >= max ? `At most ${max} badges.` : null;
+  const removeBlocked = badges.length <= min ? copy.keepBadges(min) : null;
+  const addBlocked = badges.length >= max ? copy.maxBadges(max) : null;
 
   function save(next: readonly TrustBadge[]) {
     return saveProps(ctx, section, "TrustBadges", { badges: [...next] });
@@ -576,7 +580,7 @@ function TrustForm({ ctx, section }: { readonly ctx: FormContext; readonly secti
         {badges.map((badge, index) => (
           <li key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-card border border-border p-3">
             <div className="flex min-w-0 flex-col gap-3">
-              <Field label={`Badge ${index + 1} icon`}>
+              <Field label={copy.badgeIcon(index + 1)}>
                 <Select
                   value={badge.icon}
                   disabled={ctx.locked}
@@ -586,7 +590,7 @@ function TrustForm({ ctx, section }: { readonly ctx: FormContext; readonly secti
                 >
                   {TRUST_ICONS.map((icon) => (
                     <option key={icon} value={icon}>
-                      {TRUST_LABEL[icon]}
+                      {copy.trustIcons[icon]}
                     </option>
                   ))}
                 </Select>
@@ -595,14 +599,13 @@ function TrustForm({ ctx, section }: { readonly ctx: FormContext; readonly secti
                 ctx={ctx}
                 sectionId={section.id}
                 field={`badges.${index}.text`}
-                label={`Badge ${index + 1} text`}
                 range={LIMITS.trustText}
                 value={badge.text}
                 commit={(text) => save(badges.map((item, position) => (position === index ? { ...item, text } : item)))}
               />
             </div>
             <IconButton
-              label={`Remove badge ${index + 1}`}
+              label={copy.removeBadge(index + 1)}
               icon={<TrashIcon className="size-4" />}
               disabled={removeBlocked !== null || ctx.locked}
               title={removeBlocked ?? undefined}
@@ -628,7 +631,7 @@ function TrustForm({ ctx, section }: { readonly ctx: FormContext; readonly secti
           }}
         >
           <PlusIcon className="size-4" aria-hidden="true" />
-          Add badge
+          {copy.addBadge}
         </Button>
         {addBlocked !== null ? <p className="mt-2 text-sm text-fg-muted">{addBlocked}</p> : null}
         {removeBlocked !== null ? <p className="mt-2 text-sm text-fg-muted">{removeBlocked}</p> : null}

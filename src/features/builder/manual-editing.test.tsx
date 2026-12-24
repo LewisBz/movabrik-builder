@@ -45,7 +45,7 @@ async function openEditor() {
     </GatewayProvider>,
   );
   await userEvent.click(await screen.findByRole("tab", { name: "Sections" }));
-  await userEvent.click(screen.getByRole("button", { name: /^2\. Hero banner/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^Main banner/ }));
   return { gateway, failures, publish };
 }
 
@@ -120,7 +120,7 @@ describe("a store without products", () => {
       </GatewayProvider>,
     );
     await userEvent.click(await screen.findByRole("tab", { name: "Sections" }));
-    await userEvent.click(screen.getByRole("button", { name: /^\d+\. Product grid/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Product grid/ }));
     expect(screen.getByText("No products yet. Import the supplier catalogue first.")).toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText("Title"));
     await userEvent.type(screen.getByLabelText("Title"), "Coming soon");
