@@ -247,7 +247,7 @@ test.describe("manual editing", () => {
     await page.getByRole("button", { name: "Add section" }).click();
     await page.getByRole("button", { name: /^Main banner Large/ }).dblclick();
     const after = await order(page);
-    expect(after[0]).toBe("Header");
+    expect(after[0]).toBe("Navbar");
     expect(after.at(-1)).toBe("Footer");
     expect(after.filter((type) => type === "HeroBanner").length).toBeGreaterThan(1);
   });

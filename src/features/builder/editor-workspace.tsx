@@ -750,6 +750,7 @@ export function EditorWorkspace({
           notice={noticeText}
           onSeeResult={() => showView("assistant")}
           pane={session.pane}
+          version={`${viewing?.revisionId ?? draft.revisionId}:${editor.edit === null ? "saved" : "edited"}`}
           viewingBar={
             viewing === null ? null : (
               <ViewingBar

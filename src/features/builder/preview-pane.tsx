@@ -20,6 +20,7 @@ export function PreviewPane({
   selectedId,
   onPick,
   pane,
+  version,
 }: {
   readonly className: string;
   // Null when the version on show cannot be previewed.
@@ -39,6 +40,7 @@ export function PreviewPane({
   readonly onPick: ((sectionId: string) => void) | undefined;
   // Which pane a narrow screen shows: a hidden preview cannot scroll to the selection until it is shown.
   readonly pane: string;
+  readonly version: string;
 }) {
   const copy = useCopy(PREVIEW_COPY);
   const dimmed = busy !== null;
@@ -86,6 +88,7 @@ export function PreviewPane({
                   selectedId={selectedId}
                   onPick={onPick}
                   pane={pane}
+                  version={version}
                   className="min-h-0 flex-1"
                 />
               </div>
@@ -101,6 +104,7 @@ export function PreviewPane({
                 selectedId={selectedId}
                 onPick={onPick}
                 pane={pane}
+                  version={version}
                 // The store is drawn 1200 px wide at most. On a wider screen it stays in the middle.
                 className="mx-auto min-h-0 w-full max-w-[76.5rem] flex-1 rounded-card border border-border bg-surface"
               />

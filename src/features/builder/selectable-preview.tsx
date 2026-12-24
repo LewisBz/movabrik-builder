@@ -13,16 +13,19 @@ export interface SelectablePreviewProps extends StorePreviewProps {
   readonly onPick: ((sectionId: string) => void) | undefined;
   // Changes when the preview comes on screen, so the selection is brought into view then.
   readonly pane: string;
+  // Names the version on show. A change of it is drawn at once, together with the lists that name it.
+  readonly version: string;
 }
 
 // The editor's preview: the public preview plus block selection. It lives in the builder only, so the public store
 // renders without any of this code. The wrapper has no box of its own, so the layout is the preview's.
-export function SelectablePreview({ selectedId, onPick, pane, className, ...preview }: SelectablePreviewProps) {
+export function SelectablePreview({ selectedId, onPick, pane, version, className, ...preview }: SelectablePreviewProps) {
   const wrapper = useRef<HTMLDivElement>(null);
   // While the merchant types, the letter comes first and the store follows when the device has time for it.
   const { snapshot, store, products, revealKey } = preview;
-  const newest = useMemo(() => ({ snapshot, store, products, revealKey }), [snapshot, store, products, revealKey]);
-  const shown = useDeferredValue(newest);
+  const newest = useMemo(() => ({ version, drawn: { snapshot, store, products, revealKey } }), [version, snapshot, store, products, revealKey]);
+  const later = useDeferredValue(newest);
+  const shown = later.version === version ? later.drawn : newest.drawn;
 
   // Brings the selection into view once. A block that was just added is not in the store on screen yet, so it is
   // looked for again when the store follows.
