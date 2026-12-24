@@ -129,7 +129,8 @@ test.describe("orders", () => {
     await expect(row.getByText(cop(profit), { exact: true })).toBeVisible();
     await expect(row.getByText(margin, { exact: true })).toBeVisible();
 
-    await row.getByRole("button").click();
+    // Anywhere on the row opens the order, not only its number.
+    await row.getByRole("cell").nth(2).click();
     const panel = owner.page.getByRole("complementary", { name: number });
     await expect(panel.getByText(margin, { exact: true })).toBeVisible();
     const message = panel.getByRole("link", { name: "Message on WhatsApp" });

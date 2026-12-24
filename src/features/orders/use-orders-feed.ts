@@ -6,10 +6,14 @@ import { useGateway } from "@/features/gateway/gateway-context";
 import { settle } from "@/features/gateway/hooks";
 import { useOutsideChanges } from "@/features/gateway/outside-changes";
 
-// The orders are read again every 30 seconds while the page is visible. After an error the wait doubles, up to five
+// The orders are read again every 30 seconds while the page is visible and somebody is using it. After an error the wait doubles, up to five
 // minutes, and it resets on the next good answer. Every read, also one asked by hand, restarts that clock. Nothing
 // is read while the tab is hidden.
 export const POLL_MS = 30_000;
+// The database of the free plan sleeps when nothing reads it, and its hours are limited. A page left open must let it
+// sleep, so the checks stop this long after the last click, key, touch or scroll, and go on with the next one.
+export const ACTIVE_MS = 3 * 60_000;
+const ACTIVITY = ["pointerdown", "keydown", "touchstart", "wheel"] as const;
 // A read that has not answered by then counts as a network failure, so a hung request cannot stop the checks.
 export const REQUEST_TIMEOUT_MS = 20_000;
 const MAX_WAIT_MS = 5 * 60_000;
@@ -42,6 +46,7 @@ export function useOrdersFeed(storeId: string): OrdersFeed {
   const alive = useRef(true);
   // A change heard of while a read is on its way may have missed that answer, so one more read follows it.
   const stale = useRef(false);
+  const lastActive = useRef(0);
   // Starts the wait for the next read. Set by the effect that owns the timer.
   const arm = useRef<() => void>(() => {});
 
@@ -84,7 +89,9 @@ export function useOrdersFeed(storeId: string): OrdersFeed {
   useEffect(() => {
     alive.current = true;
     again.current = load;
+    lastActive.current = Date.now();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let paused = false;
 
     const stop = () => {
       if (timer !== undefined) clearTimeout(timer);
@@ -93,18 +100,33 @@ export function useOrdersFeed(storeId: string): OrdersFeed {
     arm.current = () => {
       stop();
       if (!alive.current || ended.current || document.visibilityState !== "visible") return;
-      timer = setTimeout(load, waitAfter(failures.current));
+      timer = setTimeout(() => {
+        timer = undefined;
+        paused = Date.now() - lastActive.current >= ACTIVE_MS;
+        if (!paused) load();
+      }, waitAfter(failures.current));
     };
+    const onActivity = () => {
+      lastActive.current = Date.now();
+      if (!paused) return;
+      paused = false;
+      load();
+    };
+    // Coming back to the tab counts as use. The read itself comes from useOutsideChanges.
     const onVisibility = () => {
-      if (document.visibilityState !== "visible") stop();
+      if (document.visibilityState !== "visible") return stop();
+      lastActive.current = Date.now();
+      paused = false;
     };
 
     load();
     document.addEventListener("visibilitychange", onVisibility);
+    for (const name of ACTIVITY) window.addEventListener(name, onActivity, { passive: true });
     return () => {
       alive.current = false;
       stop();
       document.removeEventListener("visibilitychange", onVisibility);
+      for (const name of ACTIVITY) window.removeEventListener(name, onActivity);
     };
   }, [load]);
 

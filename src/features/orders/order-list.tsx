@@ -105,7 +105,17 @@ export function OrderList({ orders, currency, narrow, newIds, selectedId, compac
       </thead>
       <tbody>
         {orders.map((order) => (
-          <tr key={order.id} aria-current={selectedId === order.id ? "true" : undefined} className="aria-[current=true]:bg-surface-sunken hover:bg-surface-sunken">
+          // The number is the control for the keyboard and for screen readers. The rest of the row is a larger target.
+          <tr
+            key={order.id}
+            aria-current={selectedId === order.id ? "true" : undefined}
+            onClick={(event) => {
+              if (event.target instanceof Element && event.target.closest("button")) return;
+              if (window.getSelection()?.toString()) return;
+              onOpen(order.id);
+            }}
+            className="cursor-pointer aria-[current=true]:bg-surface-sunken hover:bg-surface-sunken"
+          >
             <td className="border-b border-border px-3 py-3 align-top">
               <button
                 type="button"

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GatewayError, Order, Result, StorefrontGateway } from "@/contract";
 import { GatewayContext } from "@/features/gateway/gateway-context";
-import { REQUEST_TIMEOUT_MS, useOrdersFeed } from "./use-orders-feed";
+import { ACTIVE_MS, POLL_MS, REQUEST_TIMEOUT_MS, useOrdersFeed } from "./use-orders-feed";
 
 // The real source answers over the network: an answer can be late, missing or a refusal, and no storage event
 // tells the page about other people's writes. These tests drive the feed with answers released by hand.
@@ -39,6 +39,8 @@ async function show(state: DocumentVisibilityState) {
   });
 }
 
+const touch = () => act(async () => void window.dispatchEvent(new Event("pointerdown")));
+
 const ids = (feed: ReturnType<typeof useOrdersFeed>) => (feed.state.status === "ready" ? feed.state.orders.map((item) => item.id) : null);
 
 beforeEach(() => {
@@ -60,6 +62,35 @@ describe("useOrdersFeed over a slow or failing source", () => {
     expect(requests).toHaveLength(1);
     await wait(1);
     expect(requests).toHaveLength(2);
+  });
+
+  it("lets the database sleep when the page is left open, and goes on with the next click", async () => {
+    mount();
+    await answer(0, ok("a"));
+    for (let elapsed = 0; elapsed < 60 * 60_000; elapsed += POLL_MS) {
+      await wait(POLL_MS);
+      const last = requests.length - 1;
+      await answer(last, ok("a"));
+    }
+    const whileAway = requests.length;
+    expect(whileAway).toBeLessThanOrEqual(ACTIVE_MS / POLL_MS + 1);
+    await touch();
+    expect(requests).toHaveLength(whileAway + 1);
+    await answer(whileAway, ok("b", "a"));
+    await wait(POLL_MS);
+    expect(requests).toHaveLength(whileAway + 2);
+  });
+
+  it("keeps checking while the merchant uses the page, without asking on every click", async () => {
+    mount();
+    await answer(0, ok("a"));
+    for (let round = 1; round <= 20; round += 1) {
+      await wait(POLL_MS / 2);
+      await touch();
+      await wait(POLL_MS / 2);
+      expect(requests).toHaveLength(round + 1);
+      await answer(round, ok("a"));
+    }
   });
 
   it("asks one thing at a time, however often it is told to", async () => {
@@ -111,6 +142,7 @@ describe("useOrdersFeed over a slow or failing source", () => {
     expect(requests).toHaveLength(2);
     await wait(1);
     await answer(2, fail("NETWORK"));
+    await touch();
     await wait(120_000);
     await answer(3, ok("b", "a"));
     expect(result.current.state).not.toHaveProperty("error");
@@ -122,7 +154,11 @@ describe("useOrdersFeed over a slow or failing source", () => {
     const { result } = mount();
     for (let index = 0; index < 4; index += 1) {
       await answer(index, fail("NETWORK"));
-      if (index < 3) await wait(5 * 60_000);
+      if (index < 3) {
+        await wait(3 * 60_000);
+        await touch();
+        await wait(60_000);
+      }
     }
     act(() => result.current.refresh());
     await answer(4, ok("a"));
