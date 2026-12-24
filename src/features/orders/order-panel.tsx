@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button, ButtonLink, IconButton, Money } from "@/components/ui";
 import { CloseIcon } from "@/components/ui/icons";
-import type { Language, Order, Store, StorefrontGateway } from "@/contract";
+import type { Order, Store, StorefrontGateway } from "@/contract";
 import { useGatewayQuery } from "@/features/gateway/hooks";
-import { buildOrderMessage, buildWhatsappUrl } from "@/features/checkout/whatsapp-message";
+import { buildMerchantMessage, buildWhatsappUrl } from "@/features/checkout/whatsapp-message";
 import { copyAddress } from "@/features/versions/copy-address";
 import { formatPercent } from "@/features/profit/profit-summary";
 import { customerPhone } from "@/features/phone/customer-phone";
@@ -26,25 +26,28 @@ export function OrderPanel({ order, store, onClose }: OrderPanelProps) {
   }, [order.id]);
 
   const published = useGatewayQuery(`published-language:${store.slug}`, (client: StorefrontGateway) => client.getPublishedStore(store.slug));
-  // The WhatsApp text is written in the language of the published store, read from its snapshot. Until that
-  // answer arrives, or when nothing is published, English is used.
-  const language: Language = store.publishedRevId === null ? "en" : (published.data?.snapshot.language ?? "en");
+  // The customer bought in the language of the published store. While it is not known, the chat opens empty: a
+  // text in the wrong language is worse than none.
+  const language = published.data?.snapshot.language;
 
   const phone = customerPhone(order.customer.phone, store.currency);
-  const message = buildOrderMessage({
-    language,
-    storeName: store.name,
-    orderNumber: order.number,
-    lines: order.items.map((item) => ({
-      title: item.title,
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      lineTotal: item.unitPrice * item.quantity,
-    })),
-    total: order.total,
-    currency: store.currency,
-    customer: order.customer,
-  });
+  const message =
+    language === undefined
+      ? ""
+      : buildMerchantMessage({
+          language,
+          storeName: store.name,
+          orderNumber: order.number,
+          lines: order.items.map((item) => ({
+            title: item.title,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            lineTotal: item.unitPrice * item.quantity,
+          })),
+          total: order.total,
+          currency: store.currency,
+          customer: order.customer,
+        });
   const whatsapp = phone.ok ? buildWhatsappUrl(phone.digits, message) : null;
   const ratio = orderMargin(order);
 

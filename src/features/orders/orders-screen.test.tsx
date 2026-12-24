@@ -46,7 +46,7 @@ interface Setup {
   readonly listOrders: ReturnType<typeof vi.fn<(storeId: string) => Promise<Result<Order[]>>>>;
 }
 
-async function setup(orders: Order[] | GatewayError): Promise<Setup> {
+async function setup(orders: Order[] | GatewayError, prepare?: (gateway: StorefrontGateway) => Promise<void>): Promise<Setup> {
   const gateway = createMockGateway({ storage: createMemoryStorage(), latencyMs: 0 });
   await gateway.startDemo();
   const mine = await gateway.getMyStore();
@@ -55,6 +55,7 @@ async function setup(orders: Order[] | GatewayError): Promise<Setup> {
     Array.isArray(orders) ? { ok: true, data: structuredClone(orders) } : { ok: false, error: orders },
   );
   vi.spyOn(gateway, "listOrders").mockImplementation(listOrders);
+  await prepare?.(gateway);
   render(
     <GatewayProvider gateway={gateway}>
       <CurrentStoreProvider>
@@ -162,11 +163,38 @@ describe("order detail", () => {
     expect(screen.getByRole("heading", { name: "Order not found" })).toBeInTheDocument();
   });
 
-  it("builds the WhatsApp link from the customer's phone and the store's currency", async () => {
-    await setup([order(0)]);
+  // Publishes the store with a draft in the given language, or makes its public page fail to load.
+  async function publishedIn(gateway: StorefrontGateway, language: "es" | "en" | null) {
+    const mine = await gateway.getMyStore();
+    if (!mine.ok || mine.data === null) throw new Error("store missing");
+    const { id: storeId, draftRevId } = mine.data;
+    const revisions = await gateway.listRevisions(storeId);
+    const draft = revisions.ok ? revisions.data.find((revision) => revision.id === draftRevId) : undefined;
+    if (draft === undefined) throw new Error("draft missing");
+    const snapshot = { ...draft.snapshot, language: language ?? draft.snapshot.language };
+    const saved = await gateway.saveRevision({ storeId, parentRevId: draftRevId, snapshot, message: "Store language" });
+    if (!saved.ok) throw new Error("not saved");
+    const published = await gateway.publishRevision({ storeId, revisionId: saved.data.id });
+    if (!published.ok) throw new Error("not published");
+    if (language === null) vi.spyOn(gateway, "getPublishedStore").mockResolvedValue({ ok: false, error: { code: "NETWORK" } });
+  }
+  const chat = () => {
+    const url = new URL(screen.getByRole("link", { name: "Message on WhatsApp" }).getAttribute("href") ?? "");
+    return { address: url.origin + url.pathname, text: url.searchParams.get("text") };
+  };
+
+  it("writes to the customer as the store, in the language of the store", async () => {
+    await setup([order(0)], (gateway) => publishedIn(gateway, "es"));
     await userEvent.click(screen.getByRole("button", { name: "ORD-000001" }));
-    const link = screen.getByRole("link", { name: "Message on WhatsApp" });
-    expect(link.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/573001234567\?text=/);
+    await waitFor(() => expect(chat().text).toContain("Recibimos tu pedido ORD-000001"));
+    expect(chat().address).toBe("https://wa.me/573001234567");
+    expect(chat().text).not.toContain("quiero confirmar");
+  });
+
+  it("opens an empty chat, never a text in the wrong language, while the language is not known", async () => {
+    await setup([order(0)], (gateway) => publishedIn(gateway, null));
+    await userEvent.click(screen.getByRole("button", { name: "ORD-000001" }));
+    expect(chat()).toEqual({ address: "https://wa.me/573001234567", text: null });
   });
 
   it("offers copying and no link when the phone cannot be read", async () => {
