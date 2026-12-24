@@ -42,7 +42,7 @@ import { RecoveryDialog } from "./recovery-dialog";
 import { EditorNav, type EditorView } from "./editor-nav";
 import { fieldKey, removeListDrafts, type InvalidDraft } from "./field-rules";
 import { toPublicStore, type Workspace } from "./load-draft";
-import { writePromptDraft } from "./prompt-draft";
+import { writePromptDraft, type PromptBox } from "./prompt-draft";
 import { runningBuild, startBuild } from "./running-build";
 import { useDraft } from "./use-draft";
 import { AssistantPanel } from "./assistant-panel";
@@ -56,8 +56,7 @@ export type LeftTab = "assistant" | "sections" | "design" | "versions";
 export type BuildNotice = { readonly kind: "fallback" } | { readonly kind: "built"; readonly summary: string };
 
 export interface WorkspaceSession {
-  readonly prompt: string;
-  readonly onPromptChange: (text: string) => void;
+  readonly box: PromptBox;
   readonly history: readonly string[];
   readonly onBuilt: (built: { readonly prompt: string; readonly usedFallback: boolean; readonly summary: string }) => void;
   readonly device: DeviceChoice;
@@ -622,7 +621,7 @@ export function EditorWorkspace({
   // A field with wrong text is unsaved work too, even though the snapshot does not hold it.
   const status = invalidCount > 0 ? "unsaved" : draftStatus(editor, draft.revisionId, store.publishedRevId);
   const generating = operation.kind === "generating";
-  const defaultNote = summarizeChange(draftSnapshot, snapshot, language);
+  const defaultNote = useMemo(() => summarizeChange(draftSnapshot, snapshot, language), [draftSnapshot, snapshot, language]);
   const saveBlocker = invalidCount > 0 ? copy.fixFirst : locked ? MANUAL_EDITS_COPY[language].waitForChange : null;
   // What the notice says about the last build, in the language of the screen.
   const noticeText =
@@ -631,7 +630,10 @@ export function EditorWorkspace({
       : session.notice.kind === "fallback"
         ? copy.fallbackNotice
         : copy.builtNotice(summaryText(session.notice.summary, language));
-  const publicStore = toPublicStore(store);
+  // Kept while they do not change, so the preview is not drawn again for them.
+  const publicStore = useMemo(() => toPublicStore(store), [store]);
+  // Like the public store, the preview leaves out products without a price.
+  const publicProducts = useMemo(() => products.filter((product) => product.price > 0).map(toPublicProduct), [products]);
   const viewingRow = viewing === null ? undefined : rows.find((row) => row.id === viewing.revisionId);
   const confirm = editor.confirming;
   const restoring = transition?.kind === "restoring";
@@ -687,8 +689,7 @@ export function EditorWorkspace({
             <TabPanel value="assistant" flush className="flex min-h-0 flex-1 flex-col">
               <AssistantPanel
                 className="min-h-0 flex-1"
-                prompt={session.prompt}
-                onPromptChange={session.onPromptChange}
+                box={session.box}
                 operation={operation}
                 outcome={outcome}
                 history={session.history}
@@ -740,8 +741,7 @@ export function EditorWorkspace({
           className={session.pane === "preview" ? "" : "max-lg:hidden"}
           snapshot={viewing === null ? snapshot : viewing.snapshot}
           store={publicStore}
-          // Like the public store, the preview leaves out products without a price.
-          products={products.filter((product) => product.price > 0).map(toPublicProduct)}
+          products={publicProducts}
           device={session.device}
           busy={generating ? PREVIEW_COPY[language].building : restoring && viewing === null ? PREVIEW_COPY[language].restoring : null}
           revealKey={viewing !== null ? `view:${viewing.revisionId}` : outcome === null ? undefined : String(outcome.sequence)}

@@ -122,9 +122,16 @@ export function draftStatus(state: EditorState, draftRevisionId: string, publish
 }
 
 // Key order does not change a snapshot, so the comparison ignores it. Array order is kept: it is the page order.
+// Snapshots are never changed in place, so each one is only written out once.
 export function snapshotKey(snapshot: StoreSnapshot): string {
-  return JSON.stringify(sortObjectKeys(snapshot));
+  const known = KEYS.get(snapshot);
+  if (known !== undefined) return known;
+  const key = JSON.stringify(sortObjectKeys(snapshot));
+  KEYS.set(snapshot, key);
+  return key;
 }
+
+const KEYS = new WeakMap<StoreSnapshot, string>();
 
 function sortObjectKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortObjectKeys);

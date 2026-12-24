@@ -66,13 +66,22 @@ export function renderSections(sections: readonly Section[], shared: SharedConte
 // block around it. A Suspense boundary would do the first part too, but React sends what is inside apart and shows it
 // later with a script: the buttons to buy then came last on a slow phone, and moved the page.
 export function guardSlots(slots: StoreSlots): StoreSlots {
-  const guard = (name: string, node: ReactNode) => (
-    <SectionBoundary fallback={null}>
-      <SectionCheck sectionId={`slot-${name}`} fallback={null}>
-        {node}
-      </SectionCheck>
-    </SectionBoundary>
-  );
+  const guard = (name: string, node: ReactNode) => {
+    let content: ReactNode;
+    try {
+      content = runServerParts(node);
+    } catch (error) {
+      console.error(`The control "${name}" of the store failed to render.`, error);
+      return null;
+    }
+    return (
+      <SectionBoundary fallback={null}>
+        <SectionCheck sectionId={`slot-${name}`} fallback={null}>
+          {content}
+        </SectionCheck>
+      </SectionBoundary>
+    );
+  };
   const { cart, addToCart, cartRoot } = slots;
   return {
     ...(cart ? { cart: guard("cart", cart) } : {}),

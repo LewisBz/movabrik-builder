@@ -1,6 +1,7 @@
 import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/test";
 
-const port = 3100;
+// Set PLAYWRIGHT_PORT to test a server that is already running somewhere else.
+const port = Number(process.env.PLAYWRIGHT_PORT ?? 3100);
 const baseURL = `http://localhost:${port}`;
 
 // Chromium only by default and in CI. Set PLAYWRIGHT_BROWSERS=chromium,firefox,webkit to run the others too.

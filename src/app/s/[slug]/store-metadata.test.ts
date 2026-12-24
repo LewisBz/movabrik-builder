@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultSnapshot, type PublishedStore, type StoreSnapshot } from "@/contract";
 import { verifyPublished } from "./published";
-import { buildStoreMetadata } from "./store-metadata";
+import { buildStoreMetadata, buildStoreViewport } from "./store-metadata";
 
 const ORIGIN = "https://shop.example.test";
 
@@ -47,5 +47,21 @@ describe("buildStoreMetadata for a missing store", () => {
     expect(metadata.robots).toMatchObject({ index: false, follow: false });
     expect(metadata.openGraph).toBeUndefined();
     expect(metadata.title).toBe("Store not available");
+  });
+});
+
+describe("the bars of a phone's browser", () => {
+  it("take the background of the store, and its light or dark scheme", () => {
+    const snapshot = createDefaultSnapshot("Casa Prueba");
+    const dark = buildStoreViewport(found({ ...snapshot, theme: { ...snapshot.theme, paletteId: "midnight-gold" } }));
+    const light = buildStoreViewport(found({ ...snapshot, theme: { ...snapshot.theme, paletteId: "ivory-ink" } }));
+    expect(dark.colorScheme).toBe("dark");
+    expect(light.colorScheme).toBe("light");
+    expect(dark.themeColor).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(dark.themeColor).not.toBe(light.themeColor);
+  });
+
+  it("stay as they are for a store that does not exist", () => {
+    expect(buildStoreViewport({ status: "missing" })).toEqual({});
   });
 });

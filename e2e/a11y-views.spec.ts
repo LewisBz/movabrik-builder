@@ -46,7 +46,7 @@ test("with looser text spacing the names of fonts, shapes and pictures stay whol
   expect(await cutOff(page, "[role=radio] span")).toEqual([]);
 
   await page.getByRole("tab", { name: "Sections", exact: true }).click();
-  await page.getByRole("button", { name: /^2\. Hero banner/ }).click();
+  await page.getByRole("button", { name: /^Main banner/ }).click();
   await expect(page.getByRole("radiogroup").first()).toBeVisible();
   expect(await cutOff(page, "[role=radio] span")).toEqual([]);
 });

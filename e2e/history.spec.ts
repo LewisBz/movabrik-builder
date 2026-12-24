@@ -256,7 +256,7 @@ test.describe("hostile use", () => {
     });
     await expect(page).toHaveURL("/");
     await page.waitForTimeout(1500);
-    await expect(notifications(page)).not.toContainText("Not published");
+    await expect(page.getByText("Not published")).toHaveCount(0);
     await expect(undoButton(page)).toHaveCount(0);
   });
 

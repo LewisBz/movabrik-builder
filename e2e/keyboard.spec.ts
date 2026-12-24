@@ -13,7 +13,10 @@ async function tabTo(page: Page, name: RegExp) {
       const element = document.activeElement;
       if (!element || element.getAttribute("role") === "tabpanel" || element === document.body) return "";
       const label = element.id ? document.querySelector(`label[for="${CSS.escape(element.id)}"]`) : null;
-      return (element.getAttribute("aria-label") ?? label?.textContent ?? element.textContent ?? "").trim();
+      // What is hidden from assistive technology, such as the room kept for another label, is not part of the name.
+      const spoken = element.cloneNode(true) as Element;
+      for (const hidden of spoken.querySelectorAll("[aria-hidden=true]")) hidden.remove();
+      return (element.getAttribute("aria-label") ?? label?.textContent ?? spoken.textContent ?? "").trim();
     });
     if (name.test(current)) return;
   }
@@ -44,8 +47,8 @@ test("from the landing to an order with the keyboard only", async ({ page, brows
 
   await tabTo(page, /^Assistant$/);
   await page.keyboard.press("ArrowRight");
-  await press(page, /^\d\. Hero banner/);
-  await expect(page.getByRole("heading", { name: "Edit Hero banner" })).toBeFocused();
+  await press(page, /^Main banner/);
+  await expect(page.getByRole("heading", { name: "Edit Main banner" })).toBeFocused();
   await tabTo(page, /^Headline/);
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("Written without a mouse");

@@ -140,6 +140,8 @@ test.describe("orders", () => {
     const message = panel.getByRole("link", { name: "Message on WhatsApp" });
     await expect(message).toBeInViewport({ ratio: 1 });
     // The customer's number, not the store's, with the message about this order.
+    // The text waits for the language of the store.
+    await expect(message).toHaveAttribute("href", /text=/);
     const href = new URL((await message.getAttribute("href")) ?? "");
     expect(href.origin + href.pathname).toBe("https://wa.me/573001234567");
     expect(href.searchParams.get("text")).toContain(number);

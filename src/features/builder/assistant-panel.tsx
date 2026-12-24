@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { Button, Field, Notice, Textarea } from "@/components/ui";
 import { LIMITS, type Currency, type Product, type StoreSnapshot } from "@/contract";
 import { featuredProblems } from "@/features/blocks/stored-snapshot";
@@ -14,13 +14,13 @@ import { FeaturedNotice } from "./featured-notice";
 import { chosenProducts } from "@/features/profit/chosen-products";
 import { profitSummary } from "@/features/profit/profit-summary";
 import { ResultCard } from "./result-card";
+import type { PromptBox } from "./prompt-draft";
 import { promptProblem, REQUEST_EXAMPLES, type PromptProblem } from "./prompt-rules";
 import { useClock } from "./use-clock";
 
 export interface AssistantPanelProps {
   readonly className: string;
-  readonly prompt: string;
-  readonly onPromptChange: (text: string) => void;
+  readonly box: PromptBox;
   readonly operation: Operation;
   readonly outcome: BuildOutcome | null;
   readonly history: readonly string[];
@@ -42,9 +42,10 @@ export interface AssistantPanelProps {
 // is a result it leads with what changed and the profit, and the request box stays at the bottom. The box keeps
 // its place in the tree in both arrangements, so typing and focus survive the change.
 export function AssistantPanel(props: AssistantPanelProps) {
-  const { className, prompt, onPromptChange, operation, outcome, history, products, currency, snapshot } = props;
+  const { className, box, operation, outcome, history, products, currency, snapshot } = props;
   const language = useLanguage();
   const copy = ASSISTANT_COPY[language];
+  const prompt = useSyncExternalStore(box.subscribe, box.read, box.read);
   const [problem, setProblem] = useState<PromptProblem | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -55,7 +56,9 @@ export function AssistantPanel(props: AssistantPanelProps) {
   const secondsLeft = secondsUntil(retryUntil, now);
   const waiting = secondsLeft > 0;
   const hasBuilt = outcome !== null;
-  const profit = profitSummary(chosenProducts(snapshot, products));
+  // Read once for each store, not for each letter of a request.
+  const profit = useMemo(() => profitSummary(chosenProducts(snapshot, products)), [snapshot, products]);
+  const missing = useMemo(() => featuredProblems(snapshot, products), [snapshot, products]);
 
   // A build moves and disables the controls it was started from, which drops the focus at the top of the page. When
   // it ends, the focus goes to what there is to read, or back to the box, unless the user has gone elsewhere.
@@ -96,7 +99,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
 
   function fill(text: string) {
     setProblem(null);
-    onPromptChange(text);
+    box.write(text);
     field.current?.focus();
   }
 
@@ -145,7 +148,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
       </Notice>
     ) : null;
 
-  const featured = <FeaturedNotice {...featuredProblems(snapshot, products)} />;
+  const featured = <FeaturedNotice {...missing} />;
 
   // The last request is already shown with its result.
   const earlier = history.filter((request) => request !== outcome?.prompt);
@@ -230,7 +233,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
             placeholder={hasBuilt ? copy.placeholderChange : copy.placeholderNew}
             onChange={(event) => {
               setProblem(null);
-              onPromptChange(event.target.value);
+              box.write(event.target.value);
             }}
             onKeyDown={sendFromKeyboard}
           />

@@ -9,7 +9,7 @@ import { useCopy } from "@/i18n/language-context";
 import { EditorWorkspace, type BuildNotice, type DeviceChoice, type PaneChoice, type WorkspaceSession } from "./editor-workspace";
 import { loadWorkspace } from "./load-draft";
 import { addToHistory } from "./prompt-rules";
-import { readPromptDraft, writePromptDraft } from "./prompt-draft";
+import { createPromptBox } from "./prompt-draft";
 import { TOP_BAR_COPY } from "./top-bar-copy";
 import { WORKSPACE_COPY } from "./workspace-copy";
 
@@ -33,7 +33,7 @@ export function BuilderWorkspace({ store }: { readonly store: Store }) {
   const query = useGatewayQuery(`workspace:${store.id}`, (client: StorefrontGateway) => loadWorkspace(client, store));
   const copy = useCopy(WORKSPACE_COPY);
   const title = useCopy(TOP_BAR_COPY).title;
-  const [prompt, setPrompt] = useState(() => readPromptDraft(store.id));
+  const [box] = useState(() => createPromptBox(store.id));
   const [history, setHistory] = useState<readonly string[]>([]);
   // A narrow screen starts on the phone layout, so the store is readable without zooming it down.
   const [device, setDevice] = useState<DeviceChoice>(startingDevice);
@@ -80,18 +80,13 @@ export function BuilderWorkspace({ store }: { readonly store: Store }) {
   }
 
   const session: WorkspaceSession = {
-    prompt,
-    onPromptChange: (text) => {
-      setPrompt(text);
-      writePromptDraft(store.id, text);
-    },
+    box,
     history,
     onBuilt: ({ prompt: request, usedFallback, summary }) => {
       setHistory((current) => addToHistory(current, request));
       // A fallback keeps the request in the box, so the user can try again with it.
       if (!usedFallback) {
-        setPrompt("");
-        writePromptDraft(store.id, "");
+        box.write("");
       }
       setPane("preview");
       setNotice(usedFallback ? { kind: "fallback" } : { kind: "built", summary });

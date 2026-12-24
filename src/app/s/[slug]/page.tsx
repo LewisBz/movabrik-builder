@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { LiveStore } from "./live-store";
 import { StoreRefresher } from "./store-refresher";
 import { missingStorePolicy, loadPublishedStore } from "./store-data";
-import { buildStoreMetadata } from "./store-metadata";
+import { buildStoreMetadata, buildStoreViewport } from "./store-metadata";
 
 // Static with incremental revalidation: the page is cached per slug and never rendered per visitor.
 // force-static keeps the route cacheable (a dynamic render would send no-store). It reads no cookies or session.
@@ -18,6 +18,11 @@ interface StorePageProps {
 export async function generateMetadata({ params }: StorePageProps): Promise<Metadata> {
   const { slug } = await params;
   return buildStoreMetadata(slug, await loadPublishedStore(slug));
+}
+
+export async function generateViewport({ params }: StorePageProps): Promise<Viewport> {
+  const { slug } = await params;
+  return buildStoreViewport(await loadPublishedStore(slug));
 }
 
 export default async function StorePage({ params }: StorePageProps) {
