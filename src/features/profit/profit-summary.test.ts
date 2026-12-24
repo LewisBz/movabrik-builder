@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultSnapshot, type Product, type StoreSnapshot } from "@/contract";
-import { chosenProducts, formatAmount, formatPercent, profitSummary } from "./profit-summary";
+import { chosenProducts, formatMinor, formatPercent, profitSummary } from "@/features/profit/profit-summary";
 
 function product(id: string, cost: number, price: number): Product {
   return {
@@ -72,7 +72,8 @@ describe("profitSummary", () => {
 
 describe("formatting", () => {
   it("shows whole amounts with grouping and percentages with one decimal", () => {
-    expect(formatAmount(118_000)).toBe("118,000");
+    expect(formatMinor(118_000, "COP")).toBe("118,000");
+    expect(formatMinor(123_456, "USD")).toBe("1,234.56");
     expect(formatPercent(0.375)).toBe("37.5%");
     expect(formatPercent(-0.2)).toBe("-20.0%");
   });

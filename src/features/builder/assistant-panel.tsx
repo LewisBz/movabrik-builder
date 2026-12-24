@@ -9,7 +9,7 @@ import { secondsUntil } from "./failure-copy";
 import { BuildFailure } from "./build-failure";
 import { BuildPlan, BuildTimer } from "./build-progress";
 import { FeaturedNotice } from "./featured-notice";
-import { chosenProducts, profitSummary } from "./profit-summary";
+import { chosenProducts, profitSummary } from "@/features/profit/profit-summary";
 import { ResultCard } from "./result-card";
 import { promptProblem, REQUEST_EXAMPLES, type PromptProblem } from "./prompt-rules";
 import { useClock } from "./use-clock";

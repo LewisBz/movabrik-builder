@@ -80,7 +80,7 @@ export function SaveVersion(props: SaveVersionProps) {
       <Dialog
         open={open}
         title="Save version"
-        description="Saves your edits as a new version in the history. The draft and the published store do not change until you publish."
+        description="Saves your edits as a new version and updates the draft. The published store changes only when you publish."
         onClose={() => !pending && setOpen(false)}
         footer={
           <>

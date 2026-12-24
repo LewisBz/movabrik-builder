@@ -1,5 +1,5 @@
 import type { Currency } from "@/contract";
-import { formatAmount, formatPercent, type ProfitSummary } from "./profit-summary";
+import { formatMinor, formatPercent, type ProfitSummary } from "@/features/profit/profit-summary";
 
 // The merchant's margin view. Numbers only, currency named once in the caption, so it fits a 360 px panel.
 export function ProfitTable({ profit, currency }: { readonly profit: ProfitSummary; readonly currency: Currency }) {
@@ -49,12 +49,12 @@ export function ProfitTable({ profit, currency }: { readonly profit: ProfitSumma
             <th scope="row" className="py-2 pr-1 text-sm font-normal break-words text-fg">
               {line.title}
             </th>
-            <td className="py-2 pl-1 text-right text-xs tabular-nums text-fg-muted">{formatAmount(line.cost)}</td>
-            <td className="py-2 pl-1 text-right text-xs tabular-nums text-fg">{formatAmount(line.price)}</td>
+            <td className="py-2 pl-1 text-right text-xs tabular-nums text-fg-muted">{formatMinor(line.cost, currency)}</td>
+            <td className="py-2 pl-1 text-right text-xs tabular-nums text-fg">{formatMinor(line.price, currency)}</td>
             <td
               className={`py-2 pl-1 text-right text-xs font-medium tabular-nums ${line.profit < 0 ? "text-danger-text" : "text-success-text"}`}
             >
-              {formatAmount(line.profit)}
+              {formatMinor(line.profit, currency)}
             </td>
             <td className="py-2 pl-1 text-right text-xs font-medium tabular-nums text-fg">{formatPercent(line.margin)}</td>
           </tr>
