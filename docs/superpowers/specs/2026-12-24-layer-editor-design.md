@@ -1,6 +1,6 @@
 # Layers on a grid: design
 
-Date: 2026-12-24. Status: **draft, waiting for LewisG to choose the approach**.
+Date: 2026-12-24. Status: **approach A chosen by LewisG on 2026-12-24. Step 1 is built.**
 
 Lines marked **(call)** are choices made while writing this design. They are open to change. A working sample is in the page [Cómo funciona Movabrik](https://claude.ai/artifact/MedzcQzujoTnpaE7kencge) (private).
 
@@ -27,7 +27,7 @@ Free pixel positions, a separate design per device, rotation, animation, video, 
 | B. Free canvas with pixel positions | The most freedom | A 1200 px design shrunk to a 390 px phone leaves 18 px text at 6 px. The owner would design every store twice |
 | C. More options in today's forms | The least work | Nothing is dragged, and it still feels like a form |
 
-Chosen: _pending_.
+Chosen: **A**, by LewisG on 2026-12-24.
 
 ## The document
 
@@ -36,39 +36,42 @@ A new section type, `Composition`, holds the layers. The five blocks of today st
 ```ts
 { id: "hero", type: "Composition", props: {
     rows: 14,
-    background: "background",            // a palette role, never a hex value
+    background: "background",            // a role of the palette, never a colour
     layers: [                             // 1 to 12, the first one is at the back
-      { id: "photo", kind: "image", assetId: "perfume-gold-02", at: { col: 7, row: 2, w: 5, h: 12 } },
-      { id: "title", kind: "text", level: "heading", text: "Fragancias que te definen",
-        size: 7, color: "text", align: "start", at: { col: 2, row: 3, w: 5, h: 4 },
+      { id: "photo", kind: "image", assetId: "perfume-gold-02", at: { col: 7, row: 2, w: 6, h: 12 } },
+      { id: "title", kind: "text", style: "heading", text: "Fragancias que te definen",
+        size: 7, color: "text", align: "start", at: { col: 1, row: 3, w: 5, h: 4 },
         phone: { order: 1, size: 5 } },
     ] } }
 ```
 
-- `kind`: `text`, `button`, `badge`, `image`, `shape`.
-- `size`: a step from 0 to 10, not pixels. `color`: a role of the palette, limited to the ones with enough contrast on the block's background.
-- `at`: whole columns and rows. `col + w` never passes column 12, and `row + h` never passes `rows`.
-- `phone`: optional changes for phones only: `order`, `size`, `height` and `hidden`.
-- A layer hidden everywhere is allowed. A composition with nothing visible is refused.
+- `kind`: `text`, `button`, `badge`, `image`, `shape`. A button leads to the products, like the one of the banner.
+- `size`: a step from 0 to 10, not pixels. `color`: a role (`text`, `muted`, `accent` for texts; `primary`, `surface` for buttons, badges and shapes).
+- `at`: whole columns and rows, counted from 1. A layer never passes column 12 or the last row.
+- `phone`: optional changes for phones only: `order`, `hidden`, `size` for texts, `height` for pictures and shapes in tenths of their width.
+- A layer hidden everywhere is allowed. A composition with no visible text, button, badge or picture is refused, on phones and on wide screens.
 
-The change only adds to the contract, so `schemaVersion` stays `1.0` and every stored version still validates. The opposite is not true: code from before this change cannot read a store that has a composition. Going back to an older deployment after someone saves one shows that store as unavailable, so the block ships behind the editor button, one deployment after the code that can read it. **(call)**
+The change only adds to the contract, so `schemaVersion` stays `1.0` and every stored version still validates. The opposite is not true: code from before this change does not know the new section. Going back to an older deployment after someone saves one shows that store without that section, and its editor cannot save it. So the block ships in two deployments: first the code that can read it, then the button that creates it. **(call)**
 
 ## How one design fits every screen
 
-The rules run in the stylesheet, not in a script, and follow the width of the block.
+`src/features/blocks/composition` holds the rules. They are calculated when the page is rendered and written into the stylesheet as two designs of the same grid. The width of the block picks one, not the width of the window, so the preview of the editor shows the truth. The store needs no layout script and nothing jumps.
 
-1. **Computer and tablet:** the 12 columns of `at`. Rows have a minimum height and grow with their content, so a longer text pushes the pieces below it.
-2. **Tablet:** sizes above 4 go down one step.
-3. **Phone:** pieces stack in one column, ordered by row and then column, or by `phone.order`. A piece with at least half of its area over a picture stays attached to it.
-4. **The longest word always fits.** A table of character widths per font gives the width of the longest word, and the size is limited so that it fits its columns. It is calculated when the page is rendered, so there is no jump on screen.
+1. **From 640 px:** the 12 columns of `at`. Rows have a minimum height and grow with their content, so a longer text pushes the pieces below it. Texts and rows shrink with the block, so a tablet shows the same design, smaller.
+2. **Below 640 px:** one column, by row and then column, or by `phone.order`. Two layers never share a row, so a text never covers another.
+3. **What sits on something stays on it.** A layer with at least half of its area on a picture or shape goes inside it on phones too. A picture never goes on another picture. A shape with nothing on it is decoration, and phones leave it out unless the owner sets it for phones.
+4. **The longest word fits.** A table with the letter widths of each font gives the width of the longest word, and the size is limited so that it fits the columns of the layer. No text goes under 13 px, and only there a word can be cut.
+5. **Text can always be read.** The owner picks a role and the renderer looks at what lies below. On the main colour every text takes the one colour that is readable there. On a picture, or half on and half off a shape, each line gets a plate.
 
 Reading order for screen readers is the phone order.
 
 ## One way to change a store
 
-Every change is an operation of a closed list, applied by a pure function that returns a valid snapshot or a reason. `manual-edits.ts` already works this way for blocks, and it is extended with:
+Every change is an operation of a closed list, applied by a pure function that returns a valid result or a reason. `manual-edits.ts` already works this way for blocks. For layers the list is `CompositionEditSchema` in `src/contract/composition-edits.ts`, because the browser and the server both use it:
 
-`addLayer`, `removeLayer`, `duplicateLayer`, `moveLayer`, `resizeLayer`, `restackLayer`, `setLayerText`, `setLayerStyle`, `setLayerImage`, `setPhone`.
+`addLayer`, `removeLayer`, `duplicateLayer`, `moveLayer`, `resizeLayer`, `restackLayer`, `setLayerText`, `setLayerStyle`, `setLayerImage`, `setHidden`, `setPhone`, `setBlock`.
+
+A place outside the block is not an error: the layer stops at the edge, and the block grows when a layer goes below its last row.
 
 - **By hand:** dragging, the arrow keys and the side panel produce operations.
 - **By asking:** the assistant receives the current snapshot and answers with a list of operations. The server applies them in order and refuses the whole list if one is not valid. It never returns a new store for a small change, which is what the keyword generator does today.
@@ -87,8 +90,8 @@ Separate from the editor and possible at any time. The colours of the platform a
 
 | Step | Work | Done when | Area |
 |---|---|---|---|
-| 1 | `Composition` in the contract, its renderer and the operations | A sample composition renders at 390, 768 and 1200 px, and old stores are unchanged | Data, agreed with Viaña |
-| 2 | Drag, resize, keyboard, layer list, undo, tablet preview | An owner rebuilds the sample hero without a form | Screens |
+| 1 (built) | `Composition` in the contract, its renderer and the operations. The editor does not offer it yet | `/dev/blocks?case=layers`, `layers-collage` and `layers-longest` pass at 320, 390, 768 and 1200 px, and old stores are unchanged | Data, agreed with Viaña |
+| 2 | The button "Customize this block", drag, resize, keyboard, layer list, undo, tablet preview | An owner rebuilds the sample hero without a form | Screens |
 | 3 | Phone changes | A layer is reordered and hidden on phones only | Screens and data |
 | 4 | Bedrock answers with operations | "Make the title bigger" changes one layer and nothing else | Data |
 | 5 | Own pictures in S3, then a product cut out from its background as its own layer | An owner moves their product over a different background | Data |
@@ -99,7 +102,7 @@ Dragging uses pointer events, with no new dependency **(call)**: the sample need
 
 ## Tests
 
-- Contract: limits of each field, overlaps with the edge, a composition with nothing visible, every stored fixture still valid.
-- Operations: each one, plus random lists of operations that must always end in a valid snapshot.
-- Renderer: no horizontal overflow and no text under 13 px at 320, 390, 768 and 1200 px.
-- Browser: drag, resize, keyboard, undo, save, restore, publish, and accessibility checks.
+- Contract: limits of each field, the edges of the grid, a composition with nothing visible, every stored fixture still valid.
+- Operations: each one, plus random lists of operations that must always end in a valid composition.
+- Renderer: no horizontal overflow, no text under 13 px, no cut word and no text over another at 320, 390, 768 and 1200 px. Contrast in the eight palettes. The table of letter widths against the fonts that the browser loads.
+- Browser, from step 2: drag, resize, keyboard, undo, save, restore, publish, and accessibility checks.
