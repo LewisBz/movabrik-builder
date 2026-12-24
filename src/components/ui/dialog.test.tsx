@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Button, ConfirmDialog, Dialog } from "./index";
@@ -27,6 +27,24 @@ function Harness({ dismissible = true, onClose }: Readonly<{ dismissible?: boole
 }
 
 describe("Dialog", () => {
+  it("ignores the rest of the click sequence that opened it, and closes on a new click outside", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<Harness onClose={onClose} />);
+    await user.click(screen.getByRole("button", { name: "Rename store" }));
+    const dialog = screen.getByRole("dialog");
+
+    fireEvent.mouseDown(dialog, { detail: 2 });
+    fireEvent.click(dialog, { detail: 2 });
+    fireEvent.click(screen.getByRole("button", { name: "Done" }), { detail: 2 });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(dialog, { detail: 1 });
+    fireEvent.click(dialog, { detail: 1 });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("opens as a modal named by its title and describes its purpose", async () => {
     const user = userEvent.setup();
     render(<Harness />);

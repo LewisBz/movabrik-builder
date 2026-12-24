@@ -77,7 +77,8 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
             </ul>
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-4">
-            {store.publishedRevId !== null ? (
+            {/* The builder has its own link to the store, next to Publish. */}
+            {store.publishedRevId !== null && !fullBleed ? (
               <Link
                 href={`/s/${store.slug}`}
                 className="inline-flex items-center justify-center gap-1.5 text-sm font-medium text-fg underline underline-offset-4 pointer-coarse:min-h-11 pointer-coarse:min-w-11"

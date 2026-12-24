@@ -32,9 +32,11 @@ export type TabsProps = {
   onValueChange?: (value: string) => void;
   children?: ReactNode;
   className?: string;
+  // For a layout that switches between the panels from somewhere else.
+  listClassName?: string;
 };
 
-export function Tabs({ label, items, value, defaultValue, onValueChange, children, className }: TabsProps) {
+export function Tabs({ label, items, value, defaultValue, onValueChange, children, className, listClassName }: TabsProps) {
   const baseId = useId();
   const enabledIndexes = items.flatMap((item, index) => (item.disabled ? [] : [index]));
   const firstEnabled = items[enabledIndexes[0] ?? -1]?.value ?? "";
@@ -78,7 +80,7 @@ export function Tabs({ label, items, value, defaultValue, onValueChange, childre
   return (
     <TabsContext.Provider value={{ active, baseId }}>
       <div className={className}>
-        <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border">
+        <div role="tablist" aria-label={label} className={cn("flex gap-1 overflow-x-auto border-b border-border", listClassName)}>
           {items.map((item, index) => {
             const selected = item.value === active;
             return (
@@ -113,11 +115,13 @@ export function Tabs({ label, items, value, defaultValue, onValueChange, childre
   );
 }
 
+// Panels keep their padding unless "flush" is set, for a tab whose content lays out its own edges.
 export function TabPanel({
   value,
   children,
   className,
-}: Readonly<{ value: string; children: ReactNode; className?: string }>) {
+  flush = false,
+}: Readonly<{ value: string; children: ReactNode; className?: string; flush?: boolean }>) {
   const context = useContext(TabsContext);
   const selected = context?.active === value;
   const baseId = context?.baseId ?? "";
@@ -129,7 +133,7 @@ export function TabPanel({
       aria-labelledby={tabId(baseId, value)}
       tabIndex={0}
       hidden={!selected}
-      className={cn("py-6", className)}
+      className={cn(!flush && "py-6", className)}
     >
       {children}
     </div>

@@ -13,9 +13,8 @@ vi.mock("./editor-state", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./editor-state")>();
   return {
     ...actual,
-    createEditorState(revisionId: string, snapshot: StoreSnapshot) {
-      const state = actual.createEditorState(revisionId, snapshot);
-      return { ...state, workingSnapshot: { ...snapshot, sections: snapshot.sections.slice(1) } };
+    createEditorState(loaded: { revisionId: string; snapshot: StoreSnapshot }) {
+      return actual.createEditorState(loaded, { ...loaded.snapshot, sections: loaded.snapshot.sections.slice(1) });
     },
   };
 });

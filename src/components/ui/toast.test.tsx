@@ -76,3 +76,33 @@ describe("Toast", () => {
     await waitFor(() => expect(screen.queryByText("Store saved")).not.toBeInTheDocument(), { timeout: 2000 });
   });
 });
+
+describe("Toast action", () => {
+  it("offers one action, runs it once and dismisses the toast", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    function WithAction() {
+      const toast = useToast();
+      return (
+        <Button
+          onClick={() =>
+            toast.show({ tone: "success", title: "Restored", action: { label: "Undo", onClick: () => calls.push("undo") } })
+          }
+        >
+          Restore
+        </Button>
+      );
+    }
+    render(
+      <ToastProvider>
+        <WithAction />
+      </ToastProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Restore" }));
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(calls).toEqual(["undo"]);
+    await waitFor(() => expect(screen.queryByText("Restored")).not.toBeInTheDocument());
+  });
+});

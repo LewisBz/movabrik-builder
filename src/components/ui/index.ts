@@ -22,3 +22,4 @@ export { ErrorState, type ErrorStateProps } from "./error-state";
 export { Money } from "./money";
 export { Logo } from "./logo";
 export * from "./icons";
+export * from "./use-disclosure";
