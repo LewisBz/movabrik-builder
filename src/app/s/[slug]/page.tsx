@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LiveStore } from "./live-store";
+import { StoreRefresher } from "./store-refresher";
 import { missingStorePolicy, loadPublishedStore } from "./store-data";
 import { buildStoreMetadata } from "./store-metadata";
 
@@ -31,6 +32,7 @@ export default async function StorePage({ params }: StorePageProps) {
     return (
       <main id="main" className="flex flex-1 flex-col">
         {view}
+        <StoreRefresher />
       </main>
     );
   }
