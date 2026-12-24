@@ -5,11 +5,20 @@ const FIRST_CHARACTER = 32;
 const UNKNOWN_WIDTH = 130;
 const ACCENTS = /\p{Mark}/gu;
 
-// Width of the widest word of a text, as a multiple of the font size. The size of a layer is limited with it, so that no
-// word is ever cut, and nothing has to be measured in the browser.
-export function longestWord(text: string, glyphs: GlyphWidths): number {
+export interface LongestWord {
+  // Of the widest word, as a multiple of the font size.
+  readonly width: number;
+  // Of the word with more of them. Some browsers draw each letter on whole pixels, which can add one to its width.
+  readonly letters: number;
+}
+
+// The size of a layer is limited with it, so that no word is ever cut, and nothing has to be measured in the browser.
+export function longestWord(text: string, glyphs: GlyphWidths): LongestWord {
   const words = text.normalize("NFD").replace(ACCENTS, "").split(/\s+|(?<=-)/u);
-  return Math.max(0, ...words.map((word) => widthOf(word, glyphs)));
+  return {
+    width: Math.max(0, ...words.map((word) => widthOf(word, glyphs))),
+    letters: Math.max(0, ...words.map((word) => [...word].length)),
+  };
 }
 
 function widthOf(word: string, glyphs: GlyphWidths): number {

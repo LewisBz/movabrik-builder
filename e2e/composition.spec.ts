@@ -121,15 +121,16 @@ test.describe("the table of letter widths matches the fonts", () => {
           async (element, table) => {
             // Only the font itself: the one that stands in while it loads is not on every computer.
             const [family = ""] = getComputedStyle(element).fontFamily.split(",");
-            const font = `${table.weight} 100px ${family}`;
+            // Large, so that a browser that draws letters on whole pixels does not change the result.
+            const font = `${table.weight} 1000px ${family}`;
             const loaded = await document.fonts.load(font);
             const context = document.createElement("canvas").getContext("2d");
             if (!context || loaded.length === 0) return ["The font did not load"];
             context.font = font;
-            // Half a hundredth of room for the rounding of the browser.
+            // Half a hundredth of the font size of room for that rounding.
             return table.glyphs.flatMap((width, code) => {
               const letter = String.fromCharCode(32 + code);
-              return context.measureText(letter).width > width + 0.5 ? [letter] : [];
+              return context.measureText(letter).width / 10 > width + 0.5 ? [letter] : [];
             });
           },
           { weight, glyphs },

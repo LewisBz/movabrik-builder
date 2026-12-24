@@ -38,9 +38,10 @@ export function fontSize(layer: TextLayer, { width, screen, plate }: TextSpot, t
   const chosen = screen === "phone" ? `${onPhone}px` : `clamp(${onPhone}px, ${round((onWide / FULL_WIDTH) * 100)}cqi, ${onWide}px)`;
 
   const padding = layer.kind === "text" ? (plate ? SIDE_PADDING.plate : 0) : SIDE_PADDING[layer.kind];
-  const needed = longestWord(layer.text, glyphsOf(layer, theme)) + 2 * padding;
-  const share = Math.floor((width / GRID_COLUMNS / needed) * 10_000) / 10_000;
-  return `max(${SMALLEST_SIZE}px, min(${chosen}, ${CONTENT_WIDTH} * ${share}))`;
+  const word = longestWord(layer.text, glyphsOf(layer, theme));
+  const needed = Math.ceil((word.width + 2 * padding) * 1000) / 1000;
+  const share = Math.floor((width / GRID_COLUMNS) * 10_000) / 10_000;
+  return `max(${SMALLEST_SIZE}px, min(${chosen}, (${CONTENT_WIDTH} * ${share} - ${word.letters}px) / ${needed}))`;
 }
 
 function glyphsOf(layer: TextLayer, { headingFont, bodyFont }: Theme): GlyphWidths {

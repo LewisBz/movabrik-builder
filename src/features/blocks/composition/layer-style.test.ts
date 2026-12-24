@@ -15,8 +15,11 @@ const TITLE: Extract<Layer, { kind: "text" }> = {
 };
 const CTA: Extract<Layer, { kind: "button" }> = { id: "cta", kind: "button", text: "Ver", size: 2, color: "primary", align: "start", at: { col: 1, row: 4, w: 3, h: 2 } };
 
-// The share of the content width that limits the size: the last number of the rule.
-const limitOf = (rule: string) => Number(/\* ([\d.]+)\)\)$/.exec(rule)?.[1]);
+// The largest size that the columns allow, as a multiple of the content width, and the pixels kept for rounding.
+function limitOf(rule: string): { readonly share: number; readonly spare: number } {
+  const [, share, spare, needed] = /\* ([\d.]+) - (\d+)px\) \/ ([\d.]+)\)\)$/.exec(rule) ?? [];
+  return { share: Number(share) / Number(needed), spare: Number(spare) };
+}
 
 describe("fontSize", () => {
   it("grows with the step and with the scale of the store", () => {
@@ -40,13 +43,18 @@ describe("fontSize", () => {
   });
 
   it("leaves room for the longest word in the columns of the layer", () => {
-    const limit = (layer: Layer & { kind: "text" | "button" }, width: number, plate = false) => limitOf(fontSize(layer, { width, screen: "wide", plate }, THEME));
+    const limit = (layer: Layer & { kind: "text" | "button" }, width: number, plate = false) => limitOf(fontSize(layer, { width, screen: "wide", plate }, THEME)).share;
     // "Fragancias" in Playfair Display is about 5.2 times the font size.
     expect(limit(TITLE, 12)).toBeCloseTo(1 / 5.5, 1);
     expect(limit(TITLE, 6)).toBeCloseTo(limit(TITLE, 12) / 2, 3);
     expect(limit(TITLE, 12, true)).toBeLessThan(limit(TITLE, 12));
     // A button also needs its padding.
     expect(limit(CTA, 12)).toBeLessThan(1 / 4);
+  });
+
+  // Windows and Linux draw letters on whole pixels, so each one can take one pixel more than the font says.
+  it("keeps a pixel for each letter of the longest word", () => {
+    expect(limitOf(fontSize(TITLE, { width: 6, screen: "wide", plate: false }, THEME)).spare).toBe("Fragancias".length);
   });
 });
 
