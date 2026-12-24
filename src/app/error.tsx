@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { ErrorState } from "@/components/ui";
 
 export default function ErrorPage({
   error,
@@ -14,19 +15,13 @@ export default function ErrorPage({
   }, [error]);
 
   return (
-    <main
-      id="main"
-      className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-4 px-6 py-16"
-    >
-      <h1 className="text-4xl font-semibold tracking-tight">Something went wrong</h1>
-      <p className="text-lg text-zinc-600">An unexpected error occurred. Try again.</p>
-      <button
-        type="button"
-        onClick={() => retry()}
-        className="w-fit rounded bg-zinc-900 px-4 py-2 text-white"
-      >
-        Try again
-      </button>
+    <main id="main" className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-6 py-16">
+      <ErrorState
+        headingLevel={1}
+        title="Something went wrong"
+        text="An unexpected error occurred. Try again."
+        onRetry={retry}
+      />
     </main>
   );
 }
