@@ -103,6 +103,23 @@ describe("loading", () => {
   });
 });
 
+describe("coming back to a store that was built before", () => {
+  it("still shows the last change with its profit, and asks for changes instead of a first request", async () => {
+    const harness = await demoHarness();
+    const first = await renderWorkspace(harness);
+    await buildWith(PERFUME_REQUEST);
+    await screen.findByRole("heading", { level: 2, name: "Last change" });
+    first.unmount();
+
+    await renderWorkspace(harness);
+    const card = (await screen.findByRole("heading", { level: 2, name: "Last change" })).closest("section") as HTMLElement;
+    expect(within(card).getByText(`“${PERFUME_REQUEST}”`)).toBeInTheDocument();
+    expect(within(card).getAllByText("37.5%").length).toBeGreaterThan(0);
+    expect(buildButton("Apply changes")).toBeEnabled();
+    expect(screen.queryByRole("heading", { name: "Try an example" })).not.toBeInTheDocument();
+  });
+});
+
 describe("leaving while a store is being built", () => {
   // The dashboard keeps the store provider while the pages under it change.
   const at = (harness: Harness, page: "builder" | "orders") => (

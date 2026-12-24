@@ -26,7 +26,7 @@ import { summaryText } from "@/features/versions/summary-text";
 import { ViewingBar } from "@/features/versions/version-viewing-bar";
 import { VersionsPanel } from "@/features/versions/versions-panel";
 import { useCopy, useLanguage } from "@/i18n/language-context";
-import { changedElsewhere, createEditorState, draftStatus, editorReducer, isDirty, snapshotKey, type RestoreRequest } from "./editor-state";
+import { buildOf, changedElsewhere, createEditorState, draftStatus, editorReducer, isDirty, snapshotKey, type RestoreRequest } from "./editor-state";
 import { removeSection, setNavbarName, summarizeChange, type EditResult } from "./manual-edits";
 import { MANUAL_EDITS_COPY } from "./manual-edits-copy";
 import { PREVIEW_COPY } from "./preview-copy";
@@ -637,7 +637,7 @@ export function EditorWorkspace({
   const viewingRow = viewing === null ? undefined : rows.find((row) => row.id === viewing.revisionId);
   const confirm = editor.confirming;
   const restoring = transition?.kind === "restoring";
-  const outcome = generating || editor.outcome?.revisionId === draft.revisionId ? editor.outcome : null;
+  const outcome = generating || editor.outcome?.revisionId === draft.revisionId ? editor.outcome : buildOf(draft.revision);
 
   const publish = (
     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -744,7 +744,7 @@ export function EditorWorkspace({
           products={publicProducts}
           device={session.device}
           busy={generating ? PREVIEW_COPY[language].building : restoring && viewing === null ? PREVIEW_COPY[language].restoring : null}
-          revealKey={viewing !== null ? `view:${viewing.revisionId}` : outcome === null ? undefined : String(outcome.sequence)}
+          revealKey={viewing !== null ? `view:${viewing.revisionId}` : outcome === null || outcome.sequence === 0 ? undefined : String(outcome.sequence)}
           selectedId={viewing === null ? selectedId : null}
           onPick={viewing === null && !locked ? pickBlock : undefined}
           notice={noticeText}

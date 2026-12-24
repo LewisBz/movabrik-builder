@@ -1,4 +1,4 @@
-import type { ErrorCode, GatewayError, StoreSnapshot } from "@/contract";
+import type { ErrorCode, GatewayError, StoreRevision, StoreSnapshot } from "@/contract";
 
 // Why a build did not produce a store. "invalid-output" means the gateway answered, but the snapshot did not
 // pass validation against the catalogue, so the store on screen stays as it was.
@@ -21,10 +21,24 @@ export interface BuildOutcome {
   // The change summary of the revision, as the contract words it.
   readonly summary: string;
   readonly usedFallback: boolean;
-  // Counts successful builds in this editor, so a view can tell a new result from an old one.
+  // Counts successful builds in this editor, so a view can tell a new result from an old one. 0 is a build of an
+  // earlier visit.
   readonly sequence: number;
   // The version the build made. The result is only shown while that version is the draft.
   readonly revisionId: string;
+}
+
+// The build that made a version, read back from it. A merchant who comes back finds the last change and the profit where
+// they left them, not an editor that looks as if nothing had been built. Null for a version saved by hand.
+export function buildOf(revision: StoreRevision | undefined): BuildOutcome | null {
+  if (revision === undefined || revision.authorType !== "AI") return null;
+  return {
+    prompt: revision.message.replace(/^Generated: /, ""),
+    summary: revision.diffSummary,
+    usedFallback: false,
+    sequence: 0,
+    revisionId: revision.id,
+  };
 }
 
 // An earlier version shown in the preview. It never changes the draft. `snapshot` is null when nothing of

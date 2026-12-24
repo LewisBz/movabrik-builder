@@ -126,7 +126,7 @@ export function OrderList({ orders, currency, narrow, newIds, selectedId, compac
                 type="button"
                 id={rowButtonId(order.id)}
                 onClick={() => onOpen(order.id)}
-                className="inline-flex max-w-full items-center gap-2 whitespace-nowrap rounded-control text-left font-medium tabular-nums text-fg underline-offset-4 hover:underline"
+                className="inline-flex min-h-6 max-w-full items-center gap-2 whitespace-nowrap rounded-control text-left font-medium tabular-nums text-fg underline-offset-4 hover:underline"
               >
                 <span>{order.number}</span>
                 {newIds.has(order.id) ? <Badge tone="accent">{copy.new}</Badge> : null}

@@ -127,7 +127,7 @@
 }
 
 /* A store draws its own focus ring from its palette, not from the builder token. */
-.store-theme :focus-visible {
+.store-theme :focus-visible:not(:is(h1, h2, h3)[tabindex="-1"]) {
   outline: 2px solid var(--store-focus);
   outline-offset: 2px;
 }
