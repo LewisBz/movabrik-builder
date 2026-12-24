@@ -90,6 +90,33 @@ export function addBlockedReason(snapshot: StoreSnapshot, type: SectionType, lan
   return null;
 }
 
+// The first and the last place a section can take: between the Header and the Footer, which never move.
+export function movableRange(snapshot: StoreSnapshot): { readonly first: number; readonly last: number } {
+  const { sections } = snapshot;
+  const first = sections[0]?.type === "Navbar" ? 1 : 0;
+  const last = sections.at(-1)?.type === "Footer" ? sections.length - 2 : sections.length - 1;
+  return { first, last };
+}
+
+// Moves a section straight to a place, as dragging does.
+export function moveSectionTo(
+  snapshot: StoreSnapshot,
+  id: string,
+  place: number,
+  productIds: readonly string[],
+  language: Language = "en",
+): EditResult {
+  const copy = MANUAL_EDITS_COPY[language];
+  const index = indexOfSection(snapshot, id);
+  const { first, last } = movableRange(snapshot);
+  if (index === -1) return { ok: false, reason: copy.noLongerInStore };
+  if (index < first || place < first) return { ok: false, reason: copy.headerFirst };
+  if (index > last || place > last) return { ok: false, reason: copy.footerLast };
+  const sections = [...snapshot.sections];
+  sections.splice(place, 0, ...sections.splice(index, 1));
+  return commit({ ...snapshot, sections }, productIds);
+}
+
 // Adds a block with the registry's defaults. Navbar goes first, Footer last, other blocks before the Footer.
 export function addSection(snapshot: StoreSnapshot, type: SectionType, productIds: readonly string[], language: Language = "en"): EditResult {
   const reason = addBlockedReason(snapshot, type, language);
