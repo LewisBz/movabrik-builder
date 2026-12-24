@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { createDefaultSnapshot, type PublicProduct, type PublicStore } from "@/contract";
@@ -80,5 +81,42 @@ describe.each(["live", "preview"] as const)("StoreRenderer on the server with a 
     expect(html).toContain('data-server-failed="products"');
     expect(html.includes("could not be shown")).toBe(mode === "preview");
     expect(html).not.toContain("<div hidden");
+  });
+});
+
+describe("the buttons of a store on the server", () => {
+  async function withSlots(addToCart: (product: PublicProduct) => ReactNode): Promise<string> {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const stream = await renderToReadableStream(
+      <StoreRenderer
+        snapshot={createDefaultSnapshot("Casa Prueba")}
+        store={STORE}
+        products={PRODUCTS}
+        mode="live"
+        slots={{ cart: <button type="button">Cart</button>, addToCart }}
+      />,
+      { onError: () => undefined },
+    );
+    await stream.allReady;
+    return new Response(stream).text();
+  }
+
+  it("are in their place from the first HTML, so a slow phone shows them with the products", async () => {
+    // Long enough for React to send a Suspense boundary apart.
+    const html = await withSlots((product) => <button type="button" title={"x".repeat(2000)}>{`Add ${product.id}`}</button>);
+    expect(html).not.toContain("<template");
+    expect(html).not.toContain("$RC");
+    expect(html.indexOf(">Cart</button>")).toBeLessThan(html.indexOf('data-block="ProductGrid"'));
+    expect(html.match(/>Add p\d+<\/button>/g)).toHaveLength(PRODUCTS.length);
+  });
+
+  it("disappear alone when one of them fails", async () => {
+    function Broken(): never {
+      throw new Error("button exploded");
+    }
+    const html = await withSlots((product) => (product.id === "p3" ? <Broken /> : <button type="button">{`Add ${product.id}`}</button>));
+    expect(html).toContain("Linen shirt 3");
+    expect(html).toContain(">Add p4</button>");
+    expect(html).not.toContain(">Add p3</button>");
   });
 });

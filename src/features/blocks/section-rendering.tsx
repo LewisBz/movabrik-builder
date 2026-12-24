@@ -1,8 +1,9 @@
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Section, SectionType } from "@/contract";
 import { renderBlock } from "./block-registry";
 import type { BlockContext, StoreSlots } from "./block-context";
 import { SectionBoundary } from "./client/section-boundary";
+import { SectionCheck } from "./client/section-check";
 import { runServerParts } from "./server-parts";
 
 // The markup of each section that rendered, by section id, and whether one of them carries the page h1.
@@ -61,18 +62,21 @@ export function renderSections(sections: readonly Section[], shared: SharedConte
 }
 
 // Slots are made by other code and may contain components that throw later, while React renders them. Each one
-// gets its own boundary, so a failure removes the control and not the block around it. Slots are interactive
-// controls, so it does not matter that a large one could be revealed by script.
+// gets its own check on the server and its own boundary in the browser, so a failure removes the control and not the
+// block around it. A Suspense boundary would do the first part too, but React sends what is inside apart and shows it
+// later with a script: the buttons to buy then came last on a slow phone, and moved the page.
 export function guardSlots(slots: StoreSlots): StoreSlots {
-  const guard = (node: ReactNode) => (
+  const guard = (name: string, node: ReactNode) => (
     <SectionBoundary fallback={null}>
-      <Suspense fallback={null}>{node}</Suspense>
+      <SectionCheck sectionId={`slot-${name}`} fallback={null}>
+        {node}
+      </SectionCheck>
     </SectionBoundary>
   );
   const { cart, addToCart, cartRoot } = slots;
   return {
-    ...(cart ? { cart: guard(cart) } : {}),
-    ...(addToCart ? { addToCart: (product) => guard(addToCart(product)) } : {}),
-    ...(cartRoot ? { cartRoot: (navbarCart) => guard(cartRoot(navbarCart)) } : {}),
+    ...(cart ? { cart: guard("cart", cart) } : {}),
+    ...(addToCart ? { addToCart: (product) => guard(`add-${product.id}`, addToCart(product)) } : {}),
+    ...(cartRoot ? { cartRoot: (navbarCart) => guard("cart-root", cartRoot(navbarCart)) } : {}),
   };
 }
