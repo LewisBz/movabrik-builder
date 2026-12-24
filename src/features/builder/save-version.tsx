@@ -69,12 +69,12 @@ export function SaveVersion(props: SaveVersionProps) {
     <>
       {dirty ? (
         <>
-          <Button variant="secondary" size="sm" disabled={saveBlocked !== null || disabled} title={saveBlocked ?? undefined} onClick={openDialog}>
+          <Button variant="secondary" size="sm" className="max-[339px]:px-2" disabled={saveBlocked !== null || disabled} title={saveBlocked ?? undefined} onClick={openDialog}>
             <span>
               {copy.save} <span className="max-sm:sr-only">{copy.version}</span>
             </span>
           </Button>
-          <Button variant="ghost" size="sm" disabled={disabled} onClick={() => setDiscarding(true)}>
+          <Button variant="ghost" size="sm" className="max-[339px]:px-2" disabled={disabled} onClick={() => setDiscarding(true)}>
             <span>
               {copy.discard} <span className="max-sm:sr-only">{copy.changes}</span>
             </span>
