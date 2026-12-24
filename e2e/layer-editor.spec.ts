@@ -102,6 +102,21 @@ test("a corner changes the size of a picture, and a side the width of a text", a
   await expectFramesOnLayers(page);
 });
 
+test("the block grows with a picture that is pulled below it, before it is let go", async ({ page }) => {
+  await openLayers(page);
+  const step = await cell(page);
+  await frame(page, "Picture").click();
+  const [picture, block] = [await boxOf(layer(page, "image")), await boxOf(page.locator("[data-layer-grid]"))];
+  await drag(page, centre(await boxOf(page.locator('[data-handle="sw"]'))), { x: 0, y: step.height * 4 });
+  await expect.poll(async () => Math.abs((await boxOf(layer(page, "image"))).height - picture.height - step.height * 4)).toBeLessThan(1.5);
+  expect((await boxOf(page.locator("[data-layer-grid]"))).height).toBeGreaterThan(block.height + step.height);
+  await expectFramesOnLayers(page);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect.poll(async () => Math.abs((await boxOf(page.locator("[data-layer-grid]"))).height - block.height)).toBeLessThan(1.5);
+  await expectFramesOnLayers(page);
+});
+
 test("Escape puts a dragged layer back", async ({ page }) => {
   await openLayers(page);
   const before = await boxOf(frame(page, "Picture"));

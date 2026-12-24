@@ -3,7 +3,7 @@ import { isLayerVisible, SCREENS, type CompositionProps, type GroundColor, type 
 import { AssetImage } from "@/features/assets";
 import type { BlockContext, BlockProps } from "../block-context";
 import { fontSize, paint, SIDE_PADDING, type TextLayer } from "../composition/layer-style";
-import { layoutComposition, type PlacedLayer, type Spot } from "../composition/layout";
+import { layoutComposition, type CompositionLayout, type PlacedLayer, type Spot } from "../composition/layout";
 import { isText } from "../composition/text-rows";
 import { CONTENT, GUTTER } from "./styles";
 
@@ -40,16 +40,16 @@ export function hasPageHeading(props: CompositionProps): boolean {
 }
 
 export function Composition({ props, ctx }: BlockProps<CompositionProps>) {
-  const { layers, phoneRows } = layoutComposition(props);
+  const layout = layoutComposition(props);
+  const { layers } = layout;
   const shown = layers.filter(({ layer }) => layer.kind !== "button" || ctx.catalogueId !== null);
   if (shown.length === 0) return null;
   const main = pageHeadingOf(props);
-  const rows: LayerStyle = { "--rows": phoneRows.join(" "), "--wide-rows": `repeat(${props.rows}, ${WIDE_ROW})` };
 
   return (
     <section className="@container" style={{ backgroundColor: `var(--store-${props.background})` }}>
       <div className={`${CONTENT} ${GUTTER} py-8 @min-[40rem]:py-0`}>
-        <div data-layer-grid className="isolate grid grid-cols-12 grid-rows-(--rows) @min-[40rem]:grid-rows-(--wide-rows)" style={rows}>
+        <div data-layer-grid className="isolate grid grid-cols-12 grid-rows-(--rows) @min-[40rem]:grid-rows-(--wide-rows)" style={gridStyle(props, layout)}>
           {shown.map((placed) => (
             <LayerView key={placed.layer.id} placed={placed} ctx={ctx} block={props.background} isMainHeading={placed.layer === main} />
           ))}
@@ -155,7 +155,12 @@ function areaOf(spot: Spot | null): string {
   return spot === null ? "auto" : `${spot.at.row} / ${spot.at.col} / span ${spot.at.h} / span ${spot.at.w}`;
 }
 
-// Everything that depends on where a layer is. The editor writes it too, while a layer is being dragged.
+// The rows of both designs. The editor writes them too, and what follows, while a layer is being dragged.
+export function gridStyle({ rows }: CompositionProps, { phoneRows }: CompositionLayout): LayerStyle {
+  return { "--rows": phoneRows.join(" "), "--wide-rows": `repeat(${rows}, ${WIDE_ROW})` };
+}
+
+// Everything that depends on where a layer is.
 export function layerStyle(placed: PlacedLayer, block: GroundColor, theme: Theme): LayerStyle {
   return isText(placed.layer) ? wordStyle(placed, placed.layer, block, theme) : placeStyle(placed);
 }

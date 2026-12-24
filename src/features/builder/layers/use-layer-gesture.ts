@@ -89,12 +89,13 @@ export function useLayerGesture({
     now.frame = requestAnimationFrame(scrollAtEdges);
   }
 
+  // The browser lets the pointer go by itself when the button goes up. After Escape it stays held until then: let go here,
+  // that release would count as a click on whatever is below and open another section.
   function end(drop: boolean) {
     const now = live.current;
     if (now === null) return;
     live.current = null;
     cancelAnimationFrame(now.frame);
-    if (now.target.hasPointerCapture(now.pointerId)) now.target.releasePointerCapture(now.pointerId);
     if (!now.moving) return;
     const { id, to, handle, grid } = now;
     const element = layerElement(grid, id);
