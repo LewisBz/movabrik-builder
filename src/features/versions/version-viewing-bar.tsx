@@ -36,6 +36,7 @@ export function ViewingBar({
           Back to the draft
         </Button>
       </div>
+      {restorable && row.problem !== null ? <p className="text-sm text-fg-muted">{row.problem}</p> : null}
       {restorable || row === undefined ? null : (
         <p className="text-sm text-danger-text">
           This version cannot be restored: {row.isDraft ? "it is already the draft." : (row.problem ?? "it cannot be checked.")}

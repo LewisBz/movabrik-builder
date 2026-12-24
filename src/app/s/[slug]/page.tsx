@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { StoreRenderer } from "@/features/blocks/store-renderer";
+import { LiveStore } from "./live-store";
 import { missingStorePolicy, loadPublishedStore } from "./store-data";
 import { buildStoreMetadata } from "./store-metadata";
 
@@ -25,15 +25,7 @@ export default async function StorePage({ params }: StorePageProps) {
   if (lookup.status === "missing" && missingStorePolicy() === "not-found") notFound();
 
   const server = lookup.status === "found" ? lookup.store : null;
-  const view =
-    server === null ? null : (
-      <StoreRenderer
-        snapshot={server.published.snapshot}
-        store={server.published.store}
-        products={server.published.products}
-        mode="live"
-      />
-    );
+  const view = server === null ? null : <LiveStore published={server.published} />;
 
   if ((process.env.NEXT_PUBLIC_GATEWAY_SOURCE ?? "simulated") !== "simulated") {
     return (

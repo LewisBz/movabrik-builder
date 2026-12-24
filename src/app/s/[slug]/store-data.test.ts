@@ -75,3 +75,13 @@ it("revalidates a store at most every five minutes as a safety net", () => {
   expect(STORE_REVALIDATE_SECONDS).toBe(300);
 });
 
+
+it("serves a store on the server although a featured product is gone and one section is invalid", async () => {
+  const base = createDefaultSnapshot("Casa Prueba");
+  const sections = base.sections.map((section) =>
+    section.type === "ProductGrid" ? { ...section, props: { ...section.props, featuredProductIds: ["gone-1"] } } : section,
+  );
+  const data = { ...PUBLISHED, snapshot: { ...base, sections: [...sections.slice(0, 3), { type: "Unknown" }, ...sections.slice(3)] } as never };
+  const lookup = await loadPublishedStore("casa-prueba", { gateway: gatewayReturning({ ok: true, data }), cache: noCache });
+  expect(lookup.status).toBe("found");
+});

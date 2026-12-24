@@ -1,4 +1,5 @@
-import { validateSnapshot, type StoreRevision, type StoreSnapshot } from "@/contract";
+import type { StoreRevision, StoreSnapshot } from "@/contract";
+import { featuredProblems, readStoredSnapshot } from "@/features/blocks/stored-snapshot";
 
 export interface VersionRow {
   readonly id: string;
@@ -9,7 +10,7 @@ export interface VersionRow {
   readonly time: number;
   readonly isDraft: boolean;
   readonly isPublished: boolean;
-  // Null when the version no longer passes validation: it stays listed, but cannot be shown or restored.
+  // What can be shown of the version. Null when nothing can: it stays listed, but cannot be shown or restored.
   readonly snapshot: StoreSnapshot | null;
   readonly problem: string | null;
 }
@@ -27,7 +28,7 @@ export function buildVersionRows({ revisions, draftRevId, publishedRevId, produc
     .map((revision, index) => ({ revision, index, time: Date.parse(revision.createdAt) }))
     .sort((a, b) => (b.time - a.time) || (a.index - b.index))
     .map(({ revision, time }) => {
-      const checked = validateSnapshot(revision.snapshot, productIds);
+      const snapshot = readStoredSnapshot(revision.snapshot);
       return {
         id: revision.id,
         summary: revision.diffSummary,
@@ -37,17 +38,25 @@ export function buildVersionRows({ revisions, draftRevId, publishedRevId, produc
         time,
         isDraft: revision.id === draftRevId,
         isPublished: revision.id === publishedRevId,
-        snapshot: checked.ok ? checked.data : null,
-        problem: checked.ok ? null : problemOf(checked.issues.map((issue) => issue.message)),
+        snapshot,
+        problem: problemOf(revision.snapshot, snapshot, productIds),
       };
     });
 }
 
-function problemOf(messages: readonly string[]): string {
-  if (messages.some((message) => message.includes("not in the catalogue"))) {
-    return "Uses a product that is no longer in your catalogue. You can see it in the list, but not preview or restore it.";
+function problemOf(stored: StoreSnapshot, readable: StoreSnapshot | null, productIds: readonly string[]): string | null {
+  if (readable === null) {
+    return "This version does not match the current store format. You can see it in the list, but not preview or restore it.";
   }
-  return "This version does not match the current store format. You can see it in the list, but not preview or restore it.";
+  if (readable.sections.length < stored.sections.length) {
+    return "Part of this version does not match the current store format. Those sections are left out.";
+  }
+  // The history only asks whether a product exists, so every known one counts as priced.
+  const known = productIds.map((id) => ({ id, price: 1 }));
+  if (featuredProblems(readable, known).missing > 0) {
+    return "Features a product that is no longer in your catalogue. Visitors will not see it.";
+  }
+  return null;
 }
 
 export interface DayGroup {

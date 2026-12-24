@@ -3,10 +3,12 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Button, Field, Notice, Textarea } from "@/components/ui";
 import { LIMITS, type Currency, type Product, type StoreSnapshot } from "@/contract";
+import { featuredProblems } from "@/features/blocks/stored-snapshot";
 import type { BuildOutcome, Operation } from "./editor-state";
 import { secondsUntil } from "./failure-copy";
 import { BuildFailure } from "./build-failure";
 import { BuildPlan, BuildTimer } from "./build-progress";
+import { FeaturedNotice } from "./featured-notice";
 import { chosenProducts, profitSummary } from "./profit-summary";
 import { ResultCard } from "./result-card";
 import { promptProblem, REQUEST_EXAMPLES, type PromptProblem } from "./prompt-rules";
@@ -116,6 +118,8 @@ export function AssistantPanel(props: AssistantPanelProps) {
       </Notice>
     ) : null;
 
+  const featured = <FeaturedNotice {...featuredProblems(snapshot, products)} />;
+
   const suggestions = (
     <>
       <RequestList id="examples-title" title="Try an example" items={REQUEST_EXAMPLES.map((example) => example.text)} disabled={generating} onPick={fill} boxed />
@@ -138,6 +142,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         // A new result starts again at the top.
         <div key={`results-${outcome.sequence}`} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
           <ResultCard outcome={outcome} profit={profit} currency={currency} onTryAgain={() => submit(outcome.prompt)} />
+          {featured}
           {catalogue}
           {suggestions}
         </div>
@@ -148,6 +153,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         className={hasBuilt ? "flex max-h-[70%] shrink-0 flex-col gap-2 overflow-y-auto border-t border-border px-4 py-2" : "flex flex-col gap-3 p-4 sm:p-6 sm:pb-5"}
       >
         {elsewhere}
+        {hasBuilt ? null : featured}
         {/* A failure goes above the box, where it is in view on the shortest screens. */}
         {status ??
           (hasBuilt ? null : (

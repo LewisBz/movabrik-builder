@@ -53,7 +53,7 @@ describe("buildVersionRows", () => {
     expect(row?.problem).toBeNull();
   });
 
-  it("flags a version that features a product no longer in the catalogue, and keeps it listed", () => {
+  it("flags a version that features a product no longer in the catalogue, and can still show it", () => {
     const withProduct = {
       ...snapshot,
       sections: snapshot.sections.map((section) =>
@@ -67,8 +67,25 @@ describe("buildVersionRows", () => {
       productIds: ["p-1"],
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.snapshot).toBeNull();
+    expect(rows[0]?.snapshot).toEqual(withProduct);
     expect(rows[0]?.problem).toMatch(/no longer in your catalogue/);
+  });
+
+  it("shows the valid sections of a version that is partly invalid, and nothing of an unusable one", () => {
+    const partly = { ...snapshot, sections: [...snapshot.sections.slice(0, 2), { type: "Unknown" }, ...snapshot.sections.slice(2)] };
+    const rows = buildVersionRows({
+      revisions: [
+        revision("partly", "2026-12-24T11:00:00.000Z", { snapshot: partly as never }),
+        revision("unusable", "2026-12-24T10:00:00.000Z", { snapshot: { ...snapshot, sections: [] } }),
+      ],
+      draftRevId: "partly",
+      publishedRevId: null,
+      productIds: [],
+    });
+    expect(rows[0]?.snapshot).toEqual(snapshot);
+    expect(rows[0]?.problem).toMatch(/left out/);
+    expect(rows[1]?.snapshot).toBeNull();
+    expect(rows[1]?.problem).toMatch(/not preview or restore/);
   });
 
   it("gives a usable snapshot when the version passes validation", () => {

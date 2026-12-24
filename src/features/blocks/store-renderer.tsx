@@ -35,6 +35,8 @@ export function StoreRenderer({ snapshot, store, products, mode, slots = {} }: S
   const { language, theme } = header.data;
 
   const prepared = prepareSections(snapshot.sections);
+  // The editor passes no slots, so its preview never shows a cart. The floating cart is live-only.
+  const guarded = guardSlots(slots);
   const rendered = renderSections(
     prepared.flatMap((item) => (item.status === "valid" ? [item.section] : [])),
     {
@@ -43,7 +45,7 @@ export function StoreRenderer({ snapshot, store, products, mode, slots = {} }: S
       language,
       theme,
       mode,
-      slots: guardSlots(slots),
+      slots: guarded,
     },
   );
 
@@ -55,6 +57,7 @@ export function StoreRenderer({ snapshot, store, products, mode, slots = {} }: S
           {prepared.map((item) => (
             <SectionSlot key={item.key} item={item} content={rendered.content} language={language} mode={mode} />
           ))}
+          {mode === "live" && guarded.cartRoot ? guarded.cartRoot(rendered.cartInNavbar) : null}
         </PreviewGuard>
       </StoreThemeScope>
     </div>

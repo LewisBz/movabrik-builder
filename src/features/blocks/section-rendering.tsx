@@ -8,6 +8,8 @@ import { SectionBoundary } from "./client/section-boundary";
 export interface RenderedSections {
   readonly content: ReadonlyMap<string, ReactNode>;
   readonly hasPageHeading: boolean;
+  // True when a Navbar rendered its cart control, so no floating cart button is needed.
+  readonly cartInNavbar: boolean;
 }
 
 type SharedContext = Omit<BlockContext, "renderedIds" | "catalogueId" | "isPageHeading">;
@@ -28,6 +30,7 @@ export function renderSections(sections: readonly Section[], shared: SharedConte
   const renderedIds = new Set(sections.map((section) => section.id));
   let catalogueId: string | null = null;
   let hasPageHeading = false;
+  let cartInNavbar = false;
 
   const ordered = [...sections].sort((first, second) => RENDER_ORDER[first.type] - RENDER_ORDER[second.type]);
   for (const section of ordered) {
@@ -47,11 +50,12 @@ export function renderSections(sections: readonly Section[], shared: SharedConte
     } else {
       if (isPageHeading) hasPageHeading = true;
       if (section.type === "ProductGrid") catalogueId ??= section.id;
+      if (section.type === "Navbar" && section.props.showCart && shared.slots.cart) cartInNavbar = true;
     }
     content.set(section.id, node);
   }
 
-  return { content, hasPageHeading };
+  return { content, hasPageHeading, cartInNavbar };
 }
 
 // Slots are made by other code and may contain components that throw later, while React renders them. Each one
@@ -63,9 +67,10 @@ export function guardSlots(slots: StoreSlots): StoreSlots {
       <Suspense fallback={null}>{node}</Suspense>
     </SectionBoundary>
   );
-  const { cart, addToCart } = slots;
+  const { cart, addToCart, cartRoot } = slots;
   return {
     ...(cart ? { cart: guard(cart) } : {}),
     ...(addToCart ? { addToCart: (product) => guard(addToCart(product)) } : {}),
+    ...(cartRoot ? { cartRoot: (navbarCart) => guard(cartRoot(navbarCart)) } : {}),
   };
 }

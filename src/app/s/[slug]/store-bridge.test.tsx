@@ -129,3 +129,18 @@ describe("StoreBridge when the server does not know the slug", () => {
     expect(getPublishedStore).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("StoreBridge when the browser copy is partly broken", () => {
+  it("shows the valid sections and drops a featured product that is gone", async () => {
+    const base = published("Partly broken");
+    const sections = base.snapshot.sections.map((section) =>
+      section.type === "ProductGrid" ? { ...section, props: { ...section.props, featuredProductIds: ["gone-1"] } } : section,
+    );
+    const data = { ...base, snapshot: { ...base.snapshot, sections: [sections[0], { id: "hero", type: "HeroBanner" }, ...sections.slice(2)] } as never };
+    const { gateway } = gatewayWith({ ok: true, data });
+    const { container } = renderBridge({ gateway, serverView: null, fingerprint: null });
+    await waitFor(() => expect(container.querySelector('[data-block="Footer"]')).not.toBeNull());
+    expect(container.querySelector('[data-block="HeroBanner"]')).toBeNull();
+    expect(screen.queryByText("This store is not available")).toBeNull();
+  });
+});

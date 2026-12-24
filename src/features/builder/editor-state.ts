@@ -26,8 +26,8 @@ export interface BuildOutcome {
   readonly revisionId: string;
 }
 
-// An earlier version shown in the preview. It never changes the draft. `snapshot` is null when the version
-// no longer passes validation (for example it features a product that was removed), so it cannot be shown.
+// An earlier version shown in the preview. It never changes the draft. `snapshot` is null when nothing of
+// the version can be read, so it cannot be shown.
 export interface Viewing {
   readonly revisionId: string;
   readonly snapshot: StoreSnapshot | null;

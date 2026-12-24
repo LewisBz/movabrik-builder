@@ -1,4 +1,5 @@
-import { validateSnapshot, type PublishedStore } from "@/contract";
+import type { PublishedStore } from "@/contract";
+import { readStoredSnapshot } from "@/features/blocks/stored-snapshot";
 
 export interface VerifiedStore {
   // The published store again, with its snapshot replaced by the checked copy.
@@ -7,14 +8,11 @@ export interface VerifiedStore {
   readonly fingerprint: string;
 }
 
-// Checks a published store against the contract before anything renders it. Returns null when it is not valid.
+// Reads a published store before anything renders it, keeping what can be shown. Returns null when nothing can.
 export function verifyPublished(published: PublishedStore): VerifiedStore | null {
-  const checked = validateSnapshot(
-    published.snapshot,
-    published.products.map((product) => product.id),
-  );
-  if (!checked.ok) return null;
-  const verified: PublishedStore = { ...published, snapshot: checked.data };
+  const snapshot = readStoredSnapshot(published.snapshot);
+  if (snapshot === null) return null;
+  const verified: PublishedStore = { ...published, snapshot };
   return { published: verified, fingerprint: fingerprintOf(verified) };
 }
 

@@ -12,6 +12,7 @@ import {
 import { ConfirmDialog, TabPanel, Tabs, useToast } from "@/components/ui";
 import { describeError } from "@/config/errors";
 import { useGatewayAction } from "@/features/gateway/hooks";
+import { dropMissingProducts } from "@/features/blocks/stored-snapshot";
 import { useCurrentStore } from "@/features/shell/current-store";
 import { PublishControl, type StoreSettingsChanges } from "@/features/versions/publish-control";
 import { publishStore, type PublishResult } from "@/features/versions/publish-flow";
@@ -263,7 +264,7 @@ export function EditorWorkspace({
           const result = await client.saveRevision({
             storeId: store.id,
             parentRevId: current.store.draftRevId,
-            snapshot: edit.snapshot,
+            snapshot: dropMissingProducts(edit.snapshot, products.map((product) => product.id)),
             message: "Saved before publishing",
           });
           if (result.ok) {
@@ -382,7 +383,8 @@ export function EditorWorkspace({
           className={session.pane === "preview" ? "" : "max-lg:hidden"}
           snapshot={viewing === null ? snapshot : viewing.snapshot}
           store={publicStore}
-          products={products.map(toPublicProduct)}
+          // Like the public store, the preview leaves out products without a price.
+          products={products.filter((product) => product.price > 0).map(toPublicProduct)}
           device={session.device}
           busy={generating ? "Building" : restoring && viewing === null ? "Restoring" : null}
           revealKey={viewing !== null ? `view:${viewing.revisionId}` : outcome === null ? undefined : String(outcome.sequence)}

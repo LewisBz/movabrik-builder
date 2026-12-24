@@ -3,8 +3,8 @@
 import { useEffect, type ReactNode } from "react";
 import { ErrorState } from "@/components/ui";
 import { useGatewayQuery } from "@/features/gateway/hooks";
-import { StoreRenderer } from "@/features/blocks/store-renderer";
 import { MOCK_STORAGE_KEY } from "@/mocks/fixtures";
+import { LiveStore } from "./live-store";
 import { verifyPublished, type VerifiedStore } from "./published";
 import { StoreSkeleton, StoreUnavailable } from "./store-view";
 
@@ -34,12 +34,12 @@ export function StoreBridge({ slug, fingerprint, serverView }: StoreBridgeProps)
     query.status === "success" && query.data !== undefined ? verifyPublished(query.data) : null;
 
   if (serverView !== null) {
-    if (browser !== null && browser.fingerprint !== fingerprint) return <Live store={browser} />;
+    if (browser !== null && browser.fingerprint !== fingerprint) return <LiveStore published={browser.published} />;
     return serverView;
   }
 
   if (query.status === "loading") return <StoreSkeleton />;
-  if (browser !== null) return <Live store={browser} />;
+  if (browser !== null) return <LiveStore published={browser.published} />;
   if (query.status === "error" && query.error?.code !== "NOT_FOUND") {
     return (
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-6 py-16">
@@ -53,11 +53,4 @@ export function StoreBridge({ slug, fingerprint, serverView }: StoreBridgeProps)
     );
   }
   return <StoreUnavailable />;
-}
-
-function Live({ store }: { readonly store: VerifiedStore }) {
-  const { published } = store;
-  return (
-    <StoreRenderer snapshot={published.snapshot} store={published.store} products={published.products} mode="live" />
-  );
 }

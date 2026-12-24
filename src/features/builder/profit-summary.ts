@@ -1,4 +1,5 @@
 import { marginRatio, profit, type Product, type StoreSnapshot } from "@/contract";
+import { readStoredSnapshot } from "@/features/blocks/stored-snapshot";
 
 export interface ProfitLine {
   readonly id: string;
@@ -18,7 +19,7 @@ export interface ProfitSummary {
 // The products a visitor can buy from this snapshot: the featured ones, or the whole catalogue when the grid
 // shows everything. A product with no price is not sold yet, so it is left out, as on the public store.
 export function chosenProducts(snapshot: StoreSnapshot, products: readonly Product[]): Product[] {
-  const grid = snapshot.sections.find((section) => section.type === "ProductGrid");
+  const grid = readStoredSnapshot(snapshot)?.sections.find((section) => section.type === "ProductGrid");
   if (grid === undefined || grid.type !== "ProductGrid") return [];
   const priced = products.filter((product) => product.price > 0);
   if (grid.props.filter === "all") return priced;
