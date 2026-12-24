@@ -4,7 +4,10 @@ import { createDefaultSnapshot, type Result, type StorefrontGateway } from "@/co
 import { describeGateway } from "@/mocks/gateway-contract";
 import { keywordGenerator, type SnapshotGenerator } from "@/server/modules/generation";
 import type { IdentityProvider } from "@/server/modules/identity";
+import { createOrganizations } from "@/server/modules/organizations";
+import { createDatabases } from "@/server/shared/database";
 import { createCookieJar, createMemoryIdentity } from "@/test/database/memory-identity";
+import { createDatabase } from "@/test/database/setup.mjs";
 import { createTestDatabase, type TestDatabase } from "@/test/database/test-database";
 import { createGateway } from "./create-gateway";
 
@@ -17,14 +20,14 @@ const onPublicChange = vi.fn<(slug: string) => void>();
 
 beforeAll(async () => {
   database = await createTestDatabase();
-  identity = createMemoryIdentity(database.db);
+  identity = createMemoryIdentity(database.databases.platform);
 });
 afterAll(() => database.close());
 
 // Each call is a new browser: its own cookies and address, over the same database.
 function browser(options: { readonly generator?: SnapshotGenerator; readonly clientAddress?: string } = {}): StorefrontGateway {
   return createGateway({
-    db: database.db,
+    databases: database.databases,
     identity,
     generator: options.generator ?? keywordGenerator,
     cookies: createCookieJar(),
@@ -41,7 +44,10 @@ async function merchant(options?: Parameters<typeof browser>[0]) {
   const gateway = browser(options);
   data(await gateway.signUp({ email: `${randomUUID()}@example.test`, password: PASSWORD }));
   const store = data(await gateway.createStore({ name: "Casa Prueba" }));
-  return { gateway, store };
+  const userId = data(await gateway.getSession())!.userId;
+  const organizationId = (await createOrganizations({ db: database.databases.platform }).findFor(userId))!;
+  // What the server sees of the tables while it works for this business.
+  return { gateway, store, userId, organizationId, rows: database.databases.forOrganization(organizationId) };
 }
 
 describe("server gateway", () => {
@@ -129,7 +135,7 @@ describe("server gateway", () => {
     expect(generate.mock.calls[1]?.[0].issues.length).toBeGreaterThan(0);
   });
 
-  it("limits prompts per user and says when to try again", async () => {
+  it("limits prompts per business and says when to try again", async () => {
     const { gateway, store } = await merchant();
     let baseRevId = store.draftRevId;
     for (let used = 0; used < 15; used += 1) {
@@ -166,7 +172,111 @@ describe("server gateway", () => {
   });
 });
 
+// These ask the database directly, without the checks of the code: what is left when a query forgets its filter.
+describe("separation between businesses in the database", () => {
+  const TABLES = ["stores", "store_revisions", "products", "order_counters", "orders", "order_items"];
+
+  async function sellingMerchant() {
+    const seller = await merchant();
+    const [product] = data(await seller.gateway.importCatalog(seller.store.id));
+    data(await seller.gateway.publishRevision({ storeId: seller.store.id, revisionId: seller.store.draftRevId }));
+    const items = [{ productId: product!.id, quantity: 1 }];
+    data(await browser().createOrder({ slug: seller.store.slug, items, customer: CUSTOMER }));
+    return seller;
+  }
+
+  it("covers every table that belongs to a business", async () => {
+    const { rows } = await database.pool.query<{ table: string; protected: boolean }>(
+      `select c.relname as table, c.relrowsecurity and c.relforcerowsecurity and a.attnotnull
+                and exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polname = 'organization_isolation') as protected
+         from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attname = 'organization_id' and not a.attisdropped
+        where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname <> 'memberships'`,
+    );
+    expect(rows.map((row) => row.table).sort()).toEqual([...TABLES].sort());
+    expect(rows.filter((row) => !row.protected)).toEqual([]);
+  });
+
+  it("shows each business its own rows, and none without a business", async () => {
+    const sellers = [await sellingMerchant(), await sellingMerchant()];
+    for (const table of TABLES) {
+      const all = `select organization_id from ${table}`;
+      for (const { rows, organizationId } of sellers) {
+        const visible = await rows.query<{ organization_id: string }>(all);
+        expect(new Set(visible.map((row) => row.organization_id)), table).toEqual(new Set([organizationId]));
+      }
+      expect((await database.pool.query(all)).rows, table).toEqual([]);
+    }
+  });
+
+  it("refuses to change, move or add rows of another business", async () => {
+    const victim = await sellingMerchant();
+    const { rows, store, organizationId } = await merchant();
+    const change = "update products set price = 1 where store_id = $1 returning id";
+    expect(await rows.query(change, [victim.store.id])).toEqual([]);
+    expect(await rows.query("delete from orders where store_id = $1 returning id", [victim.store.id])).toEqual([]);
+    const add = "insert into order_counters (organization_id, store_id, last_number) values ($1, $2, 9)";
+    await expect(rows.query(add, [victim.organizationId, victim.store.id])).rejects.toThrow(/row-level security/);
+    // Its own organization, but the store of the other one.
+    await expect(rows.query(add, [organizationId, victim.store.id])).rejects.toThrow(/order_counters_store_fkey|_pkey/);
+    await expect(rows.query("update stores set organization_id = $1 where id = $2", [victim.organizationId, store.id])).rejects.toThrow(
+      /row-level security/,
+    );
+  });
+
+  it("shows a visitor the published store of one address and nothing else", async () => {
+    const { store } = await sellingMerchant();
+    const { store: hidden } = await merchant();
+    const seen = (slug: string, table: string) => database.databases.forAddress(slug).query<{ id: string }>(`select id from ${table}`);
+    expect(await seen(store.slug, "stores")).toEqual([{ id: store.id }]);
+    expect(await seen(store.slug, "orders")).toEqual([]);
+    expect(await seen(hidden.slug, "stores")).toEqual([]);
+  });
+
+  it("keeps the business when the account of its owner is deleted", async () => {
+    const { rows, store, userId, organizationId } = await sellingMerchant();
+    await database.pool.query('delete from auth."user" where id = $1', [userId]);
+    expect(await rows.query("select id from stores")).toEqual([{ id: store.id }]);
+    expect(await rows.query("select id from orders")).toHaveLength(1);
+
+    await database.pool.query("delete from organizations where id = $1", [organizationId]);
+    for (const table of TABLES) expect(await rows.query(`select 1 from ${table}`), table).toEqual([]);
+  });
+});
+
 describe("migrations", () => {
+  it("gives each store that existed before organizations one of its own", async () => {
+    const { pool, close } = await createDatabase({
+      async beforeMigration(file, old) {
+        if (!file.endsWith("_add_organizations.sql")) return;
+        await old.query(`
+          insert into auth."user" (id) values ('ana'), ('luis');
+          begin;
+          insert into stores (id, owner_id, slug, name, currency, draft_rev_id)
+            values ('s1', 'ana', 'casa-ana', 'Casa Ana', 'COP', 'r1'), ('s2', 'luis', 'casa-luis', 'Casa Luis', 'COP', 'r2');
+          insert into store_revisions (id, store_id, author_type, message, diff_summary, snapshot)
+            values ('r1', 's1', 'MANUAL', 'm', 'd', '{"schemaVersion": 1}'), ('r2', 's2', 'MANUAL', 'm', 'd', '{"schemaVersion": 1}');
+          insert into orders (id, store_id, number, total, margin, customer_name, customer_phone, customer_address, customer_city)
+            values ('o1', 's1', 'ORD-000001', 10, 5, 'Eva', '3001234567', 'Calle 10', 'Cali');
+          insert into order_items (order_id, position, product_id, title, quantity, unit_price, unit_cost)
+            values ('o1', 1, 'p1', 'Taza', 1, 10, 5);
+          commit;`);
+      },
+    });
+    try {
+      const databases = createDatabases(async () => pool);
+      const organizations = createOrganizations({ db: databases.platform });
+      const [ana, luis] = [await organizations.findFor("ana"), await organizations.findFor("luis")];
+      const seen = (id: typeof ana, sql: string) => databases.forOrganization(id!).query(sql);
+      const history = "select s.id, r.id as revision from stores s join store_revisions r on r.store_id = s.id";
+      expect(await seen(ana, history)).toEqual([{ id: "s1", revision: "r1" }]);
+      expect(await seen(luis, history)).toEqual([{ id: "s2", revision: "r2" }]);
+      expect(await seen(ana, "select title from order_items")).toEqual([{ title: "Taza" }]);
+      expect(await seen(luis, "select title from order_items")).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
   it("gives browsers no access to any table, and leaves row level security on", async () => {
     const { rows } = await database.pool.query<{ relname: string; relrowsecurity: boolean; open: boolean }>(
       `select c.relname, c.relrowsecurity,
@@ -178,16 +288,11 @@ describe("migrations", () => {
     expect(rows.filter((row) => row.open || !row.relrowsecurity)).toEqual([]);
   });
 
-  it("refuses to rewrite a revision, and removes a user's data with the user", async () => {
-    const { gateway, store } = await merchant();
-    data(await gateway.importCatalog(store.id));
-    const change = database.pool.query("update store_revisions set message = 'x' where store_id = $1", [store.id]);
-    await expect(change).rejects.toThrow(/cannot be changed/);
-
-    const session = data(await gateway.getSession());
-    await database.pool.query('delete from auth."user" where id = $1', [session?.userId]);
-    const left = await database.pool.query("select 1 from store_revisions where store_id = $1", [store.id]);
-    expect(left.rows).toEqual([]);
+  it("refuses to rewrite a revision", async () => {
+    const { store, rows } = await merchant();
+    await expect(rows.query("update store_revisions set message = 'x' where store_id = $1", [store.id])).rejects.toThrow(
+      /cannot be changed/,
+    );
   });
 });
 
