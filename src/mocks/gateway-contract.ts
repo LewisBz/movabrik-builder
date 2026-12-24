@@ -91,6 +91,19 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
       expectError(await gateway.generateStore({ storeId: store.id, prompt: "perfumes", baseRevId: "rev-stale" }), "CONFLICT");
     });
 
+    it("sets the snapshot language from the prompt", async () => {
+      const gateway = await signedIn(factory());
+      const store = expectOk(await gateway.createStore({ name: "Casa Prueba" }));
+      const spanish = expectOk(
+        await gateway.generateStore({ storeId: store.id, prompt: "quiero vender ropa para cada día", baseRevId: store.draftRevId }),
+      );
+      expect(spanish.revision.snapshot.language).toBe("es");
+      const english = expectOk(
+        await gateway.generateStore({ storeId: store.id, prompt: "a shop for linen shirts", baseRevId: spanish.revision.id }),
+      );
+      expect(english.revision.snapshot.language).toBe("en");
+    });
+
     it("saves a manual revision and leaves earlier revisions unchanged", async () => {
       const gateway = await signedIn(factory());
       const store = expectOk(await gateway.createStore({ name: "Casa Prueba" }));

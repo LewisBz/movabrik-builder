@@ -18,6 +18,9 @@ export const BODY_FONTS = ["Inter", "Lato", "Open Sans", "Roboto"] as const;
 export const SCALES = ["sm", "md", "lg"] as const;
 export const RADII = ["none", "sm", "md", "lg"] as const;
 
+export const LANGUAGES = ["es", "en"] as const;
+export type Language = (typeof LANGUAGES)[number];
+
 export const TRUST_ICONS = ["cash-on-delivery", "shipping", "returns", "support", "secure", "quality"] as const;
 
 export const CURRENCIES = ["COP", "MXN", "PEN", "CLP", "USD"] as const;
