@@ -8,11 +8,9 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { DEFAULT_LANGUAGE } from "@/i18n/language";
-import { readLanguage, subscribeToLanguage } from "@/i18n/preference";
+import { useCopy } from "@/i18n/language-context";
 import { Button } from "./button";
 import { cn } from "./cn";
 import { UI_COPY } from "./copy";
@@ -70,7 +68,7 @@ function withToast(current: readonly ToastRecord[], next: ToastRecord): ToastRec
 export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
   const nextId = useRef(0);
-  const copy = useToastCopy();
+  const copy = useCopy(UI_COPY);
 
   const dismiss = useCallback((id: number) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
@@ -102,11 +100,6 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
-// The messages sit above the page and its language, so they follow the choice kept in the browser.
-function useToastCopy() {
-  return UI_COPY[useSyncExternalStore(subscribeToLanguage, readLanguage, () => DEFAULT_LANGUAGE)];
-}
-
 export function useToast(): ToastContextValue {
   const context = useContext(ToastContext);
   if (!context) throw new Error("useToast must be used inside ToastProvider");
@@ -114,7 +107,7 @@ export function useToast(): ToastContextValue {
 }
 
 function ToastView({ toast, onDismiss }: Readonly<{ toast: ToastRecord; onDismiss: (id: number) => void }>) {
-  const copy = useToastCopy();
+  const copy = useCopy(UI_COPY);
   const duration = toast.duration ?? defaultDuration[toast.tone];
   const [paused, setPaused] = useState(false);
   const remaining = useRef(duration ?? 0);

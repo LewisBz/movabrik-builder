@@ -6,6 +6,8 @@ import { AppShell } from "@/features/shell/app-shell";
 import { AccountStore } from "@/features/shell/account-store";
 import { FrameSkeleton } from "@/features/shell/frame-skeleton";
 import { PreferredLanguage } from "@/i18n/language-context";
+import { ToastProvider } from "@/components/ui";
+import { AppFonts } from "../app-fonts";
 
 // One day. Without a time, Amplify Hosting answers a link with the whole HTML page (see navigation-data.test.ts).
 export const revalidate = 86400;
@@ -17,14 +19,18 @@ export const metadata: Metadata = {
 
 export default function DashboardLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <PreferredLanguage>
-      <SessionBoundary withStore>
-        <RequireSession fallback={<FrameSkeleton />}>
-          <AccountStore>
-            <AppShell>{children}</AppShell>
-          </AccountStore>
-        </RequireSession>
-      </SessionBoundary>
-    </PreferredLanguage>
+    <AppFonts>
+      <PreferredLanguage>
+        <ToastProvider>
+          <SessionBoundary withStore>
+            <RequireSession fallback={<FrameSkeleton />}>
+              <AccountStore>
+                <AppShell>{children}</AppShell>
+              </AccountStore>
+            </RequireSession>
+          </SessionBoundary>
+        </ToastProvider>
+      </PreferredLanguage>
+    </AppFonts>
   );
 }

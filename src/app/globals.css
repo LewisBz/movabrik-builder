@@ -8,8 +8,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-display: var(--font-bricolage-grotesque);
+  --font-sans: var(--font-geist-sans, ui-sans-serif, system-ui, sans-serif);
+  --font-display: var(--font-bricolage-grotesque, ui-sans-serif, system-ui, sans-serif);
 }
 
 @theme {

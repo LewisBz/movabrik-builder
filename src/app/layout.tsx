@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { BRAND_NAME } from "@/config/brand";
 import { siteUrl } from "@/config/site";
-import { ToastProvider } from "@/components/ui";
-import { fontClassNames } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" className={`${fontClassNames} h-full antialiased`}>
+    <html lang="en" className="h-full antialiased">
       <body className="flex min-h-full flex-col bg-canvas font-sans text-fg">
         <a
           href="#main"
@@ -22,7 +20,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         >
           Skip to content
         </a>
-        <ToastProvider>{children}</ToastProvider>
+        {children}
       </body>
     </html>
   );
