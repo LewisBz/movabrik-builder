@@ -7,6 +7,7 @@ export * from "./snapshot";
 export * from "./entities";
 export * from "./inputs";
 export * from "./money";
+export * from "./phone";
 export * from "./diff";
 export * from "./default-template";
 export * from "./gateway";

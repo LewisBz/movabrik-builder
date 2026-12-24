@@ -41,6 +41,23 @@ export function clearDraft(slug: string): void {
   draftBySlug.delete(slug);
 }
 
+// The id of the order being sent. Sending the same order again keeps it, so the store records the order once.
+// A change in the cart or in the details makes it another order.
+const requestBySlug = new Map<string, { readonly content: string; readonly id: string }>();
+
+export function requestIdFor(slug: string, order: unknown): string {
+  const content = JSON.stringify(order);
+  const current = requestBySlug.get(slug);
+  if (current?.content === content) return current.id;
+  const id = crypto.randomUUID();
+  requestBySlug.set(slug, { content, id });
+  return id;
+}
+
+export function forgetRequest(slug: string): void {
+  requestBySlug.delete(slug);
+}
+
 // The prices this page last showed, per store. Kept across remounts, so a change made in another tab is noticed.
 const pricesBySlug = new Map<string, ReadonlyMap<string, number>>();
 

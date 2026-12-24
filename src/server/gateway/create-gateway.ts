@@ -207,6 +207,7 @@ export function createGateway(deps: GatewayDeps): StorefrontGateway {
         return atAddress(parsed.data.slug, (shop, { orders }) => orders.create(shop, parsed.data));
       }),
     listOrders: (storeId) => withStore(storeId, (store, { orders }) => orders.list(store.id)),
+    listCustomers: (storeId) => withStore(storeId, (store, { orders }) => orders.listCustomers(store.id)),
   });
 }
 

@@ -51,6 +51,8 @@ export const UpdateProductPriceSchema = z.strictObject({
 });
 
 export const CreateOrderInputSchema = z.strictObject({
+  // One per order the visitor means to place. Sending it again with the same id does not create another order.
+  requestId: idSchema,
   slug: z.string().min(LIMITS.slug.min).max(LIMITS.slug.max),
   items: z
     .array(

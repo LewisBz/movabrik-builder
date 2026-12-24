@@ -156,6 +156,7 @@ describe("Order", () => {
 
 describe("CreateOrderInput", () => {
   const input = {
+    requestId: "request-1",
     slug: "casa-esencia",
     items: [{ productId: "prod_1", quantity: 2 }],
     customer,
@@ -171,6 +172,12 @@ describe("CreateOrderInput", () => {
       expect(CreateOrderInputSchema.safeParse(tampered).success).toBe(false);
     }
     expect(CreateOrderInputSchema.safeParse({ ...input, total: 1 }).success).toBe(false);
+  });
+
+  it("requires a request id", () => {
+    const { requestId, ...rest } = input;
+    expect(requestId).toBe("request-1");
+    expect(CreateOrderInputSchema.safeParse(rest).success).toBe(false);
   });
 
   it("limits quantities to 1 through 99", () => {

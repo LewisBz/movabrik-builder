@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createDefaultSnapshot, type Result, type StorefrontGateway } from "@/contract";
+import { createDefaultSnapshot, phoneKey, type Result, type StorefrontGateway } from "@/contract";
 import { describeGateway } from "@/mocks/gateway-contract";
 import { keywordGenerator, type SnapshotGenerator } from "@/server/modules/generation";
 import type { IdentityProvider } from "@/server/modules/identity";
 import { createOrganizations } from "@/server/modules/organizations";
 import { createDatabases } from "@/server/shared/database";
+import type { OrganizationId } from "@/server/shared/organization";
 import { createCookieJar, createMemoryIdentity } from "@/test/database/memory-identity";
 import { createDatabase } from "@/test/database/setup.mjs";
 import { createTestDatabase, type TestDatabase } from "@/test/database/test-database";
@@ -62,6 +63,7 @@ describe("server gateway", () => {
       other.listRevisions(storeId),
       other.listProducts(storeId),
       other.listOrders(storeId),
+      other.listCustomers(storeId),
       other.importCatalog(storeId),
       other.updateStoreSettings({ storeId, name: "Robada" }),
       other.updateProductPrice({ storeId, productId: product!.id, price: 1 }),
@@ -101,16 +103,29 @@ describe("server gateway", () => {
     const { gateway, store } = await merchant();
     const [product] = data(await gateway.importCatalog(store.id));
     data(await gateway.publishRevision({ storeId: store.id, revisionId: store.draftRevId }));
-    const order = () => browser().createOrder({ slug: store.slug, items: [{ productId: product!.id, quantity: 1 }], customer: CUSTOMER });
+    const order = () => browser().createOrder({ requestId: randomUUID(), slug: store.slug, items: [{ productId: product!.id, quantity: 1 }], customer: CUSTOMER });
     const receipts = (await Promise.all([order(), order(), order()])).map(data);
     expect(receipts.map((receipt) => receipt.number).sort()).toEqual(["ORD-000001", "ORD-000002", "ORD-000003"]);
+  });
+
+  it("records one order when the same one arrives several times at once", async () => {
+    const { gateway, store } = await merchant();
+    const [product] = data(await gateway.importCatalog(store.id));
+    data(await gateway.publishRevision({ storeId: store.id, revisionId: store.draftRevId }));
+    const order = { requestId: randomUUID(), slug: store.slug, items: [{ productId: product!.id, quantity: 1 }], customer: CUSTOMER };
+    const receipts = (await Promise.all([1, 2, 3, 4].map(() => browser().createOrder(order)))).map(data);
+    expect(new Set(receipts.map((receipt) => receipt.number))).toEqual(new Set(["ORD-000001"]));
+    expect(data(await gateway.listOrders(store.id))).toHaveLength(1);
+    // The refused copies leave no gap in the numbers.
+    const next = data(await browser().createOrder({ ...order, requestId: randomUUID() }));
+    expect(next.number).toBe("ORD-000002");
   });
 
   it("keeps the price of a sold product when the catalogue changes", async () => {
     const { gateway, store } = await merchant();
     const [product] = data(await gateway.importCatalog(store.id));
     data(await gateway.publishRevision({ storeId: store.id, revisionId: store.draftRevId }));
-    data(await browser().createOrder({ slug: store.slug, items: [{ productId: product!.id, quantity: 2 }], customer: CUSTOMER }));
+    data(await browser().createOrder({ requestId: randomUUID(), slug: store.slug, items: [{ productId: product!.id, quantity: 2 }], customer: CUSTOMER }));
     data(await gateway.updateProductPrice({ storeId: store.id, productId: product!.id, price: 5 }));
     const [order] = data(await gateway.listOrders(store.id));
     expect(order?.items[0]?.unitPrice).toBe(product!.price);
@@ -174,14 +189,14 @@ describe("server gateway", () => {
 
 // These ask the database directly, without the checks of the code: what is left when a query forgets its filter.
 describe("separation between businesses in the database", () => {
-  const TABLES = ["stores", "store_revisions", "products", "order_counters", "orders", "order_items"];
+  const TABLES = ["stores", "store_revisions", "products", "order_counters", "customers", "orders", "order_items"];
 
   async function sellingMerchant() {
     const seller = await merchant();
     const [product] = data(await seller.gateway.importCatalog(seller.store.id));
     data(await seller.gateway.publishRevision({ storeId: seller.store.id, revisionId: seller.store.draftRevId }));
     const items = [{ productId: product!.id, quantity: 1 }];
-    data(await browser().createOrder({ slug: seller.store.slug, items, customer: CUSTOMER }));
+    data(await browser().createOrder({ requestId: randomUUID(), slug: seller.store.slug, items, customer: CUSTOMER }));
     return seller;
   }
 
@@ -244,6 +259,40 @@ describe("separation between businesses in the database", () => {
 });
 
 describe("migrations", () => {
+  it("turns the buyers of earlier orders into customers", async () => {
+    const { pool, close } = await createDatabase({
+      async beforeMigration(file, old) {
+        if (!file.endsWith("_add_customers.sql")) return;
+        const buyer = (id: string, phone: string) =>
+          `('${id}', 'o1', 's1', 'ORD-00000${id}', 10, 5, 'Eva', '${phone}', 'Calle 10', 'Cali')`;
+        await old.query(`
+          begin;
+          insert into organizations (id, name) values ('o1', 'Casa Ana');
+          select set_config('app.organization_id', 'o1', true);
+          insert into stores (id, slug, name, currency, draft_rev_id) values ('s1', 'casa-ana', 'Casa Ana', 'COP', 'r1');
+          insert into store_revisions (id, store_id, author_type, message, diff_summary, snapshot)
+            values ('r1', 's1', 'MANUAL', 'm', 'd', '{"schemaVersion": 1}');
+          insert into orders (id, organization_id, store_id, number, total, margin, customer_name, customer_phone, customer_address, customer_city)
+            values ${[buyer("1", "300 123 4567"), buyer("2", "+57 3001234567"), buyer("3", "310 555 0000")].join(", ")};
+          commit;`);
+      },
+    });
+    try {
+      const rows = createDatabases(async () => pool).forOrganization("o1" as OrganizationId);
+      const orders = await rows.query<{ id: string; key: string; request_id: string }>(
+        "select o.id, c.phone_key as key, o.request_id from orders o join customers c on c.id = o.customer_id order by o.id",
+      );
+      expect(orders).toEqual([
+        { id: "1", key: phoneKey("300 123 4567", "COP"), request_id: "1" },
+        { id: "2", key: phoneKey("+57 3001234567", "COP"), request_id: "2" },
+        { id: "3", key: phoneKey("310 555 0000", "COP"), request_id: "3" },
+      ]);
+      expect((await pool.query("select 1 from orders")).rows).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
   it("gives each store that existed before organizations one of its own", async () => {
     const { pool, close } = await createDatabase({
       async beforeMigration(file, old) {

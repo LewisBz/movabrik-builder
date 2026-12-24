@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createDefaultSnapshot, MONEY_MAX_MINOR, validateSnapshot, type CreateOrderInput, type Result, type StorefrontGateway } from "@/contract";
+import {
+  createDefaultSnapshot,
+  MONEY_MAX_MINOR,
+  StoreCustomerSchema,
+  validateSnapshot,
+  type CreateOrderInput,
+  type Result,
+  type StorefrontGateway,
+} from "@/contract";
 
 // Behaviour every StorefrontGateway adapter must show. Written against the interface only,
 // so the same suite runs against the simulated adapter and the real one.
@@ -45,6 +53,7 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
       expectError(await gateway.listRevisions("store-x"), "UNAUTHENTICATED");
       expectError(await gateway.listProducts("store-x"), "UNAUTHENTICATED");
       expectError(await gateway.listOrders("store-x"), "UNAUTHENTICATED");
+      expectError(await gateway.listCustomers("store-x"), "UNAUTHENTICATED");
     });
 
     it("starts a demo with its own store for each visitor", async () => {
@@ -210,6 +219,7 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
 
       const receipt = expectOk(
         await gateway.createOrder({
+          requestId: crypto.randomUUID(),
           slug: store.slug,
           items: [{ productId: product.id, quantity: 3 }],
           customer: { name: "Ana Pérez", phone: "3001234567", address: "Calle 10 # 5-20", city: "Bogotá", notes: "" },
@@ -233,11 +243,47 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
       expectOk(await gateway.publishRevision({ storeId: store.id, revisionId: store.draftRevId }));
       const customer = { name: "Ana Pérez", phone: "3001234567", address: "Calle 10 # 5-20", city: "Bogotá", notes: "" };
       expectError(
-        await gateway.createOrder({ slug: store.slug, items: [{ productId: "prod-foreign", quantity: 1 }], customer }),
+        await gateway.createOrder({ requestId: crypto.randomUUID(), slug: store.slug, items: [{ productId: "prod-foreign", quantity: 1 }], customer }),
         "VALIDATION",
       );
-      const tampered = { slug: store.slug, items: [{ productId: "prod-foreign", quantity: 1, unitPrice: 1 }], customer } as unknown as CreateOrderInput;
+      const tampered = { requestId: crypto.randomUUID(), slug: store.slug, items: [{ productId: "prod-foreign", quantity: 1, unitPrice: 1 }], customer } as unknown as CreateOrderInput;
       expectError(await gateway.createOrder(tampered), "VALIDATION");
+    });
+
+    it("records an order once when it is sent again, even if its product is no longer sold", async () => {
+      const { gateway, store, product } = await selling(factory());
+      const order = { requestId: crypto.randomUUID(), slug: store.slug, items: [{ productId: product.id, quantity: 1 }], customer: CUSTOMER };
+      const receipt = expectOk(await gateway.createOrder(order));
+      expectOk(await gateway.updateProductPrice({ storeId: store.id, productId: product.id, price: 0 }));
+      expect(expectOk(await gateway.createOrder(order))).toEqual(receipt);
+      expect(expectOk(await gateway.listOrders(store.id))).toHaveLength(1);
+    });
+
+    it("keeps the same request id apart between stores", async () => {
+      const requestId = crypto.randomUUID();
+      for (const { gateway, store, product } of [await selling(factory()), await selling(factory())]) {
+        expectOk(await gateway.createOrder({ requestId, slug: store.slug, items: [{ productId: product.id, quantity: 1 }], customer: CUSTOMER }));
+        expect(expectOk(await gateway.listOrders(store.id))).toHaveLength(1);
+      }
+    });
+
+    it("groups the orders of one phone into a customer, with the details of the latest", async () => {
+      const { gateway, store, product } = await selling(factory());
+      expect(expectOk(await gateway.listCustomers(store.id))).toEqual([]);
+      const buy = async (customer: typeof CUSTOMER, quantity: number) =>
+        expectOk(await gateway.createOrder({ requestId: crypto.randomUUID(), slug: store.slug, items: [{ productId: product.id, quantity }], customer }));
+      await buy(CUSTOMER, 1);
+      await buy({ ...CUSTOMER, name: "Luis Díaz", phone: "310 555 0000" }, 1);
+      await buy({ ...CUSTOMER, phone: "+57 300 123 4567", address: "Carrera 7 # 1-1", city: "Cali" }, 2);
+
+      const customers = expectOk(await gateway.listCustomers(store.id));
+      expect(customers.map(({ name, city, orderCount, totalOrdered }) => ({ name, city, orderCount, totalOrdered }))).toEqual([
+        { name: "Ana Pérez", city: "Cali", orderCount: 2, totalOrdered: product.price * 3 },
+        { name: "Luis Díaz", city: "Bogotá", orderCount: 1, totalOrdered: product.price },
+      ]);
+      expect(customers.every((customer) => StoreCustomerSchema.safeParse(customer).success)).toBe(true);
+      const [latest] = expectOk(await gateway.listOrders(store.id));
+      expect(customers[0]?.lastOrderAt).toBe(latest?.createdAt);
     });
 
     it("rejects a negative price with VALIDATION", async () => {
@@ -273,7 +319,7 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
 
       const page = expectOk(await gateway.getPublishedStore(store.slug));
       expect(page.products.map((item) => item.id)).not.toContain(product.id);
-      expectError(await gateway.createOrder({ slug: store.slug, items: [{ productId: product.id, quantity: 1 }], customer: CUSTOMER }), "VALIDATION");
+      expectError(await gateway.createOrder({ requestId: crypto.randomUUID(), slug: store.slug, items: [{ productId: product.id, quantity: 1 }], customer: CUSTOMER }), "VALIDATION");
       expect(expectOk(await gateway.listOrders(store.id))).toEqual([]);
     });
 
@@ -297,7 +343,7 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
       if (!product) throw new Error("catalogue is empty");
       expectOk(await gateway.updateProductPrice({ storeId: store.id, productId: product.id, price: MONEY_MAX_MINOR }));
       expectOk(await gateway.publishRevision({ storeId: store.id, revisionId: store.draftRevId }));
-      expectError(await gateway.createOrder({ slug: store.slug, items: [{ productId: product.id, quantity: 2 }], customer: CUSTOMER }), "VALIDATION");
+      expectError(await gateway.createOrder({ requestId: crypto.randomUUID(), slug: store.slug, items: [{ productId: product.id, quantity: 2 }], customer: CUSTOMER }), "VALIDATION");
       expect(expectOk(await gateway.listOrders(store.id))).toEqual([]);
       expect(expectOk(await gateway.getMyStore())?.id).toBe(store.id);
     });
@@ -316,6 +362,16 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
       expectOk(await gateway.requestPasswordReset({ email: "nobody@example.test" }));
     });
   });
+}
+
+// A signed-in merchant with a published store and a product to sell.
+async function selling(signedOut: StorefrontGateway) {
+  const gateway = await signedIn(signedOut);
+  const store = expectOk(await gateway.createStore({ name: "Casa Clientes" }));
+  const [product] = expectOk(await gateway.importCatalog(store.id));
+  if (!product) throw new Error("catalogue is empty");
+  expectOk(await gateway.publishRevision({ storeId: store.id, revisionId: store.draftRevId }));
+  return { gateway, store, product };
 }
 
 function expectOk<T>(result: Result<T>): T {
