@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ASSET_MANIFEST } from "@/contract";
+import { FOCAL_POINTS } from "./focal-points";
 import { ASSET_BASE_URL, resolveAsset } from "./resolve-asset";
 
 describe("resolveAsset", () => {
@@ -14,6 +15,7 @@ describe("resolveAsset", () => {
       alt: asset.alt,
       width: asset.width,
       height: asset.height,
+      focalPoint: FOCAL_POINTS[asset.assetId],
     });
   });
 
