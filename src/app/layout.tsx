@@ -18,7 +18,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           href="#main"
           className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:text-fg focus:shadow-float"
         >
-          Skip to content
+          {/* The shared layout does not know the language of the address: both are offered, each with its language. */}
+          <span lang="en">Skip to content</span> · <span lang="es">Ir al contenido</span>
         </a>
         {children}
       </body>

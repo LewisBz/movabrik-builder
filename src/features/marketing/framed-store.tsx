@@ -16,13 +16,13 @@ export function FramedStore({ example, className = "" }: { readonly example: Exa
   );
 }
 
-export function BrowserBar() {
+export function BrowserBar({ label }: { readonly label: string }) {
   return (
     <div aria-hidden="true" className="flex items-center gap-2 border-b border-border bg-surface-sunken px-4 py-1.5">
       <span className="size-2.5 rounded-pill bg-border-strong" />
       <span className="size-2.5 rounded-pill bg-border-strong" />
       <span className="size-2.5 rounded-pill bg-border-strong" />
-      <span className="ml-2 truncate rounded-pill bg-surface px-3 text-xs text-fg-muted">Example store</span>
+      <span className="ml-2 truncate rounded-pill bg-surface px-3 text-xs text-fg-muted">{label}</span>
     </div>
   );
 }

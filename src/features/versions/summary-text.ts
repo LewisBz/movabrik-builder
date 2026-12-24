@@ -20,7 +20,7 @@ const sections = (count: number) => (count === 1 ? "1 sección" : `${count} secc
 export function noteText(note: string, language: Language): string {
   if (language === "en") return note;
   if (note === "Initial draft") return "Primer borrador";
-  return note.replace(/^Generated: /, "Petición: ");
+  return note.replace(/^Generated: /, "Solicitud: ");
 }
 
 export function summaryText(summary: string, language: Language): string {

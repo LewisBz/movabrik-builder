@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { safeNextPath } from "./safe-next";
+import { safeNextPath, signInHref } from "./safe-next";
+
+describe("signInHref", () => {
+  it("opens the sign-in page of the language, with the path to return to", () => {
+    expect(signInHref("/builder")).toBe("/login?next=%2Fbuilder");
+    expect(signInHref("/builder", "es")).toBe("/es/login?next=%2Fbuilder");
+    expect(signInHref("/es/create-store", "es")).toBe("/es/login?next=%2Fes%2Fcreate-store");
+  });
+
+  it("still refuses another site in Spanish", () => {
+    expect(signInHref("//evil.com", "es")).toBe("/es/login?next=%2Fbuilder");
+  });
+});
 
 describe("safeNextPath", () => {
   it.each([undefined, null, ""])("falls back to the builder when next is %j", (raw) => {

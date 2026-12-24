@@ -3,25 +3,30 @@
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Field, Input, Notice } from "@/components/ui";
+import { Button, Input, Notice } from "@/components/ui";
 import { describeError } from "@/config/errors";
 import { ROUTES } from "@/config/routes";
 import type { GatewayError } from "@/contract";
 import { settle } from "@/features/gateway/hooks";
 import { useGateway } from "@/features/gateway/provider";
+import type { Language } from "@/i18n/language";
+import { useCopy, useLanguage } from "@/i18n/language-context";
+import { localPath } from "@/i18n/paths";
+import { saveLanguage } from "@/i18n/preference";
+import { AuthField } from "./auth-field";
+import { AUTH_COPY } from "./copy";
 import { PasswordInput } from "./password-input";
 import { useFocusFirstError } from "./form-focus";
 import { useEarlyInput, WAITING_BUTTON } from "./use-early-input";
 import { useSession } from "./session-provider";
 import { validateSignIn, type FieldErrors, type SignInFields } from "./validation";
 
-// Whatever the failure, the visitor is never told which of the two was wrong.
-const WRONG_CREDENTIALS = "Email or password is not correct.";
-
 export function LoginForm({ next }: { readonly next: string }) {
   const gateway = useGateway();
   const { refresh } = useSession();
   const router = useRouter();
+  const language = useLanguage();
+  const copy = useCopy(AUTH_COPY);
   const [values, setValues] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState<FieldErrors<SignInFields>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -34,7 +39,7 @@ export function LoginForm({ next }: { readonly next: string }) {
   function edit(next: typeof values) {
     setValues(next);
     if (submitted) {
-      const checked = validateSignIn(next);
+      const checked = validateSignIn(next, language);
       setErrors(checked.ok ? {} : checked.errors);
     }
   }
@@ -43,7 +48,7 @@ export function LoginForm({ next }: { readonly next: string }) {
     event.preventDefault();
     if (busy.current) return;
     setSubmitted(true);
-    const checked = validateSignIn(values);
+    const checked = validateSignIn(values, language);
     if (!checked.ok) {
       setErrors(checked.errors);
       focusFirstError();
@@ -57,57 +62,69 @@ export function LoginForm({ next }: { readonly next: string }) {
     busy.current = false;
     setPending(false);
     if (!result.ok) {
-      setFailure(failureCopy(result.error));
+      setFailure(failureCopy(result.error, copy.login.wrong, language));
       return;
     }
+    saveLanguage(language);
     await refresh();
     router.replace(next);
   }
 
   return (
-    <form ref={form} method="post" noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-6" aria-label="Sign in">
+    <form ref={form} method="post" noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-5" aria-label={copy.login.form}>
       {failure ? (
         <Notice tone="danger" title={failure.title}>
           {failure.action}
         </Notice>
       ) : null}
-      <Field label="Email" required error={errors.email}>
-        <Input
-          name="email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          spellCheck={false}
-          value={values.email}
-          onChange={(event) => edit({ ...values, email: event.target.value })}
-        />
-      </Field>
+      <AuthField label={copy.field.email} required error={errors.email}>
+        {({ id, invalid, describedBy }) => (
+          <Input
+            id={id}
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            spellCheck={false}
+            required
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
+            value={values.email}
+            onChange={(event) => edit({ ...values, email: event.target.value })}
+          />
+        )}
+      </AuthField>
       <PasswordInput
-        label="Password"
+        label={copy.field.password}
         autoComplete="current-password"
         value={values.password}
         error={errors.password}
         onChange={(password) => edit({ ...values, password })}
       />
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <Button type="submit" loading={pending} disabled={!ready} className={WAITING_BUTTON}>
-          Sign in
+      <div>
+        <Button type="submit" loading={pending} disabled={!ready} className={`${WAITING_BUTTON} w-full sm:w-auto`}>
+          {copy.login.submit}
         </Button>
-        <Link href={ROUTES.forgotPassword} className="inline-flex min-h-8 items-center text-sm font-medium pointer-coarse:min-h-11 text-fg underline underline-offset-4">
-          Forgot your password?
-        </Link>
       </div>
-      <p className="text-sm text-fg-muted">
-        New here?{" "}
-        <Link href={ROUTES.signup} className="font-medium text-fg underline underline-offset-4">
-          Create an account
+      <div className="flex flex-col items-start gap-1 text-sm text-fg-muted">
+        <Link
+          href={localPath(ROUTES.forgotPassword, language)}
+          className="inline-flex min-h-8 items-center font-medium text-fg underline underline-offset-4 pointer-coarse:min-h-11"
+        >
+          {copy.login.forgot}
         </Link>
-      </p>
+        <p>
+          {copy.login.newHere}{" "}
+          <Link href={localPath(ROUTES.signup, language)} className="font-medium text-fg underline underline-offset-4">
+            {copy.login.create}
+          </Link>
+        </p>
+      </div>
     </form>
   );
 }
 
-function failureCopy(error: GatewayError): { title: string; action?: string } {
-  if (error.code === "UNAUTHENTICATED" || error.code === "VALIDATION") return { title: WRONG_CREDENTIALS };
-  return describeError(error);
+function failureCopy(error: GatewayError, wrong: string, language: Language): { title: string; action?: string } {
+  if (error.code === "UNAUTHENTICATED" || error.code === "VALIDATION") return { title: wrong };
+  return describeError(error, language);
 }

@@ -49,7 +49,9 @@ export default async function StorePage({ params }: StorePageProps) {
       <StoreBridge slug={slug} fingerprint={server?.fingerprint ?? null} serverView={view} />
       {server === null ? (
         <noscript>
-          <p className="px-6 py-16 text-lg text-fg-muted">This store is not available.</p>
+          <p className="px-6 py-16 text-lg text-fg-muted">
+            This store is not available. <span lang="es">Esta tienda no está disponible.</span>
+          </p>
         </noscript>
       ) : null}
     </main>

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PageLanguage } from "@/i18n/language-context";
 import { createMemoryStorage, createMockGateway } from "@/mocks/gateway-mock";
 import { createDemoRuntime } from "./demo-runtime";
 import { LandingDemoButton } from "./landing-demo-button";
@@ -78,5 +79,20 @@ describe("LandingDemoButton", () => {
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try the demo" })).toBeEnabled();
+  });
+
+  it("saves the language of the page before the builder opens, so the dashboard follows it", async () => {
+    const { load } = setup();
+    render(
+      <PageLanguage language="es">
+        <LandingDemoButton loadRuntime={load} />
+      </PageLanguage>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Probar la demo" }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/builder"));
+    expect(window.localStorage.getItem("movabrik.language")).toBe("es");
+    window.localStorage.clear();
   });
 });

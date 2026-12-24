@@ -23,8 +23,8 @@ export const RESULT_COPY = defineCopy({
   },
   es: {
     lastChange: "Último cambio",
-    fallbackTitle: "No se pudo convertir la petición en una tienda",
-    fallbackText: "Se usó una plantilla segura en su lugar. Tu petición sigue en el cuadro.",
+    fallbackTitle: "No se pudo convertir la solicitud en una tienda",
+    fallbackText: "Se usó una plantilla segura en su lugar. Tu solicitud sigue en el cuadro.",
     tryAgain: "Intentar de nuevo",
     featuredTitle: "Algunos productos destacados no están a la venta",
     notInCatalogue: (count) => `${count} ${count === 1 ? "ya no está" : "ya no están"} en tu catálogo.`,

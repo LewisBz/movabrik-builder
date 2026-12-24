@@ -41,7 +41,7 @@ describe("summaryText", () => {
 
 describe("noteText", () => {
   it("translates what the server wrote and keeps what the merchant wrote", () => {
-    expect(noteText("Generated: quiero vender perfumes", "es")).toBe("Petición: quiero vender perfumes");
+    expect(noteText("Generated: quiero vender perfumes", "es")).toBe("Solicitud: quiero vender perfumes");
     expect(noteText("Initial draft", "es")).toBe("Primer borrador");
     expect(noteText("Rebajas de enero", "es")).toBe("Rebajas de enero");
     expect(noteText("Generated: dark perfume shop", "en")).toBe("Generated: dark perfume shop");

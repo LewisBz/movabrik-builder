@@ -39,9 +39,9 @@ export const FAILURE_COPY = defineCopy({
   es: {
     invalidTitle: "La nueva tienda no pasó nuestras revisiones",
     invalidText: "Tu tienda sigue igual. Inténtalo de nuevo o describe lo que vendes con otras palabras.",
-    limitTitle: "Llegaste al límite de peticiones",
-    limitText: (countdown) => `Puedes enviar otra petición en ${countdown}. Tu texto se guarda.`,
-    readyTitle: "Ya puedes enviar otra petición",
+    limitTitle: "Llegaste al límite de solicitudes",
+    limitText: (countdown) => `Puedes enviar otra solicitud en ${countdown}. Tu texto se guarda.`,
+    readyTitle: "Ya puedes enviar otra solicitud",
     readyText: "Ya pasó la espera. Tu texto se guarda.",
     unavailableTitle: "El asistente no está disponible",
     unavailableText: "No pudimos conectar con el asistente. Tu texto se guarda. Inténtalo de nuevo en unos minutos.",

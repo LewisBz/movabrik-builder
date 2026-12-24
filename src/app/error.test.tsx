@@ -24,4 +24,15 @@ describe("ErrorPage", () => {
 
     expect(retry).toHaveBeenCalledTimes(1);
   });
+
+  it("speaks Spanish when the visitor chose it in this browser", () => {
+    window.localStorage.setItem("movabrik.language", "es");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    render(<ErrorPage error={new Error("boom")} retry={vi.fn()} />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Algo salió mal" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Intentar de nuevo" })).toBeInTheDocument();
+    window.localStorage.clear();
+  });
 });

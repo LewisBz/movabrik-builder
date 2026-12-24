@@ -4,10 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
+import { cn } from "@/components/ui/cn";
 import { describeError } from "@/config/errors";
 import { ROUTES } from "@/config/routes";
 import type { GatewayError } from "@/contract";
 import { useEarlyPress } from "@/features/early-press/use-early-press";
+import { useCopy, useLanguage } from "@/i18n/language-context";
+import { saveLanguage } from "@/i18n/preference";
+import { AUTH_COPY } from "./copy";
 import type { DemoRuntime } from "./demo-runtime";
 import { peekSession } from "./peek-session";
 
@@ -16,6 +20,7 @@ const loadBrowserRuntime = () => import("./demo-runtime").then((module) => modul
 interface LandingDemoButtonProps {
   readonly size?: ButtonProps["size"];
   readonly variant?: ButtonProps["variant"];
+  readonly className?: string;
   // A short text beside the button, for visitors without a session.
   readonly note?: string;
   // Replace the on-demand import and the light session read, for tests.
@@ -25,8 +30,18 @@ interface LandingDemoButtonProps {
 
 // The demo button of the public pages. It works from the first paint; an open session, read when the browser is
 // idle, turns it into a link to the builder. The gateway arrives when the visitor points at the button.
-export function LandingDemoButton({ size = "lg", variant = "primary", note, loadRuntime = loadBrowserRuntime, peek = peekSession }: LandingDemoButtonProps) {
+export function LandingDemoButton({
+  size = "lg",
+  variant = "primary",
+  className,
+  note,
+  loadRuntime = loadBrowserRuntime,
+  peek = peekSession,
+}: LandingDemoButtonProps) {
   const router = useRouter();
+  // The language of the page: the dashboard opens in it, because the choice is saved before the builder opens.
+  const language = useLanguage();
+  const copy = useCopy(AUTH_COPY).demo;
   const [signedIn, setSignedIn] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<GatewayError | null>(null);
@@ -72,6 +87,7 @@ export function LandingDemoButton({ size = "lg", variant = "primary", note, load
         const result = await runtime.start();
         if (!result.ok) return fail(result.error);
       }
+      saveLanguage(language);
       router.push(ROUTES.builder);
     } catch {
       fail({ code: "UNKNOWN" });
@@ -88,13 +104,13 @@ export function LandingDemoButton({ size = "lg", variant = "primary", note, load
 
   if (signedIn) {
     return (
-      <ButtonLink href={ROUTES.builder} variant={variant} size={size}>
-        Continue editing
+      <ButtonLink href={ROUTES.builder} variant={variant} size={size} className={cn("w-fit", className)} onClick={() => saveLanguage(language)}>
+        {copy.continue}
       </ButtonLink>
     );
   }
 
-  const copy = error === null ? null : describeError(error);
+  const failure = error === null ? null : describeError(error, language);
 
   return (
     <div className="flex flex-col items-start gap-2">
@@ -103,19 +119,20 @@ export function LandingDemoButton({ size = "lg", variant = "primary", note, load
           {...early}
           variant={variant}
           size={size}
+          className={className}
           loading={pending}
-          loadingLabel="Starting"
+          loadingLabel={copy.starting}
           onPointerEnter={prepare}
           onFocus={prepare}
           onClick={() => void start()}
         >
-          Try the demo
+          {copy.start}
         </Button>
         {note === undefined ? null : <p className="text-sm text-fg-muted">{note}</p>}
       </div>
-      {copy !== null ? (
+      {failure !== null ? (
         <p role="alert" className="text-sm text-danger-text">
-          {copy.title}. {copy.action ?? ""}
+          {failure.title}. {failure.action ?? ""}
         </p>
       ) : null}
     </div>
