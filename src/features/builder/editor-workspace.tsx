@@ -441,8 +441,9 @@ export function EditorWorkspace({
         draftRevId: draft.revisionId,
         publishedRevId: store.publishedRevId,
         productIds: products.map((product) => product.id),
+        language,
       }),
-    [draft.revisions, draft.revisionId, store.publishedRevId, products],
+    [draft.revisions, draft.revisionId, store.publishedRevId, products, language],
   );
   const rowsRef = useRef(rows);
   useEffect(() => {

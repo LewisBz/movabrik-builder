@@ -99,6 +99,22 @@ describe("the sections in Spanish", () => {
   });
 });
 
+describe("the versions in Spanish", () => {
+  it("say what each one changed in Spanish", async () => {
+    const gateway = await demoGateway();
+    render(
+      <PageLanguage language="es">
+        <Providers gateway={gateway}>
+          <Signed />
+        </Providers>
+      </PageLanguage>,
+    );
+    await userEvent.click(await screen.findByRole("tab", { name: "Versiones" }));
+    expect(await screen.findByText(/^Creada · \d+ secciones$/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Hoy" })).toBeInTheDocument();
+  });
+});
+
 describe("the design panel in Spanish", () => {
   it("names its groups and options in Spanish, and keeps the palette names", async () => {
     const gateway = await demoGateway();

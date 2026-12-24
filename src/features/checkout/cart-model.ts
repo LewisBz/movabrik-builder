@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { ID_PATTERN, MAX_ORDER_LINES, QUANTITY_RANGE } from "@/contract";
+import { ID_PATTERN } from "@/config/patterns";
+import { MAX_ORDER_LINES, QUANTITY_RANGE } from "@/contract/limits";
 
 // The cart keeps product ids and quantities only. Prices always come from the store's current products.
 export const CART_VERSION = 1;
@@ -18,15 +18,21 @@ export interface PricedProduct {
 
 export type AddStatus = "added" | "updated" | "limit" | "full";
 
-const LineSchema = z.strictObject({
-  productId: z.string().regex(ID_PATTERN),
-  quantity: z.number().int().min(QUANTITY_RANGE.min).max(QUANTITY_RANGE.max),
-});
+// Checked by hand: a visitor's phone should not load a validation library to read a list of two fields.
+function hasOnly<K extends string>(value: unknown, keys: readonly K[]): value is Record<K, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const found = Object.keys(value);
+  return found.length === keys.length && keys.every((key) => found.includes(key));
+}
 
-const StoredSchema = z.strictObject({
-  version: z.literal(CART_VERSION),
-  lines: z.array(z.unknown()),
-});
+function readLine(value: unknown): CartLine | null {
+  if (!hasOnly(value, ["productId", "quantity"])) return null;
+  const { productId, quantity } = value;
+  if (typeof productId !== "string" || !ID_PATTERN.test(productId)) return null;
+  if (typeof quantity !== "number" || !Number.isInteger(quantity)) return null;
+  if (quantity < QUANTITY_RANGE.min || quantity > QUANTITY_RANGE.max) return null;
+  return { productId, quantity };
+}
 
 // Reads what storage holds. Anything unreadable is dropped line by line, so one bad line never empties a good cart.
 export function parseStoredCart(text: string | null): CartLine[] {
@@ -37,16 +43,15 @@ export function parseStoredCart(text: string | null): CartLine[] {
   } catch {
     return [];
   }
-  const stored = StoredSchema.safeParse(raw);
-  if (!stored.success) return [];
+  if (!hasOnly(raw, ["version", "lines"]) || raw.version !== CART_VERSION || !Array.isArray(raw.lines)) return [];
 
   const lines: CartLine[] = [];
   const seen = new Set<string>();
-  for (const candidate of stored.data.lines) {
-    const parsed = LineSchema.safeParse(candidate);
-    if (!parsed.success || seen.has(parsed.data.productId)) continue;
-    seen.add(parsed.data.productId);
-    lines.push(parsed.data);
+  for (const candidate of raw.lines) {
+    const line = readLine(candidate);
+    if (line === null || seen.has(line.productId)) continue;
+    seen.add(line.productId);
+    lines.push(line);
     if (lines.length === MAX_ORDER_LINES) break;
   }
   return lines;

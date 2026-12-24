@@ -1,4 +1,4 @@
-import { E164_DIGITS_PATTERN } from "@/contract";
+import { E164_DIGITS_PATTERN } from "@/config/patterns";
 import type { Language } from "@/i18n/language";
 import { PHONE_COPY } from "./copy";
 

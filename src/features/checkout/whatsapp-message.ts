@@ -1,4 +1,5 @@
-import { E164_DIGITS_PATTERN, formatMoney, type Currency, type Language } from "@/contract";
+import { E164_DIGITS_PATTERN } from "@/config/patterns";
+import { formatMoney, type Currency, type Language } from "@/contract";
 
 // WhatsApp messages stay short enough to send and read on a phone. Longer carts are cut, and the cut is said.
 export const MESSAGE_MAX_LENGTH = 1000;
