@@ -49,7 +49,7 @@ export function Button({
     >
       {loading ? (
         <span className="absolute inset-0 flex items-center justify-center gap-2">
-          <Spinner label={loadingLabel === undefined ? "Loading" : ""} />
+          <Spinner {...(loadingLabel === undefined ? {} : { label: "" })} />
           {loadingLabel}
         </span>
       ) : null}

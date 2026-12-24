@@ -121,7 +121,7 @@ describe("groupRowsByDay", () => {
       publishedRevId: null,
       productIds: [],
     });
-    const groups = groupRowsByDay(rows, NOW, "en-US");
+    const groups = groupRowsByDay(rows, NOW, "en");
     expect(groups.map((group) => group.label)).toEqual(["Today", "Yesterday", expect.stringContaining("2026")]);
     expect(groups.map((group) => group.rows.map((row) => row.id))).toEqual([["today"], ["yesterday"], ["older"]]);
   });

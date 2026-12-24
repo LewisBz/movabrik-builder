@@ -1,7 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useCopy } from "@/i18n/language-context";
 import { Button } from "./button";
+import { UI_COPY } from "./copy";
 import { Dialog } from "./dialog";
 
 export type ConfirmDialogProps = {
@@ -21,12 +23,13 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
-  cancelLabel = "Cancel",
+  cancelLabel,
   tone = "default",
   loading = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const copy = useCopy(UI_COPY);
   return (
     <Dialog
       open={open}
@@ -36,7 +39,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="secondary" data-autofocus onClick={onCancel}>
-            {cancelLabel}
+            {cancelLabel ?? copy.cancel}
           </Button>
           <Button variant={tone === "danger" ? "danger" : "primary"} loading={loading} onClick={onConfirm}>
             {confirmLabel}

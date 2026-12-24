@@ -8,10 +8,14 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { DEFAULT_LANGUAGE } from "@/i18n/language";
+import { readLanguage, subscribeToLanguage } from "@/i18n/preference";
 import { Button } from "./button";
 import { cn } from "./cn";
+import { UI_COPY } from "./copy";
 import { IconButton } from "./icon-button";
 import { AlertIcon, CheckIcon, CloseIcon } from "./icons";
 
@@ -66,6 +70,7 @@ function withToast(current: readonly ToastRecord[], next: ToastRecord): ToastRec
 export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
   const nextId = useRef(0);
+  const copy = useToastCopy();
 
   const dismiss = useCallback((id: number) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
@@ -85,7 +90,7 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
       {children}
       <div
         role="region"
-        aria-label="Notifications"
+        aria-label={copy.notifications}
         aria-live="polite"
         className="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+var(--toast-offset,0px))] z-50 flex flex-col items-end gap-3 sm:inset-x-auto sm:right-6 sm:bottom-[calc(1.5rem+var(--toast-offset,0px))] sm:w-full sm:max-w-sm"
       >
@@ -97,6 +102,11 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
+// The messages sit above the page and its language, so they follow the choice kept in the browser.
+function useToastCopy() {
+  return UI_COPY[useSyncExternalStore(subscribeToLanguage, readLanguage, () => DEFAULT_LANGUAGE)];
+}
+
 export function useToast(): ToastContextValue {
   const context = useContext(ToastContext);
   if (!context) throw new Error("useToast must be used inside ToastProvider");
@@ -104,6 +114,7 @@ export function useToast(): ToastContextValue {
 }
 
 function ToastView({ toast, onDismiss }: Readonly<{ toast: ToastRecord; onDismiss: (id: number) => void }>) {
+  const copy = useToastCopy();
   const duration = toast.duration ?? defaultDuration[toast.tone];
   const [paused, setPaused] = useState(false);
   const remaining = useRef(duration ?? 0);
@@ -153,7 +164,7 @@ function ToastView({ toast, onDismiss }: Readonly<{ toast: ToastRecord; onDismis
       {/* As tall as one title line, so the larger button stays centred on it, touch size included. */}
       <div className="-mr-1 flex h-6 items-center">
         <IconButton
-          label="Dismiss notification"
+          label={copy.dismissNotification}
           icon={<CloseIcon className="size-4" />}
           variant="ghost"
           size="sm"

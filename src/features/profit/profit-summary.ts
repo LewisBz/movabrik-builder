@@ -1,5 +1,6 @@
 import { MINOR_UNIT_DIGITS, marginRatio, profit, type Currency, type Product, type StoreSnapshot } from "@/contract";
 import { readStoredSnapshot } from "@/features/blocks/stored-snapshot";
+import { LOCALES, type Language } from "@/i18n/language";
 
 // The one profit calculation of the app. Screens reach it through this module, never by copying the arithmetic.
 
@@ -53,16 +54,17 @@ export function profitSummary(products: readonly Pick<Product, "id" | "title" | 
 // A price far below its cost gives a margin of millions of percent, which says nothing and fits nowhere.
 const LOWEST_SHOWN_RATIO = -9.99;
 
-export function formatPercent(ratio: number): string {
-  if (ratio < LOWEST_SHOWN_RATIO) return "below -999%";
-  return `${(ratio * 100).toFixed(1)}%`;
+export function formatPercent(ratio: number, language: Language = "en"): string {
+  if (ratio < LOWEST_SHOWN_RATIO) return language === "es" ? "menos de -999%" : "below -999%";
+  const digits = (ratio * 100).toFixed(1);
+  return `${language === "es" ? digits.replace(".", ",") : digits}%`;
 }
 
 // Amounts in minor units with grouping and the currency's own digits, without the currency sign: the caption
 // names the currency once. Two-digit currencies keep their cents, so 1234.5 never shows as 1,235.
-export function formatMinor(minorUnits: number, currency: Currency): string {
+export function formatMinor(minorUnits: number, currency: Currency, language: Language = "en"): string {
   const digits = MINOR_UNIT_DIGITS[currency];
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat(LOCALES[language], {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(minorUnits / 10 ** digits);

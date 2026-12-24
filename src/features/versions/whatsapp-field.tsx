@@ -1,6 +1,8 @@
 "use client";
 
 import { Input, Select } from "@/components/ui";
+import { useCopy } from "@/i18n/language-context";
+import { PHONE_COPY } from "@/features/phone/copy";
 import { WHATSAPP_COUNTRIES, type WhatsappCountryCode } from "@/features/phone/whatsapp";
 
 // The country code and the national number, as one control. The number is validated by the caller.
@@ -22,6 +24,7 @@ export function WhatsappField({
   readonly onNumberChange: (value: string) => void;
 }) {
   const selected = WHATSAPP_COUNTRIES.find((item) => item.code === country) ?? WHATSAPP_COUNTRIES[0];
+  const names = useCopy(PHONE_COPY).countries;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   return (
@@ -40,7 +43,7 @@ export function WhatsappField({
         >
           {WHATSAPP_COUNTRIES.map((item) => (
             <option key={item.code} value={item.code}>
-              {item.dial === null ? "Other (full number)" : `${item.name} (+${item.dial})`}
+              {item.dial === null ? "Other (full number)" : `${names[item.code]} (+${item.dial})`}
             </option>
           ))}
         </Select>

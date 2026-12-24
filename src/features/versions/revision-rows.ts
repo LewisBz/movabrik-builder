@@ -1,4 +1,7 @@
 import type { StoreRevision, StoreSnapshot } from "@/contract";
+import { LOCALES, type Language } from "@/i18n/language";
+import { ROW_COPY } from "./row-copy";
+import { summaryText } from "./summary-text";
 import { featuredProblems, readStoredSnapshot } from "@/features/blocks/stored-snapshot";
 
 export interface VersionRow {
@@ -20,10 +23,11 @@ export interface VersionRowsInput {
   readonly draftRevId: string;
   readonly publishedRevId: string | null;
   readonly productIds: readonly string[];
+  readonly language?: Language;
 }
 
 // Newest first. Each version says whether it is the draft and whether it is published, and whether it can be shown.
-export function buildVersionRows({ revisions, draftRevId, publishedRevId, productIds }: VersionRowsInput): VersionRow[] {
+export function buildVersionRows({ revisions, draftRevId, publishedRevId, productIds, language = "en" }: VersionRowsInput): VersionRow[] {
   return revisions
     .map((revision, index) => ({ revision, index, time: Date.parse(revision.createdAt) }))
     .sort((a, b) => (b.time - a.time) || (a.index - b.index))
@@ -31,7 +35,7 @@ export function buildVersionRows({ revisions, draftRevId, publishedRevId, produc
       const snapshot = readStoredSnapshot(revision.snapshot);
       return {
         id: revision.id,
-        summary: revision.diffSummary,
+        summary: summaryText(revision.diffSummary, language),
         message: revision.message,
         authorType: revision.authorType,
         createdAt: revision.createdAt,
@@ -39,22 +43,23 @@ export function buildVersionRows({ revisions, draftRevId, publishedRevId, produc
         isDraft: revision.id === draftRevId,
         isPublished: revision.id === publishedRevId,
         snapshot,
-        problem: problemOf(revision.snapshot, snapshot, productIds),
+        problem: problemOf(revision.snapshot, snapshot, productIds, language),
       };
     });
 }
 
-function problemOf(stored: StoreSnapshot, readable: StoreSnapshot | null, productIds: readonly string[]): string | null {
+function problemOf(stored: StoreSnapshot, readable: StoreSnapshot | null, productIds: readonly string[], language: Language): string | null {
+  const copy = ROW_COPY[language];
   if (readable === null) {
-    return "This version does not match the current store format. You can see it in the list, but not preview or restore it.";
+    return copy.unreadable;
   }
   if (readable.sections.length < stored.sections.length) {
-    return "Part of this version does not match the current store format. Those sections are left out.";
+    return copy.partly;
   }
   // The history only asks whether a product exists, so every known one counts as priced.
   const known = productIds.map((id) => ({ id, price: 1 }));
   if (featuredProblems(readable, known).missing > 0) {
-    return "Features a product that is no longer in your catalogue. Visitors will not see it.";
+    return copy.missingProduct;
   }
   return null;
 }
@@ -66,7 +71,8 @@ export interface DayGroup {
 }
 
 // Rows arrive newest first, so each group is contiguous. Today and Yesterday read better than a date.
-export function groupRowsByDay(rows: readonly VersionRow[], now: Date, locale = "en-US"): DayGroup[] {
+export function groupRowsByDay(rows: readonly VersionRow[], now: Date, language: Language = "en"): DayGroup[] {
+  const copy = ROW_COPY[language];
   const today = startOfDay(now);
   const yesterday = today - 86_400_000;
   const groups: { key: string; label: string; rows: VersionRow[] }[] = [];
@@ -80,10 +86,10 @@ export function groupRowsByDay(rows: readonly VersionRow[], now: Date, locale = 
     }
     const label =
       day === today
-        ? "Today"
+        ? copy.today
         : day === yesterday
-          ? "Yesterday"
-          : new Date(day).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" });
+          ? copy.yesterday
+          : new Date(day).toLocaleDateString(LOCALES[language], { year: "numeric", month: "short", day: "numeric" });
     groups.push({ key, label, rows: [row] });
   }
   return groups;
