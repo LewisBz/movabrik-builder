@@ -13,7 +13,7 @@ import {
 } from "@/contract";
 import { SUPPLIER_CATALOG, suggestPrice, type SupplierItem } from "@/contract/supplier-catalog";
 
-export const MOCK_STORAGE_KEY = "storefront-builder.mock-state";
+export { MOCK_STORAGE_KEY } from "./storage-key";
 export const MOCK_STATE_VERSION = 3;
 
 // Fixture passwords only unlock the simulated adapter. They are not credentials.

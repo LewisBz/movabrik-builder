@@ -3,7 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { ErrorState } from "@/components/ui";
 import { useGatewayQuery } from "@/features/gateway/hooks";
-import { MOCK_STORAGE_KEY } from "@/mocks/fixtures";
+import { MOCK_STORAGE_KEY } from "@/mocks/storage-key";
 import { LiveStore } from "./live-store";
 import { verifyPublished, type VerifiedStore } from "./published";
 import { StoreSkeleton, StoreUnavailable } from "./store-view";

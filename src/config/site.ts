@@ -1,4 +1,5 @@
-// Public origin of the site, used for absolute URLs in metadata. Set SITE_URL in deployment.
+// Public origin of the site, used for absolute URLs in metadata and emails. Amplify gives its own address to
+// production only, so preview needs SITE_URL.
 export const DEFAULT_SITE_URL = "http://localhost:3000";
 
 export function resolveSiteUrl(raw: string | undefined): string {
@@ -13,5 +14,5 @@ export function resolveSiteUrl(raw: string | undefined): string {
 }
 
 export function siteUrl(): string {
-  return resolveSiteUrl(process.env.SITE_URL);
+  return resolveSiteUrl(process.env.SITE_URL || process.env.AMPLIFY_APP_URL);
 }
