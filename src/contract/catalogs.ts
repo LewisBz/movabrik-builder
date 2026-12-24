@@ -35,22 +35,22 @@ export interface AssetEntry {
 }
 
 export const ASSET_MANIFEST = [
-  { assetId: "perfume-dark-01", alt: "Dark glass perfume bottle on black stone", width: 1600, height: 900, niches: ["perfume"] },
-  { assetId: "perfume-light-01", alt: "Perfume bottles on white marble", width: 1600, height: 900, niches: ["perfume"] },
-  { assetId: "perfume-gold-02", alt: "Gold-capped perfume bottle beside a flower", width: 1200, height: 1200, niches: ["perfume"] },
-  { assetId: "perfume-flatlay-03", alt: "Flat lay of perfume bottles and dried petals", width: 1600, height: 1000, niches: ["perfume"] },
-  { assetId: "fashion-linen-01", alt: "Folded linen shirts in neutral tones", width: 1600, height: 900, niches: ["fashion"] },
-  { assetId: "fashion-denim-02", alt: "Denim jacket hanging on a wooden hanger", width: 1200, height: 1200, niches: ["fashion"] },
-  { assetId: "fashion-street-03", alt: "Model in a long coat on a city street", width: 1600, height: 1000, niches: ["fashion"] },
-  { assetId: "fashion-leather-04", alt: "Leather handbag on a cream background", width: 1200, height: 1200, niches: ["fashion"] },
-  { assetId: "home-living-01", alt: "Sofa and cushions in a bright living room", width: 1600, height: 900, niches: ["home"] },
-  { assetId: "home-kitchen-02", alt: "Ceramic dishes on an open wooden shelf", width: 1200, height: 1200, niches: ["home"] },
-  { assetId: "home-lamp-03", alt: "Brass floor lamp beside a reading chair", width: 1200, height: 1600, niches: ["home"] },
-  { assetId: "tech-desk-01", alt: "Laptop and headphones on a clean desk", width: 1600, height: 900, niches: ["tech"] },
-  { assetId: "tech-phone-02", alt: "Smartphone on a soft gradient background", width: 1200, height: 1200, niches: ["tech"] },
-  { assetId: "tech-circuit-03", alt: "Close view of a printed circuit board", width: 1600, height: 900, niches: ["tech"] },
-  { assetId: "tech-speaker-04", alt: "Minimal wireless speaker on a shelf", width: 1200, height: 1200, niches: ["tech"] },
-  { assetId: "neutral-texture-01", alt: "Plain neutral paper texture", width: 1600, height: 1000, niches: ["neutral"] },
+  { assetId: "perfume-dark-01", alt: "Dark glass perfume bottle on black stone", width: 1280, height: 720, niches: ["perfume"] },
+  { assetId: "perfume-light-01", alt: "Illustration of two pale perfume bottles on a marble ledge", width: 1600, height: 900, niches: ["perfume"] },
+  { assetId: "perfume-gold-02", alt: "Gold-capped perfume bottle beside a red rose", width: 1024, height: 1024, niches: ["perfume"] },
+  { assetId: "perfume-flatlay-03", alt: "Illustration of small perfume bottles and petals seen from above", width: 1600, height: 900, niches: ["perfume"] },
+  { assetId: "fashion-linen-01", alt: "Illustration of two folded linen shirts in white and sand", width: 1600, height: 900, niches: ["fashion"] },
+  { assetId: "fashion-denim-02", alt: "Denim jacket hanging on a wooden hanger", width: 1024, height: 1024, niches: ["fashion"] },
+  { assetId: "fashion-street-03", alt: "Illustration of a person in a long camel coat on a pavement", width: 1600, height: 900, niches: ["fashion"] },
+  { assetId: "fashion-leather-04", alt: "Illustration of a tan leather handbag on a cream background", width: 1200, height: 1200, niches: ["fashion"] },
+  { assetId: "home-living-01", alt: "Illustration of a green sofa with three cushions by a window", width: 1600, height: 900, niches: ["home"] },
+  { assetId: "home-kitchen-02", alt: "Illustration of stacked ceramic plates and bowls on a wooden table", width: 1200, height: 1200, niches: ["home"] },
+  { assetId: "home-lamp-03", alt: "Illustration of a brass floor lamp beside a reading chair", width: 1200, height: 1200, niches: ["home"] },
+  { assetId: "tech-desk-01", alt: "Illustration of wireless headphones and a mug on a desk", width: 1600, height: 900, niches: ["tech"] },
+  { assetId: "tech-phone-02", alt: "Illustration of a smartphone shown from the front and the back", width: 1200, height: 1200, niches: ["tech"] },
+  { assetId: "tech-circuit-03", alt: "Illustration of a printed circuit board with chips and copper contacts", width: 1600, height: 900, niches: ["tech"] },
+  { assetId: "tech-speaker-04", alt: "Illustration of a fabric-covered wireless speaker on a shelf", width: 1200, height: 1200, niches: ["tech"] },
+  { assetId: "neutral-texture-01", alt: "Illustration of plain kraft cardboard boxes against a light wall", width: 1600, height: 900, niches: ["neutral"] },
 ] as const satisfies readonly AssetEntry[];
 
 export const ASSET_IDS = ASSET_MANIFEST.map((asset) => asset.assetId) as [
