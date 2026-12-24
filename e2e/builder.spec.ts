@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const PERFUME = "quiero vender perfumes elegantes, estilo oscuro";
 const HOME = "tienda de hogar con lámparas y platos de cerámica, estilo claro";

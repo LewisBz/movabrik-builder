@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 // The preview, the badges, the status and the stored state have to tell the same story at every moment.
 

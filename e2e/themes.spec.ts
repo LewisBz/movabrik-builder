@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { ASSET_MANIFEST } from "../src/contract/catalogs";
 
 test.describe("store themes sample page", () => {

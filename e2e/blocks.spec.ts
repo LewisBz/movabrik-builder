@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const PALETTES = ["ivory-ink", "midnight-gold", "ember-red"] as const;
 const ALIGNMENTS = ["left", "center"] as const;
@@ -20,7 +20,7 @@ test.describe("store blocks sample", () => {
     }
   }
 
-  test("the menu opens, moves with the keyboard, and closes on a choice", async ({ page }) => {
+  test("the menu opens, moves with the keyboard, and closes on a choice", async ({ page, browserName }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto("/dev/blocks");
 
@@ -30,7 +30,10 @@ test.describe("store blocks sample", () => {
 
     const details = page.locator("details", { has: summary });
     await expect(details).toHaveAttribute("open", "");
-    await page.keyboard.press("Tab");
+    // Reaching links with Tab is a setting in Safari, off by default, and no key combination turns it on in every
+    // WebKit build. There the link is focused directly, which still proves that it takes focus and Enter follows it.
+    if (browserName === "webkit") await page.getByRole("link", { name: "Products" }).first().focus();
+    else await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Products" }).first()).toBeFocused();
 
     await page.keyboard.press("Enter");
@@ -122,6 +125,53 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(page.locator("[data-block='ProductGrid']")).toHaveCount(0);
         await expect(page.getByText("The Product grid block could not be shown.")).toHaveCount(mode === "preview" ? 1 : 0);
         await expect(page.locator("[data-store-renderer] a[href='#products']")).toHaveCount(0);
+      });
+
+      // The element sits inside the product grid, so the block function itself does not throw.
+      for (const nested of ["server-client", "server-only"]) {
+        test(`an element inside a block that fails on the server takes only its block: ${nested}, ${mode}`, async ({ page }) => {
+          const errors: string[] = [];
+          page.on("pageerror", (error) => errors.push(error.message));
+          page.on("console", (message) => {
+            if (message.type() === "error") errors.push(message.text());
+          });
+
+          const response = await page.goto(`/dev/blocks?case=${nested}&mode=${mode}`);
+
+          expect(response?.status()).toBe(200);
+          for (const block of ["Navbar", "HeroBanner", "TrustBadges", "Footer"]) {
+            await expect(page.locator(`[data-block='${block}']`)).toBeVisible();
+          }
+          await expect(page.locator("[data-block='ProductGrid']")).toHaveCount(0);
+          await expect(page.getByText("The Product grid block could not be shown.")).toHaveCount(mode === "preview" ? 1 : 0);
+          // No link of a live store may lead nowhere, whether the block was dropped before or after links were built.
+          if (mode === "live") {
+            const dead = await page
+              .locator("[data-store-renderer] a[href^='#']")
+              .evaluateAll((links) => links.filter((link) => !document.getElementById(link.getAttribute("href")?.slice(1) ?? "")).length);
+            expect(dead).toBe(0);
+          }
+          expect(errors).toEqual([]);
+        });
+      }
+    }
+  });
+}
+
+// A published store is cached, and there an error on the server must not turn the page into a 500.
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(`cached store pages, ${javaScriptEnabled ? "with" : "without"} JavaScript`, () => {
+    test.use({ javaScriptEnabled, hydrationWait: javaScriptEnabled });
+
+    for (const nested of ["server-client", "server-only"]) {
+      test(`answers 200 with every other block: ${nested}`, async ({ page }) => {
+        const response = await page.goto(`/dev/cached-blocks/${nested}`);
+
+        expect(response?.status()).toBe(200);
+        for (const block of ["Navbar", "HeroBanner", "TrustBadges", "Footer"]) {
+          await expect(page.locator(`[data-block='${block}']`)).toBeVisible();
+        }
+        await expect(page.locator("[data-block='ProductGrid']")).toHaveCount(0);
       });
     }
   });

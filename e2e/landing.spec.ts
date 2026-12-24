@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 function trackErrors(page: import("@playwright/test").Page): string[] {
   const errors: string[] = [];
@@ -31,6 +31,32 @@ test("the demo button cannot start a second store and continues an open demo", a
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Continue editing" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Try the demo" })).toHaveCount(0);
+});
+
+// Reading whether a session is open must not bring the validation code with it.
+test("an idle landing downloads no validation code, with and without an open demo", async ({ page }) => {
+  const scripts: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (response.url().endsWith(".js")) scripts.push(response.text().catch(() => ""));
+  });
+  const validationScripts = async () => (await Promise.all(scripts)).filter((body) => body.includes("invalid_type")).length;
+
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  expect(await validationScripts()).toBe(0);
+
+  await page.getByRole("main").getByRole("button", { name: "Try the demo" }).click();
+  await expect(page).toHaveURL("/builder");
+  // The builder does use it, which proves the check above can see it.
+  expect(await validationScripts()).toBeGreaterThan(0);
+
+  // The link to the builder is prefetched, code included. Without the prefetch only the session read is left.
+  await page.route(/[?&]_rsc=/, (route) => route.abort());
+  scripts.length = 0;
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Continue editing" }).first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(await validationScripts()).toBe(0);
 });
 
 test("the whole landing can be used with the keyboard, and focus never enters the example preview", async ({ page }) => {

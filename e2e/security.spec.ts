@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 for (const path of ["/", "/login", "/builder", "/s/casa-esencia", "/this-page-does-not-exist"]) {
   test(`${path} tells the browser how to protect the page`, async ({ request }) => {

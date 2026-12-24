@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 const builderHeading = (page: Page) => page.getByRole("heading", { level: 1, name: "Builder" });
 const demoButton = (page: Page) => page.getByRole("main").getByRole("button", { name: "Try the demo" });

@@ -1,9 +1,26 @@
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/test";
 
 const port = 3100;
 const baseURL = `http://localhost:${port}`;
 
-export default defineConfig({
+// Chromium only by default and in CI. Set PLAYWRIGHT_BROWSERS=chromium,firefox,webkit to run the others too.
+const BROWSERS = {
+  chromium: { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+  firefox: { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+  webkit: { name: "webkit", use: { ...devices["Desktop Safari"] } },
+} as const;
+
+type BrowserName = keyof typeof BROWSERS;
+
+function selectedBrowsers(value: string | undefined): BrowserName[] {
+  if (!value) return ["chromium"];
+  const names = value.split(",").map((name) => name.trim());
+  const unknown = names.filter((name) => !(name in BROWSERS));
+  if (unknown.length > 0) throw new Error(`Unknown browser in PLAYWRIGHT_BROWSERS: ${unknown.join(", ")}`);
+  return names as BrowserName[];
+}
+
+const config: PlaywrightTestConfig = {
   testDir: "./e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -13,12 +30,7 @@ export default defineConfig({
     baseURL,
     trace: "on-first-retry",
   },
-  projects: [
-    {
-      name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
-    },
-  ],
+  projects: selectedBrowsers(process.env.PLAYWRIGHT_BROWSERS).map((browser) => BROWSERS[browser]),
   webServer: {
     command: `npm run build && npm run start -- --port ${port}`,
     url: baseURL,
@@ -26,4 +38,6 @@ export default defineConfig({
     timeout: 240_000,
     env: { SHOW_UI_SAMPLES: "1" },
   },
-});
+};
+
+export default defineConfig(config);

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test.describe("UI sample page", () => {
   test("has no serious or critical accessibility violations", async ({ page }) => {

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "./fixtures";
 
 const demoButton = (page: Page) => page.getByRole("main").getByRole("button", { name: "Try the demo" });
 const preview = (page: Page) => page.getByRole("region", { name: /Store preview/ });
@@ -48,6 +48,7 @@ async function editHeadline(page: Page, text: string) {
 // The browser buttons, without waiting for a page to load: a held move never loads one.
 const back = (page: Page) => page.evaluate(() => window.history.back());
 const forward = (page: Page) => page.evaluate(() => window.history.forward());
+const holdsBack = (page: Page) => page.evaluate(() => "navigation" in window && !navigator.vendor.startsWith("Apple"));
 
 async function save(page: Page) {
   await saveButton(page).click();
@@ -380,19 +381,26 @@ test.describe("on a phone", () => {
 });
 
 test.describe("unsaved work", () => {
-  test("Back asks first; Stay keeps the edits and Leave keeps them for later", async ({ page }) => {
+  // Where Back cannot be held safely (no Navigation API, or WebKit, whose history gets out of step after a held move)
+  // it leaves at once, and the unsaved edits are offered back as soon as the editor is opened again.
+  test("Back asks first where the browser allows it; the edits are kept either way", async ({ page }) => {
     await openEditor(page);
     await editHeadline(page, "Kept through Back");
+    const canHoldBack = await holdsBack(page);
 
     await back(page);
-    await expect(leaveDialog(page)).toBeVisible();
-    await leaveDialog(page).getByRole("button", { name: "Stay" }).click();
-    await expect(page).toHaveURL("/builder");
-    await expect(hero(page)).toHaveText("Kept through Back");
+    if (canHoldBack) {
+      await expect(leaveDialog(page)).toBeVisible();
+      await leaveDialog(page).getByRole("button", { name: "Stay" }).click();
+      await expect(page).toHaveURL("/builder");
+      await expect(hero(page)).toHaveText("Kept through Back");
 
-    await back(page);
-    await leaveDialog(page).getByRole("button", { name: "Leave" }).click();
-    await expect(page).toHaveURL("/");
+      await back(page);
+      await leaveDialog(page).getByRole("button", { name: "Leave" }).click();
+      await expect(page).toHaveURL("/");
+    } else {
+      await expect(page).toHaveURL("/");
+    }
 
     await forward(page);
     await recoveryDialog(page).getByRole("button", { name: "Recover changes" }).click();
@@ -408,9 +416,17 @@ test.describe("unsaved work", () => {
     await tab(page, "Sections").click();
     await editHeadline(page, "Kept through Forward");
 
+    const canHoldForward = await holdsBack(page);
+    // Forward needs somewhere to go: the editor was reached by Back, so the products page is still ahead.
     await forward(page);
-    await expect(leaveDialog(page)).toBeVisible();
-    await leaveDialog(page).getByRole("button", { name: "Stay" }).click();
+    if (canHoldForward) {
+      await expect(leaveDialog(page)).toBeVisible();
+      await leaveDialog(page).getByRole("button", { name: "Stay" }).click();
+    } else {
+      await expect(page).toHaveURL("/products");
+      await back(page);
+      await recoveryDialog(page).getByRole("button", { name: "Recover changes" }).click();
+    }
     await expect(page).toHaveURL("/builder");
     await expect(hero(page)).toHaveText("Kept through Forward");
   });
