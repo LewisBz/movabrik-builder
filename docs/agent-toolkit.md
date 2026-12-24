@@ -48,3 +48,4 @@ Add a row, with a screenshot or commit, each time the skill guides a build step.
 | Date | Step | Evidence |
 |---|---|---|
 | 2026-12-23 | Mapped the planned architecture to Gen 3 building blocks | `docs/architecture.md` |
+| 2026-12-24 | Designed the data model, permissions, AI flow and free plan limits from the skill's backend, integration and runtime references | `docs/superpowers/specs/2026-12-24-store-builder-design.md` |
