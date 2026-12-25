@@ -1,12 +1,13 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/components/ui";
 import type { CompositionProps, Layer } from "@/contract";
 import { GatewayProvider } from "@/features/gateway/provider";
 import { CurrentStoreProvider, useCurrentStore } from "@/features/shell/current-store";
 import { createMemoryStorage, createMockGateway } from "@/mocks/gateway-mock";
 import { BuilderWorkspace } from "../builder-screen";
+import { layerEditor } from "./late-layer-editor";
 
 // next/font/google only runs inside a Next build, so the loaders are replaced with a stub in unit tests.
 vi.mock("next/font/google", () => {
@@ -30,6 +31,12 @@ function Signed() {
   const { store } = useCurrentStore();
   return store === null ? null : <BuilderWorkspace store={store} />;
 }
+
+// The editor of the layers is downloaded late. The first test should not pay for it with its own time.
+beforeAll(async () => {
+  layerEditor.ask();
+  await vi.waitFor(() => expect(layerEditor.read().code).not.toBeNull(), { timeout: 20_000 });
+}, 30_000);
 
 // The demo store with its banner turned into layers. `saved` reads the layers of the last saved version.
 async function openLayers() {

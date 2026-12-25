@@ -3,7 +3,7 @@ import { expect, test, type Page } from "./fixtures";
 async function openSections(page: Page, narrow = false) {
   await page.goto("/");
   await page.getByRole("main").getByRole("button", { name: "Try the demo" }).first().click();
-  await expect(page.getByLabel("Describe your store")).toBeVisible();
+  await expect(page.getByLabel(/^Describe (your store|the change you want)$/)).toBeVisible();
   if (narrow) await page.getByRole("button", { name: "Sections", exact: true }).click();
   else await page.getByRole("tab", { name: "Sections" }).click();
 }

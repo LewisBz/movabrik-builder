@@ -16,7 +16,7 @@ Describe what you want to sell and get a complete online store. The AI never wri
 
 ## Status
 
-The landing page, sign-up, demo, builder, versions, publishing, public stores and cash-on-delivery orders work, in English and Spanish, on any screen from 320 px. Each business has its data apart from the others, in one database. There is a [preview](https://preview-3mbt--movabrik-builder.amplify.app) and no production yet, and prompts are answered by a keyword generator until Amazon Bedrock is connected.
+The landing page, sign-up, demo, builder, versions, publishing, public stores and cash-on-delivery orders work, in English and Spanish, on any screen from 320 px. Each business has its data apart from the others, in one database. There is no production yet, only a [preview](https://preview-3mbt--movabrik-builder.amplify.app), where the assistant uses Amazon Bedrock. Without Bedrock, as on a computer, it understands a few requests by their words.
 
 ## Run locally
 
@@ -38,7 +38,7 @@ With Docker and the AWS CLI, `aws amplifygen3 local run` starts the app with its
 
 ## Stack
 
-Next.js (App Router, TypeScript), Tailwind CSS and Zod on AWS Amplify Gen 3 with its PostgreSQL backend. Amazon Bedrock for prompt-to-JSON is planned.
+Next.js (App Router, TypeScript), Tailwind CSS and Zod on AWS Amplify Gen 3 with its PostgreSQL backend. Amazon Bedrock turns what the owner asks for into changes of a closed list.
 
 ## Agent tooling
 

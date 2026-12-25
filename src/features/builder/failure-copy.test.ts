@@ -46,6 +46,8 @@ describe("countdown helpers", () => {
     expect(formatCountdown(9)).toBe("0:09");
     expect(formatCountdown(3599)).toBe("59:59");
     expect(formatCountdown(60.2)).toBe("1:01");
+    expect(formatCountdown(3600)).toBe("1:00:00");
+    expect(formatCountdown(23 * 3600 + 4 * 60 + 9)).toBe("23:04:09");
   });
 
   it("counts whole seconds up to a retry time and never goes below zero", () => {

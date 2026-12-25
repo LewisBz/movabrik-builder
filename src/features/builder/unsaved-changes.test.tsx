@@ -55,8 +55,8 @@ async function renderDirtyEditor() {
     </GatewayProvider>,
   );
   await screen.findByText("Unsaved changes");
-  await userEvent.type(screen.getByLabelText("Describe your store"), "a dark perfume shop");
-  await userEvent.click(screen.getByRole("button", { name: "Build my store" }));
+  await userEvent.type(screen.getByLabelText("Describe the change you want"), "a dark perfume shop");
+  await userEvent.click(screen.getByRole("button", { name: "Rebuild store" }));
   return { generate, dialog: screen.getByRole("dialog", { name: "Replace your unsaved changes?" }) };
 }
 
@@ -74,7 +74,7 @@ describe("building over unsaved changes", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(generate).not.toHaveBeenCalled();
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
-    expect(screen.getByLabelText("Describe your store")).toHaveValue("a dark perfume shop");
+    expect(screen.getByLabelText("Describe the change you want")).toHaveValue("a dark perfume shop");
   });
 
   it("builds once confirmed", async () => {

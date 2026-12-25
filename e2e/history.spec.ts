@@ -5,7 +5,7 @@ import { expect, test, type Page } from "./fixtures";
 const PERFUME = "quiero vender perfumes elegantes, estilo oscuro";
 const CLOTHES = "ropa casual";
 
-const request = (page: Page) => page.getByLabel("Describe your store");
+const request = (page: Page) => page.getByLabel(/^Describe (your store|the change you want)$/);
 const versionRows = (page: Page) => page.locator("[data-version-row]");
 const viewingBar = (page: Page) => page.getByRole("region", { name: "Viewing an earlier version" });
 const restoreButton = (page: Page) => page.getByRole("button", { name: "Restore this version" });
@@ -42,7 +42,7 @@ async function openDemo(page: Page) {
 async function build(page: Page, text: string): Promise<string> {
   const before = await page.evaluate(() => JSON.parse(window.localStorage.getItem("storefront-builder.mock-state")!).revisions.length);
   await request(page).fill(text);
-  await page.getByRole("button", { name: /^(Build my store|Apply changes)$/ }).click();
+  await page.getByRole("button", { name: /^(Build my store|Rebuild store)$/ }).click();
   await expect.poll(async () => (await stored(page)).versions).toBe(before + 1);
   await expect(request(page)).toBeEnabled();
   const { draft } = await stored(page);
@@ -233,7 +233,7 @@ test.describe("hostile use", () => {
     await holdAnswers(page);
     await restoreButton(page).click();
     await page.getByRole("tab", { name: "Assistant" }).click();
-    await expect(page.getByRole("button", { name: /^(Build my store|Apply changes)$/ })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /^(Build my store|Rebuild store)$/ })).toBeDisabled();
     await letAnswersGo(page);
     await page.getByRole("tab", { name: "Versions" }).click();
     await expectDraft(page, perfume, PERFUME);
@@ -241,7 +241,7 @@ test.describe("hostile use", () => {
     await page.getByRole("tab", { name: "Assistant" }).click();
     await request(page).fill("tienda de tecnología oscura");
     await holdAnswers(page);
-    await page.getByRole("button", { name: /^(Build my store|Apply changes)$/ }).click();
+    await page.getByRole("button", { name: /^(Build my store|Rebuild store)$/ }).click();
     await page.getByRole("tab", { name: "Versions" }).click();
     await row(page, CLOTHES).click();
     await expect(restoreButton(page)).toBeDisabled();
@@ -257,7 +257,7 @@ test.describe("hostile use", () => {
     await page.getByRole("button", { name: /^Publish/ }).click();
     await expect(restoreButton(page)).toBeDisabled({ timeout: 300 });
     await page.getByRole("tab", { name: "Assistant" }).click();
-    await expect(page.getByRole("button", { name: /^(Build my store|Apply changes)$/ })).toBeDisabled({ timeout: 300 });
+    await expect(page.getByRole("button", { name: /^(Build my store|Rebuild store)$/ })).toBeDisabled({ timeout: 300 });
   });
 
   test("signing out during a publication leaves no message from the page that was left", async ({ page }) => {
@@ -292,7 +292,7 @@ test.describe("hostile use", () => {
     await page.getByRole("tab", { name: "Assistant" }).click();
     const before = (await stored(page)).versions;
     await request(page).fill("tienda de tecnología oscura");
-    await page.getByRole("button", { name: /^(Build my store|Apply changes)$/ }).click();
+    await page.getByRole("button", { name: /^(Build my store|Rebuild store)$/ }).click();
     await page.getByRole("link", { name: "Products", exact: true }).click();
     await expect(page).toHaveURL("/products");
     await page.goBack();
@@ -314,7 +314,7 @@ test.describe("hostile use", () => {
     await openVersion(other, PERFUME);
     await page.getByRole("tab", { name: "Assistant" }).click();
     await request(page).fill("tienda de tecnología oscura");
-    await page.getByRole("button", { name: /^(Build my store|Apply changes)$/ }).click();
+    await page.getByRole("button", { name: /^(Build my store|Rebuild store)$/ }).click();
     await restoreButton(other).click();
     await expect(notifications(other)).toContainText("Restored");
     await page.waitForTimeout(1500);

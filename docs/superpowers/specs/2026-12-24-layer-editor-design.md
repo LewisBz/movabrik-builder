@@ -74,7 +74,7 @@ Every change is an operation of a closed list, applied by a pure function that r
 A place outside the block is not an error: the layer stops at the edge, and the block grows when a layer goes below its last row.
 
 - **By hand:** dragging, the arrow keys and the side panel produce operations. The height of a text comes from its words, so only its width is dragged.
-- **By asking:** the assistant receives the current snapshot and answers with a list of operations. The server applies them in order and refuses the whole list if one is not valid. It never returns a new store for a small change, which is what the keyword generator does today.
+- **By asking:** the assistant receives the current snapshot and answers with a list of operations. The server applies them in order and refuses the whole list if one is not valid. It never returns a new store for a small change. [Asking for a change](../../architecture.md#asking-for-a-change) has the list and the steps.
 
 Undo and redo keep the snapshots of the visit in the browser: the last 100, and what is typed in one field within a second counts as one step. "Save version" stores one, as today: versions are immutable, and publishing moves a pointer.
 
@@ -93,7 +93,7 @@ Separate from the editor and possible at any time. The colours of the platform a
 | 1 (built) | `Composition` in the contract, its renderer and the operations | `/dev/blocks?case=layers`, `layers-collage` and `layers-longest` pass at 320, 390, 768 and 1200 px, and old stores are unchanged | Data, agreed with Viaña |
 | 2 (built) | The button "Customize this section", the section "Free design", drag, resize, keyboard, layer list, undo, tablet preview | An owner rebuilds the sample hero without a form | Screens |
 | 3 (built) | Phone changes | A layer is reordered and hidden on phones only | Screens and data |
-| 4 | Bedrock answers with operations | "Make the title bigger" changes one layer and nothing else | Data |
+| 4 (the operations are built, a keyword reader stands in for Bedrock) | Bedrock answers with operations | "Make the title bigger" changes one layer and nothing else | Data |
 | 5 | Own pictures in S3, then a product cut out from its background as its own layer | An owner moves their product over a different background | Data |
 
 The rules of [`docs/frontend.md`](../../frontend.md) apply to every step: screens from 320 px, touch and keyboard for everything that can be dragged, handles of at least 44 px on touch screens, every text of the editor in English and Spanish, and a preview that never makes typing or dragging wait.

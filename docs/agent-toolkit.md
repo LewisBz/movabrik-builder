@@ -73,6 +73,8 @@ Add a row, with a screenshot or commit, each time the skill guides a build step.
 
 | Date | Step | Evidence |
 |---|---|---|
+| 2026-12-24 | Connected Amazon Bedrock to `preview` only with `integration connect bedrock`, pinned to one model, following `integration-overview.md` and `integration-aws.md`. The app gets no key: its role can call that model and no other | [Amazon Bedrock](#amazon-bedrock) |
+| 2026-12-24 | Called the model from the server with the packages and the credential chain of `integration-aws.md`, with a limit for each day, and measured its answers to 62 requests | `src/server/modules/generation/model-assistant.ts`, `evals/assistant.eval.ts`, [Results](testing.md#the-assistant) |
 | 2026-12-24 | Created a private bucket and connected it to `preview` with `integration connect s3`, and stored the photos of the merchants in it, following `integration-overview.md`, `integration-aws.md` and `firewall.md` (body limit) | `src/server/modules/photos`, `migrations/20261224235500_add_photos.sql`, [Photos](architecture.md#photos) |
 | 2026-12-23 | Mapped the planned architecture to Gen 3 building blocks | `docs/architecture.md` |
 | 2026-12-24 | Chose a Next.js version the Gen 3 adapter supports and left Cache Components off, following `getting-started.md` | `package.json`, `next.config.ts` |
@@ -90,6 +92,12 @@ Add a row, with a screenshot or commit, each time the skill guides a build step.
 | 2026-12-24 | Frontend: took the public address of the site from the variable Amplify provides, after `core-env.md`, `core-var.md` and `domains.md` | `src/config/site.ts` |
 | 2026-12-24 | Frontend: loaded the skill to fix links that reloaded the whole page on Amplify Hosting, following `isr-cache.md` and `core-routes.md` | [Page navigation](#page-navigation-on-amplify-hosting) |
 | 2026-12-25 | Frontend: found on `preview` that the photos of the merchants did not show. `/media/photo-…` answered 200 and `/_next/image` 403, "Error loading source image". `troubleshooting-errors.md` explains that Amplify's own optimizer fetches the source, so these photos now go straight to the visitor ([pull request 28](https://github.com/LewisBz/movabrik-builder/pull/28)) | `src/features/assets/asset-image.tsx` |
+
+### Amazon Bedrock
+
+The integration `assistant_ai` gives the server two variables in `preview`: `BEDROCK_REGION` (`us-east-2`) and `BEDROCK_MODEL_ID` (`us.amazon.nova-2-lite-v1:0`, the inference profile of Amazon Nova 2 Lite). Production has neither. A test call from the AWS CLI answered in 392 ms and used 54 tokens.
+
+The model is part of the connection. To use another one, make a new integration and disconnect this one.
 
 ### Screenshots
 
