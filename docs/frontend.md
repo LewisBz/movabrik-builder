@@ -26,6 +26,8 @@ Newer features, such as animated dialogs, are extras: an older browser shows the
 5. **No timers that ask the server for ever.** A page asks again when it comes back to the front.
 6. **Typing comes first.** The preview of the editor follows with `useDeferredValue`, and hidden panels wait.
 7. **So does dragging.** What is held follows the finger with a transform. React hears about it when the place where it would land changes, and the store when it is let go.
+8. **Code that few visits need comes late, and can come again.** Use `lateCode` for it, not `React.lazy`, which keeps a failed download for good: the cart stayed dead after a cut in the signal. Ask for the code before it is needed. The cart's comes with the first product.
+9. **A button stays busy until the next page arrives.** On a slow phone that takes seconds, and a button that looks ready gets pressed again.
 
 ## Languages
 
@@ -34,7 +36,13 @@ The app is in English and Spanish. A store has its own language, chosen with its
 - Texts live in `copy.ts` files next to their screens, written with `defineCopy`. A missing translation does not compile.
 - Public pages have one address per language (`/login`, `/es/login`), because the edge keeps one copy per address for everybody.
 - The dashboard has one address and follows the choice kept in the browser.
+- Spanish words are longer, and some systems draw letters on whole pixels, which makes them wider still. Leave spare room in a row of buttons, or let it give up words. `e2e/spanish.spec.ts` checks the tightest rows.
 
 ## Pages on Amplify Hosting
 
 Every layout of static pages sets `revalidate`. Without it, a link loads the whole page again. See [Page navigation](agent-toolkit.md#page-navigation-on-amplify-hosting).
+
+Two more things happen only on the deployed site, so a local run and CI cannot show them:
+
+- **Its firewall answers 403 to a text that looks like code**, such as one with a `<script>` tag, and the app never sees the request. The HTTP gateway marks that answer as refused, and the forms say what to remove. A new operation that sends typed text goes in `SENDS_TEXT`, in `src/features/gateway/http-gateway.ts`.
+- **Its image optimizer cannot read a picture that the app itself serves.** The photos of the merchants are shown without it.
