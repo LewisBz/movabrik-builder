@@ -23,10 +23,13 @@ import {
   TEXT_COLORS,
   TEXT_SIZES,
   TEXT_STYLES,
+  type CompositionProps,
   type Layer,
   type Section,
 } from "@/contract";
+import { layoutComposition } from "@/features/blocks/composition/layout";
 import { NEW_LAYERS } from "@/features/blocks/composition/new-layer";
+import { isShownOnPhone, sizeOnPhone, sizesOnPhone } from "@/features/blocks/composition/phone-order";
 import { isText } from "@/features/blocks/composition/text-rows";
 import { themeToStyle } from "@/features/theme/theme-style";
 import { useCopy, useLanguage } from "@/i18n/language-context";
@@ -35,6 +38,7 @@ import { Group, ImagePicker, TextField, type FormContext } from "../section-form
 import { layerName } from "./layer-names";
 import type { LayerTools } from "./layer-tools";
 import { LAYERS_COPY } from "./layers-copy";
+import { growOnPhone, phonePlace, phoneSizeText, setShownOnPhone, stepOnPhone } from "./phone-steps";
 
 // The same layers as on the preview, for what a drag cannot say: the words, the look, the order and what is hidden. The
 // list and the settings of one layer take turns, like the list of sections and its forms.
@@ -105,14 +109,17 @@ export function LayersForm({ ctx, section, tools: shared }: { readonly ctx: Form
 function LayerList({ section, tools, onOpen }: { readonly section: Extract<Section, { type: "Composition" }>; readonly tools: LayerTools; readonly onOpen: (id: string) => void }) {
   const copy = useCopy(LAYERS_COPY);
   const language = useLanguage();
+  const onPhone = tools.screen === "phone";
+  // The first layer of the store is at the back, and people expect the one in front first. On phones none is in front:
+  // they go from top to bottom, and the ones that phones leave out are at the end.
+  const layers = onPhone ? inPhoneOrder(section.props) : [...section.props.layers].reverse();
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-fg-muted">{tools.canPlace ? copy.layersHint : copy.automatic}</p>
-      {/* The first layer of the store is at the back, and people expect the one in front first. */}
+      <p className="text-sm text-fg-muted">{onPhone ? copy.phoneHint : copy.layersHint}</p>
       <ul aria-label={copy.layers} className="flex flex-col gap-2">
-        {[...section.props.layers].reverse().map((layer) => {
+        {layers.map((layer) => {
           const name = layerName(layer, language);
-          const hidden = layer.hidden === true;
+          const hidden = onPhone ? !isShownOnPhone(section.props, layer.id) : layer.hidden === true;
           return (
             <li key={layer.id} className="flex items-center gap-1 rounded-card border border-border bg-surface p-1 hover:border-border-strong">
               <button
@@ -122,13 +129,13 @@ function LayerList({ section, tools, onOpen }: { readonly section: Extract<Secti
                 className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center rounded-control px-2 py-1 text-left"
               >
                 <span className={`line-clamp-2 w-full text-sm break-words ${hidden ? "text-fg-muted" : "text-fg"}`}>{name}</span>
-                {hidden ? <span className="text-xs text-fg-muted">{copy.hiddenLayer}</span> : null}
+                {hidden ? <span className="text-xs text-fg-muted">{onPhone ? copy.hiddenOnPhones : copy.hiddenLayer}</span> : null}
               </button>
               <IconButton
-                label={hidden ? copy.show(name) : copy.hide(name)}
+                label={onPhone ? (hidden ? copy.showOnPhones(name) : copy.hideOnPhones(name)) : hidden ? copy.show(name) : copy.hide(name)}
                 icon={hidden ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
                 disabled={tools.locked}
-                onClick={() => tools.run({ op: "setHidden", id: layer.id, hidden: !hidden })}
+                onClick={() => (onPhone ? setShownOnPhone(tools, layer.id, hidden) : tools.run({ op: "setHidden", id: layer.id, hidden: !hidden }))}
               />
             </li>
           );
@@ -189,6 +196,7 @@ function LayerSettings({
   const copy = useCopy(LAYERS_COPY);
   const language = useLanguage();
   const { id } = layer;
+  const onPhone = tools.screen === "phone";
   const setStyle = (style: object) => tools.run({ op: "setLayerStyle", id, ...style });
   return (
     <div data-layer-settings className="flex flex-col gap-5">
@@ -203,27 +211,34 @@ function LayerSettings({
       </div>
 
       {isText(layer) ? (
+        <TextField
+          ctx={ctx}
+          sectionId={sectionId}
+          field={`layers.${id}.text`}
+          range={layer.kind === "text" ? LIMITS.layerText : layer.kind === "button" ? LIMITS.ctaText : LIMITS.trustText}
+          value={layer.text}
+          multiline={layer.kind === "text"}
+          commit={(text) => tools.run({ op: "setLayerText", id, text })}
+        />
+      ) : null}
+
+      {onPhone ? (
         <>
-          <TextField
-            ctx={ctx}
-            sectionId={sectionId}
-            field={`layers.${id}.text`}
-            range={layer.kind === "text" ? LIMITS.layerText : layer.kind === "button" ? LIMITS.ctaText : LIMITS.trustText}
-            value={layer.text}
-            multiline={layer.kind === "text"}
-            commit={(text) => tools.run({ op: "setLayerText", id, text })}
-          />
-          <Group label={copy.size}>
-            <div role="group" aria-label={copy.size} className="flex items-center gap-2">
-              <Button variant="secondary" size="sm" disabled={tools.locked || layer.size <= TEXT_SIZES.min} onClick={() => setStyle({ size: layer.size - 1 })}>
-                {copy.smaller}
-              </Button>
-              <p className="min-w-16 text-center text-sm text-fg-muted">{copy.sizeStep(layer.size + 1, TEXT_SIZES.max + 1)}</p>
-              <Button variant="secondary" size="sm" disabled={tools.locked || layer.size >= TEXT_SIZES.max} onClick={() => setStyle({ size: layer.size + 1 })}>
-                {copy.larger}
-              </Button>
-            </div>
-          </Group>
+          <PhoneControls layer={layer} tools={tools} />
+          <p className="text-sm text-fg-muted">{copy.everyScreen}</p>
+        </>
+      ) : null}
+
+      {isText(layer) ? (
+        <>
+          {onPhone ? null : (
+            <Stepper
+              label={copy.size}
+              value={copy.sizeStep(layer.size + 1, TEXT_SIZES.max + 1)}
+              less={{ label: copy.smaller, disabled: tools.locked || layer.size <= TEXT_SIZES.min, run: () => setStyle({ size: layer.size - 1 }) }}
+              more={{ label: copy.larger, disabled: tools.locked || layer.size >= TEXT_SIZES.max, run: () => setStyle({ size: layer.size + 1 }) }}
+            />
+          )}
           {layer.kind === "text" ? (
             <Group label={copy.style}>
               <ChoiceGroup
@@ -288,18 +303,22 @@ function LayerSettings({
         </Group>
       ) : null}
 
-      <PlaceControls layer={layer} tools={tools} />
-
-      <Group label={copy.order}>
-        <div role="group" aria-label={copy.order} className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" size="sm" className="px-2" disabled={tools.locked} onClick={() => tools.run({ op: "restackLayer", id, to: "forward" })}>
-            {copy.forward}
-          </Button>
-          <Button variant="secondary" size="sm" className="px-2" disabled={tools.locked} onClick={() => tools.run({ op: "restackLayer", id, to: "backward" })}>
-            {copy.backward}
-          </Button>
-        </div>
-      </Group>
+      {onPhone ? null : (
+        <>
+          <PlaceControls layer={layer} tools={tools} />
+          <Group label={copy.order}>
+            <div role="group" aria-label={copy.order} className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" size="sm" className="px-2" disabled={tools.locked} onClick={() => tools.run({ op: "restackLayer", id, to: "forward" })}>
+                {copy.forward}
+              </Button>
+              <Button variant="secondary" size="sm" className="px-2" disabled={tools.locked} onClick={() => tools.run({ op: "restackLayer", id, to: "backward" })}>
+                {copy.backward}
+              </Button>
+            </div>
+          </Group>
+          {layer.phone === undefined ? null : <p className="text-sm text-fg-muted">{copy.ownPhone}</p>}
+        </>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" size="sm" disabled={tools.locked} onClick={() => tools.duplicate(id)}>
@@ -308,7 +327,7 @@ function LayerSettings({
         </Button>
         <Button variant="secondary" size="sm" disabled={tools.locked} onClick={() => tools.remove(id)}>
           <TrashIcon className="size-4" aria-hidden="true" />
-          {copy.remove}
+          {onPhone ? copy.removeEverywhere : copy.remove}
         </Button>
       </div>
 
@@ -319,11 +338,87 @@ function LayerSettings({
   );
 }
 
+interface Step {
+  readonly label: string;
+  readonly disabled: boolean;
+  readonly run: () => void;
+}
+
+// A value that goes up and down one step at a time.
+function Stepper({ label, value, less, more }: { readonly label: string; readonly value: string; readonly less: Step; readonly more: Step }) {
+  const button = (step: Step) => (
+    <Button variant="secondary" size="sm" disabled={step.disabled} onClick={step.run}>
+      {step.label}
+    </Button>
+  );
+  return (
+    <Group label={label}>
+      <div role="group" aria-label={label} className="flex items-center gap-2">
+        {button(less)}
+        <p className="min-w-16 text-center text-sm text-fg-muted">{value}</p>
+        {button(more)}
+      </div>
+    </Group>
+  );
+}
+
+// What phones do on their own. Nothing here moves a layer on another screen.
+function PhoneControls({ layer, tools }: { readonly layer: Layer; readonly tools: LayerTools }) {
+  const copy = useCopy(LAYERS_COPY);
+  const language = useLanguage();
+  const { id } = layer;
+  const { place, total } = phonePlace(tools.props, id);
+  const shown = place > 0;
+  const size = sizeOnPhone(layer);
+  const { min, max } = sizesOnPhone(layer);
+  const words = isText(layer) ? { label: copy.size, less: copy.smaller, more: copy.larger } : { label: copy.heightLabel, less: copy.shorter, more: copy.taller };
+  return (
+    <div role="group" aria-label={copy.onPhones} data-phone-controls className="flex flex-col gap-4 rounded-card border border-border bg-surface-sunken p-3">
+      <p className="text-sm font-semibold text-fg" aria-hidden="true">
+        {copy.onPhones}
+      </p>
+      {shown ? (
+        <>
+          <Stepper
+            label={copy.order}
+            value={copy.placeOf(place, total)}
+            less={{ label: copy.up, disabled: tools.locked || place === 1, run: () => stepOnPhone(tools, id, -1) }}
+            more={{ label: copy.down, disabled: tools.locked || place === total, run: () => stepOnPhone(tools, id, 1) }}
+          />
+          <Stepper
+            label={words.label}
+            value={phoneSizeText(layer, language)}
+            less={{ label: words.less, disabled: tools.locked || size <= min, run: () => growOnPhone(tools, id, -1) }}
+            more={{ label: words.more, disabled: tools.locked || size >= max, run: () => growOnPhone(tools, id, 1) }}
+          />
+        </>
+      ) : (
+        <p className="text-sm text-fg-muted">{copy.hiddenOnPhones}</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" size="sm" disabled={tools.locked} onClick={() => setShownOnPhone(tools, id, !shown)}>
+          {shown ? <EyeOffIcon className="size-4" aria-hidden="true" /> : <EyeIcon className="size-4" aria-hidden="true" />}
+          {shown ? copy.hideHere : copy.showHere}
+        </Button>
+        {layer.phone === undefined ? null : (
+          <Button variant="ghost" size="sm" disabled={tools.locked} onClick={() => tools.run({ op: "setPhone", id, phone: {} })}>
+            {copy.automatic}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function inPhoneOrder(props: CompositionProps): readonly Layer[] {
+  const shown = layoutComposition(props).layers.flatMap(({ layer, phone }) => (phone === null ? [] : [layer]));
+  return [...shown, ...props.layers.filter((layer) => !shown.includes(layer))];
+}
+
 // Every move that a drag can make, one step at a time, for a person who cannot drag.
 function PlaceControls({ layer, tools }: { readonly layer: Layer; readonly tools: LayerTools }) {
   const copy = useCopy(LAYERS_COPY);
   const { id } = layer;
-  if (!tools.canPlace) return <p className="text-sm text-fg-muted">{copy.automatic}</p>;
   const step = (x: number, y: number) => () => tools.move(id, (at) => ({ col: at.col + x, row: at.row + y }));
   const grow = (w: number, h: number) => () => tools.resize(id, (at) => ({ ...at, w: Math.max(1, at.w + w), h: Math.max(1, at.h + h) }));
   const small = (label: string, onClick: () => void) => (

@@ -442,7 +442,7 @@ export function EditorWorkspace({
     productIds,
     language,
     locked,
-    canPlace: session.device !== "phone",
+    screen: session.device === "phone" ? "phone" : "wide",
     edit,
     onRefused: (reason) => showToast({ tone: "info", title: LAYERS_COPY[language].cannotChange, description: reason }),
     onRemoved: (sectionId, layerId) => dropDrafts(fieldKey(sectionId, `layers.${layerId}.`)),
@@ -471,7 +471,7 @@ export function EditorWorkspace({
       return;
     }
     dropDrafts(`${id}.`);
-    // On a phone the store is shown as on a phone, where layers cannot be moved, and the panel covers it.
+    // On a phone the store is shown as on a phone, where layers only change their order, and the panel covers it.
     if (window.matchMedia?.(NARROW_QUERY).matches !== true) return;
     if (session.device === "phone") session.onDeviceChange("tablet");
     session.onPaneChange("preview");

@@ -22,7 +22,7 @@ export interface Distance {
 }
 
 // The edges that a handle moves, as points of the compass.
-export type Handle = "w" | "e" | "nw" | "ne" | "sw" | "se";
+export type Handle = "w" | "e" | "s" | "nw" | "ne" | "sw" | "se";
 
 // `tracks` is the used value of grid-template-columns or -rows, such as "96px 96px". The preview can draw the store
 // smaller than it is, so the tracks are fitted to `length`, the size of the grid on screen.

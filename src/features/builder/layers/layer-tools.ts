@@ -1,4 +1,4 @@
-import type { CompositionEdit, CompositionProps, Place, Theme } from "@/contract";
+import type { CompositionEdit, CompositionProps, Place, Screen, Theme } from "@/contract";
 import type { NewLayer } from "@/features/blocks/composition/new-layer";
 import type { EditResult } from "../manual-edits";
 
@@ -11,10 +11,13 @@ export interface LayerTools {
   readonly theme: Theme;
   readonly layerId: string | null;
   readonly locked: boolean;
-  // Layers can be placed on the design for wide screens. On phones they are placed by the rules of the renderer.
-  readonly canPlace: boolean;
+  // The design that the preview shows. On wide screens a layer goes to any cell. On phones they are in one column, and
+  // what changes there stays there.
+  readonly screen: Screen;
   readonly select: (id: string | null) => void;
   readonly run: (edit: CompositionEdit) => EditResult;
+  // Several changes in one step of the history, worked out from the newest layers.
+  readonly change: (compute: (props: CompositionProps) => readonly CompositionEdit[]) => EditResult;
   // `change` receives the newest place, so that keys pressed in a row add up.
   readonly move: (id: string, change: (at: Place) => Pick<Place, "col" | "row">) => EditResult;
   readonly resize: (id: string, change: (at: Place) => Place) => EditResult;
