@@ -7,6 +7,9 @@
   }
 }
 
+/* A phone lying down: wide enough for two floating bars side by side, and too short to stack them. */
+@custom-variant short (@media (width >= 40rem) and (width < 64rem) and (height < 31.25rem));
+
 @theme inline {
   --font-sans: var(--font-geist-sans, ui-sans-serif, system-ui, sans-serif);
   --font-display: var(--font-bricolage-grotesque, ui-sans-serif, system-ui, sans-serif);
