@@ -27,6 +27,10 @@ export interface SaveVersionProps {
   readonly onSettled: () => void;
 }
 
+// The second word of a button. It is only read aloud where the bar has no room for it: up to a small tablet, and on a
+// computer or a tablet lying down that is not wide enough for the whole bar.
+const SECOND_WORD = "max-md:sr-only lg:max-[1179px]:sr-only";
+
 type Problem = { readonly kind: "conflict" } | { readonly kind: "failed"; readonly refused: boolean } | null;
 
 // The save controls of the top bar, there only while something is unsaved. Save version opens a dialog with an
@@ -69,14 +73,14 @@ export function SaveVersion(props: SaveVersionProps) {
     <>
       {dirty ? (
         <>
-          <Button variant="secondary" size="sm" className="max-[339px]:px-2" disabled={saveBlocked !== null || disabled} title={saveBlocked ?? undefined} onClick={openDialog}>
+          <Button variant="secondary" size="sm" className="max-[359px]:px-2" disabled={saveBlocked !== null || disabled} title={saveBlocked ?? undefined} onClick={openDialog}>
             <span>
-              {copy.save} <span className="max-sm:sr-only">{copy.version}</span>
+              {copy.save} <span className={SECOND_WORD}>{copy.version}</span>
             </span>
           </Button>
-          <Button variant="ghost" size="sm" className="max-[339px]:px-2" disabled={disabled} onClick={() => setDiscarding(true)}>
+          <Button variant="ghost" size="sm" className="max-[359px]:px-2" disabled={disabled} onClick={() => setDiscarding(true)}>
             <span>
-              {copy.discard} <span className="max-sm:sr-only">{copy.changes}</span>
+              {copy.discard} <span className={SECOND_WORD}>{copy.changes}</span>
             </span>
           </Button>
         </>

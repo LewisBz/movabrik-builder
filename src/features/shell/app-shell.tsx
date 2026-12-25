@@ -61,7 +61,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <div className={fullBleed ? "flex h-dvh flex-col" : "flex min-h-full flex-1 flex-col"}>
       <header className="shrink-0 border-b border-border bg-surface">
-        <div className={`flex items-center gap-x-2 px-4 max-[339px]:px-3 sm:gap-x-4 sm:px-6 sm:py-1 lg:gap-x-6 ${fullBleed ? "w-full" : "mx-auto max-w-6xl"}`}>
+        <div className={`flex items-center gap-x-2 px-4 max-[359px]:gap-x-1 max-[359px]:px-3 sm:gap-x-4 sm:px-6 sm:py-1 lg:gap-x-6 ${fullBleed ? "w-full" : "mx-auto max-w-6xl"}`}>
           <Link href={ROUTES.builder} className="inline-flex min-h-11 shrink-0 items-center max-sm:min-w-9" aria-label={copy.logo}>
             <Logo className="text-base max-sm:[&>span]:hidden" />
           </Link>
@@ -74,7 +74,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                     <Link
                       href={item.href}
                       aria-current={active ? "page" : undefined}
-                      className={`inline-flex min-h-11 items-center border-b-2 px-2 max-[339px]:px-1.5 text-sm font-medium whitespace-nowrap transition-colors duration-fast ease-out sm:min-h-10 sm:px-3 pointer-coarse:min-h-11 ${
+                      className={`inline-flex min-h-11 items-center border-b-2 px-2 max-[359px]:px-1.5 text-sm font-medium whitespace-nowrap transition-colors duration-fast ease-out sm:min-h-10 sm:px-3 pointer-coarse:min-h-11 ${
                         active ? "border-accent text-fg forced-colors:border-[Highlight]" : "border-transparent text-fg-muted hover:text-fg forced-colors:border-[Canvas]"
                       }`}
                     >

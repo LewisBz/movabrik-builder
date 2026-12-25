@@ -714,7 +714,7 @@ export function EditorWorkspace({
   const outcome = generating || editor.outcome?.revisionId === draft.revisionId ? editor.outcome : refused ? null : buildOf(draft.revision);
 
   const publish = (
-    <div className="flex flex-wrap items-center justify-end gap-2 max-[339px]:gap-1">
+    <div className="flex flex-wrap items-center justify-end gap-2 max-[359px]:gap-1">
       <SaveVersion
         dirty={dirty}
         blocker={saveBlocker}

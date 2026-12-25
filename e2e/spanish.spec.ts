@@ -96,6 +96,7 @@ test("the Spanish landing and sign-in page have no serious or critical accessibi
 // The Spanish words are longer, and a finger gets larger targets than a mouse: together they are the tightest case.
 for (const { width, height, touch } of [
   { width: 320, height: 640, touch: true },
+  { width: 1024, height: 768, touch: true },
   { width: 1280, height: 720, touch: false },
 ]) {
   test.describe(`${width} px in Spanish`, () => {
@@ -106,7 +107,7 @@ for (const { width, height, touch } of [
       await page.goto("/es");
       await page.getByRole("main").getByRole("button", { name: "Probar la demo" }).first().click();
       await expect(page.getByLabel("Describe tu tienda")).toBeVisible();
-      await (touch ? page.getByRole("button", { name: "Secciones", exact: true }) : page.getByRole("tab", { name: "Secciones" })).click();
+      await (width < 1024 ? page.getByRole("button", { name: "Secciones", exact: true }) : page.getByRole("tab", { name: "Secciones" })).click();
       await page.getByRole("button", { name: "Bajar Banner principal" }).click();
 
       const publish = await page.getByRole("button", { name: "Publicar", exact: true }).boundingBox();
