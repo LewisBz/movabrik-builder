@@ -78,7 +78,7 @@ export function TopBar({
       </Badge>
 
       <div
-        className={`flex items-center gap-1 max-lg:fixed max-lg:bottom-[4.5rem] max-lg:left-1/2 max-lg:z-20 max-lg:-translate-x-1/2 max-lg:rounded-[8px] max-lg:bg-surface-sunken max-lg:shadow-float lg:ml-auto lg:gap-3 ${
+        className={`flex items-center gap-1 max-lg:fixed max-lg:bottom-[4.5rem] max-lg:left-1/2 max-lg:z-20 max-lg:-translate-x-1/2 max-lg:rounded-[8px] max-lg:bg-surface-sunken max-lg:shadow-float short:right-3 short:left-auto short:translate-x-0 lg:ml-auto lg:gap-3 ${
           previewShown ? "" : "max-lg:hidden"
         }`}
       >
@@ -111,7 +111,7 @@ export function TopBar({
               >
                 <DeviceIcon className="size-4" />
                 {/* With their names they do not fit on a phone, nor beside the other buttons of a small computer. */}
-                <span className="max-sm:sr-only lg:max-[1365px]:sr-only">{item.label}</span>
+                <span className="max-sm:sr-only short:sr-only lg:max-2xl:sr-only">{item.label}</span>
               </button>
             );
           })}
