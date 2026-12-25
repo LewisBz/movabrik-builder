@@ -5,7 +5,7 @@ import type { GatewayOperation, Result, StorefrontGateway } from "@/contract";
 export const HTTP_TIMEOUT_MS = 65_000;
 
 // The operations that send words someone typed. Only there can the firewall object to a text.
-const SENDS_TEXT: ReadonlySet<GatewayOperation> = new Set(["signUp", "createStore", "updateStoreSettings", "generateStore", "saveRevision", "createProduct", "createOrder"]);
+const SENDS_TEXT: ReadonlySet<GatewayOperation> = new Set(["signUp", "createStore", "updateStoreSettings", "generateStore", "proposeEdits", "saveRevision", "createProduct", "createOrder"]);
 
 export type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -44,6 +44,7 @@ export function createHttpGateway(send: Fetcher = (url, init) => fetch(url, init
     createStore: (input) => call("createStore", input),
     updateStoreSettings: (input) => call("updateStoreSettings", input),
     generateStore: (input) => call("generateStore", input),
+    proposeEdits: (input) => call("proposeEdits", input),
     saveRevision: (input) => call("saveRevision", input),
     listRevisions: (storeId) => call("listRevisions", storeId),
     restoreRevision: (input) => call("restoreRevision", input),

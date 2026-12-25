@@ -6,7 +6,7 @@ import { ROUTES } from "@/config/routes";
 import { siteUrl } from "@/config/site";
 import { localPath } from "@/i18n/paths";
 import { createGateway } from "./gateway/create-gateway";
-import { keywordGenerator } from "./modules/generation";
+import { bedrockModel, createModelAssistant, keywordAssistant, keywordGenerator, type EditAssistant } from "./modules/generation";
 import { createAmplifyProvider, type CookieJar } from "./modules/identity";
 import { createS3Storage, servePhoto } from "./modules/photos";
 import { createDatabases } from "./shared/database";
@@ -17,6 +17,8 @@ export { handleGatewayRequest, handlePhotoUpload } from "./gateway/http";
 const databases = createDatabases(sharedPool);
 
 const photoStorage = createS3Storage();
+
+const assistant = chooseAssistant();
 
 // A photo by its public id. Its address is random and never changes, so nothing has to be looked up.
 export const handlePhotoRequest = (photoId: string): Promise<Response> => servePhoto(photoStorage, photoId);
@@ -45,12 +47,19 @@ function build(cookieJar: CookieJar, clientAddress: string): StorefrontGateway {
       publishableKey: required("AMPLIFY_BACKEND_PUBLISHABLE_KEY"),
     }),
     generator: keywordGenerator,
+    assistant,
     photoStorage,
     cookies: cookieJar,
     clientAddress,
     passwordResetUrl: (language) => new URL(localPath(ROUTES.resetPassword, language), siteUrl()).toString(),
     onPublicChange: refreshStorePage,
   });
+}
+
+// Amplify sets both variables where the Bedrock integration is connected. Without it, the app works with no model.
+function chooseAssistant(): EditAssistant {
+  const { BEDROCK_REGION: region, BEDROCK_MODEL_ID: modelId } = process.env;
+  return region && modelId ? createModelAssistant(bedrockModel({ region, modelId })) : keywordAssistant;
 }
 
 // The new version is visible on the next visit. The path covers a visitor who saw "not found" before the first publication.

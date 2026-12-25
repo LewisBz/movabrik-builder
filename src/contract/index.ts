@@ -8,6 +8,7 @@ export * from "./composition";
 export * from "./composition-edits";
 export * from "./sections";
 export * from "./snapshot";
+export * from "./store-edits";
 export * from "./entities";
 export * from "./inputs";
 export * from "./money";

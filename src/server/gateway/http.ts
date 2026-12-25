@@ -17,6 +17,7 @@ const OPERATIONS: Readonly<Record<JsonOperation, true>> = {
   createStore: true,
   updateStoreSettings: true,
   generateStore: true,
+  proposeEdits: true,
   saveRevision: true,
   listRevisions: true,
   restoreRevision: true,

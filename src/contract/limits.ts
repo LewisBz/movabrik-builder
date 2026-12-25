@@ -20,6 +20,7 @@ export const LIMITS = {
   revisionMessage: { min: 1, max: 120 },
   diffSummary: { min: 1, max: 200 },
   prompt: { min: 3, max: 500 },
+  reply: { min: 1, max: 300 },
   email: { min: 3, max: 254 },
   password: { min: 8, max: 72 },
   customerName: { min: 2, max: 80 },

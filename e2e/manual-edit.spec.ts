@@ -21,7 +21,7 @@ async function openDemo(page: Page) {
   await page.goto("/");
   await demoButton(page).click();
   await expect(page.getByRole("heading", { level: 1, name: "Builder" })).toBeVisible();
-  await expect(preview(page).or(page.getByLabel("Describe your store")).first()).toBeAttached();
+  await expect(preview(page).or(page.getByLabel(/^Describe (your store|the change you want)$/)).first()).toBeAttached();
 }
 
 async function openEditor(page: Page) {
@@ -594,11 +594,11 @@ test.describe("versions, publishing and a second tab", () => {
     await expect(hero(page)).toHaveText("Not saved");
 
     await tab(page, "Assistant").click();
-    await page.getByLabel("Describe your store").fill("a dark perfume shop");
-    await page.getByRole("button", { name: /^(Build my store|Apply changes)$/ }).click();
+    await page.getByLabel(/^Describe (your store|the change you want)$/).fill("a dark perfume shop");
+    await page.getByRole("button", { name: /^(Build my store|Rebuild store)$/ }).click();
     await replace.getByRole("button", { name: "Keep editing" }).click();
     await expect(hero(page)).toHaveText("Not saved");
-    await page.getByRole("button", { name: /^(Build my store|Apply changes)$/ }).click();
+    await page.getByRole("button", { name: /^(Build my store|Rebuild store)$/ }).click();
     await replace.getByRole("button", { name: "Build and replace" }).click();
     // The assistant works after manual edits, and nothing of the old edit stays behind.
     await expect(page.getByRole("heading", { level: 2, name: "Last change" })).toBeVisible();

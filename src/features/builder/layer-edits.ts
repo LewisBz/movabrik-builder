@@ -63,7 +63,7 @@ function changeLayers(
   const copy = MANUAL_EDITS_COPY[language];
   const section = snapshot.sections.find(({ id }) => id === sectionId);
   if (section === undefined) return { ok: false, reason: copy.noLongerInStore };
-  if (section.type !== "Composition") return { ok: false, reason: copy.mismatch };
+  if (section.type !== "Composition") return { ok: false, reason: copy.noLayers };
   const result = change(section.props);
   if (result.ok) return setSectionProps(snapshot, sectionId, "Composition", result.props, productIds, language);
   const reasons = { missing: copy.layerGone, full: copy.maxLayers(MAX_LAYERS), empty: copy.lastLayer, invalid: copy.notAllowed };

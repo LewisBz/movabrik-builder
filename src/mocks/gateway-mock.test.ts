@@ -306,14 +306,14 @@ describe("prompt to store generation", () => {
     expect(result).toEqual({ ok: false, error: { code: "VALIDATION" } });
   });
 
-  it("limits prompts to 15 per hour and reports when the next one is allowed", async () => {
+  it("limits prompts to 30 per hour and reports when the next one is allowed", async () => {
     let clock = new Date("2026-12-23T12:00:00.000Z");
     const gateway = createMockGateway({ latencyMs: 0, now: () => clock });
     expectOk(await gateway.startDemo());
     const store = expectOk(await gateway.getMyStore());
     if (!store) throw new Error("demo store missing");
     let baseRevId = store.draftRevId;
-    for (let index = 0; index < 15; index += 1) {
+    for (let index = 0; index < 30; index += 1) {
       const generated = expectOk(await gateway.generateStore({ storeId: store.id, prompt: "perfumes", baseRevId }));
       baseRevId = generated.revision.id;
     }

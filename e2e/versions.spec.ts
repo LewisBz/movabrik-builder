@@ -6,8 +6,8 @@ const HOME = "tienda de hogar con lámparas y platos de cerámica, estilo claro"
 const FIRST_CONTACT = "300 123 4567";
 
 const demoButton = (page: Page) => page.getByRole("main").getByRole("button", { name: "Try the demo" });
-const request = (page: Page) => page.getByLabel("Describe your store");
-const build = (page: Page) => page.getByRole("button", { name: /^(Build my store|Apply changes)$/ });
+const request = (page: Page) => page.getByLabel(/^Describe (your store|the change you want)$/);
+const build = (page: Page) => page.getByRole("button", { name: /^(Build my store|Rebuild store)$/ });
 const versionsTab = (page: Page) => page.getByRole("tab", { name: "Versions" });
 // Phones have one switch for the three views; wider screens have tabs.
 const show = (page: Page, view: string) => page.getByRole("group", { name: "Show" }).getByRole("button", { name: view });

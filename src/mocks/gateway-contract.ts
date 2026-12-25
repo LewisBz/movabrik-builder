@@ -118,6 +118,33 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
       expect(english.revision.snapshot.language).toBe("en");
     });
 
+    it("proposes one change for one request, and saves nothing", async () => {
+      const gateway = await signedIn(factory());
+      const store = expectOk(await gateway.createStore({ name: "Casa Prueba" }));
+      const snapshot = createDefaultSnapshot("Casa Prueba", "es");
+      const proposal = expectOk(await gateway.proposeEdits({ storeId: store.id, prompt: "Haz el título más grande", language: "es", snapshot }));
+      expect(proposal.reply).toBe("Agrandé el título.");
+      expect(proposal.edits).toEqual([
+        { op: "customizeSection", section: "hero" },
+        { op: "scaleLayer", section: "hero", layer: "title", by: 1 },
+      ]);
+      expect(expectOk(await gateway.getMyStore())?.draftRevId).toBe(store.draftRevId);
+      expect(expectOk(await gateway.listRevisions(store.id))).toHaveLength(1);
+    });
+
+    it("answers a request that it does not understand with words and no changes", async () => {
+      const gateway = await signedIn(factory());
+      const store = expectOk(await gateway.createStore({ name: "Casa Prueba" }));
+      const ask = { storeId: store.id, prompt: "something with more soul", language: "en", snapshot: createDefaultSnapshot("Casa Prueba") } as const;
+      const proposal = expectOk(await gateway.proposeEdits(ask));
+      expect(proposal.edits).toEqual([]);
+      expect(proposal.reply).toBeTruthy();
+      expectError(await gateway.proposeEdits({ ...ask, prompt: "  " }), "VALIDATION");
+      expectError(await gateway.proposeEdits({ ...ask, storeId: "store-x" }), "NOT_FOUND");
+      expectOk(await gateway.signOut());
+      expectError(await gateway.proposeEdits(ask), "UNAUTHENTICATED");
+    });
+
     it("saves a manual revision and leaves earlier revisions unchanged", async () => {
       const gateway = await signedIn(factory());
       const store = expectOk(await gateway.createStore({ name: "Casa Prueba" }));

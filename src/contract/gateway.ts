@@ -9,9 +9,10 @@ import type {
   StoreCustomer,
   StoreRevision,
 } from "./entities";
-import type { CreateOrderInput, CreateProductInput, Credentials, SignUpInput, UpdateProductPhotoInput } from "./inputs";
+import type { CreateOrderInput, CreateProductInput, Credentials, ProposeEditsInput, SignUpInput, UpdateProductPhotoInput } from "./inputs";
 import type { Photo } from "./photo-schemas";
 import type { StoreSnapshot } from "./snapshot";
+import type { StoreEdit } from "./store-edits";
 
 export const ERROR_CODES = [
   "UNAUTHENTICATED",
@@ -38,6 +39,13 @@ export interface GenerationResult {
   readonly revision: StoreRevision;
   // True when the generated output was rejected and the default template was used instead.
   readonly usedFallback: boolean;
+}
+
+export interface ProposedEdits {
+  // In order. They count together: one that does not fit the store undoes the others.
+  readonly edits: readonly StoreEdit[];
+  // What the assistant says about them, as plain text. Null when it gave nothing that can be used.
+  readonly reply: string | null;
 }
 
 export interface PublishedStore {
@@ -88,6 +96,8 @@ export interface StorefrontGateway {
   }): Promise<Result<Store>>;
 
   generateStore(input: { readonly storeId: string; readonly prompt: string; readonly baseRevId: string }): Promise<Result<GenerationResult>>;
+  // Asks the assistant for the changes of one request. It saves nothing: the editor makes them, as if the owner had.
+  proposeEdits(input: ProposeEditsInput): Promise<Result<ProposedEdits>>;
   saveRevision(input: {
     readonly storeId: string;
     readonly parentRevId: string;

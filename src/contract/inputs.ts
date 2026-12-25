@@ -40,6 +40,19 @@ export const GenerateStoreSchema = z.strictObject({
   baseRevId: idSchema,
 });
 
+// What the owner has chosen on the preview.
+export const EditFocusSchema = z.strictObject({ sectionId: idSchema, layerId: idSchema.optional() });
+
+export const ProposeEditsSchema = z.strictObject({
+  storeId: idSchema,
+  prompt: textSchema(LIMITS.prompt),
+  // The language of the screen, for the reply.
+  language: z.enum(LANGUAGES),
+  // The store as the owner sees it, with what is not saved yet.
+  snapshot: StoreSnapshotSchema,
+  focus: EditFocusSchema.optional(),
+});
+
 export const SaveRevisionSchema = z.strictObject({
   storeId: idSchema,
   parentRevId: idSchema,
@@ -96,4 +109,6 @@ export type CreateProductInput = z.infer<typeof CreateProductSchema>;
 export type UpdateProductPhotoInput = z.infer<typeof UpdateProductPhotoSchema>;
 export type CreateOrderInput = z.infer<typeof CreateOrderInputSchema>;
 export type GenerateStoreInput = z.infer<typeof GenerateStoreSchema>;
+export type EditFocus = z.infer<typeof EditFocusSchema>;
+export type ProposeEditsInput = z.infer<typeof ProposeEditsSchema>;
 export type SaveRevisionInput = z.infer<typeof SaveRevisionSchema>;

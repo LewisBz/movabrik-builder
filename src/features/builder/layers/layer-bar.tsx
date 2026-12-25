@@ -7,7 +7,7 @@ import { LAYERS_COPY } from "./layers-copy";
 import { phonePlace, setShownOnPhone, stepOnPhone } from "./phone-steps";
 
 // On a narrow screen the panel is not beside the preview, so the first things that a person wants to do with a layer
-// float over it, above the size switch.
+// float over it, above the size switch, or beside it on a phone lying down.
 export function LayerBar({ tools }: { readonly tools: LayerTools }) {
   const copy = useCopy(LAYERS_COPY);
   const language = useLanguage();
@@ -18,9 +18,9 @@ export function LayerBar({ tools }: { readonly tools: LayerTools }) {
       aria-label={copy.layers}
       tabIndex={-1}
       data-layer-bar
-      className="fixed bottom-[8.25rem] left-1/2 z-20 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-card border border-border bg-surface p-1 pl-3 shadow-float outline-none lg:hidden"
+      className="fixed bottom-[8.25rem] left-1/2 z-20 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-card border border-border bg-surface p-1 pl-3 shadow-float outline-none short:bottom-[4.5rem] short:left-3 short:translate-x-0 lg:hidden"
     >
-      <p className={cn("min-w-0 text-sm text-fg", layer === undefined ? "text-balance" : "max-w-40 truncate")}>
+      <p className={cn("min-w-0 text-sm text-fg", layer === undefined ? "text-balance" : "max-w-40 truncate short:max-w-28")}>
         {layer === undefined ? copy.tapOne : layerName(layer, language)}
       </p>
       <Button variant="ghost" size="sm" className="shrink-0" onClick={tools.openSettings}>

@@ -4,14 +4,26 @@ import {
   CreateStoreSchema,
   GenerateStoreSchema,
   LIMITS,
+  ProposeEditsSchema,
   UpdateProductPhotoSchema,
   UpdateProductPriceSchema,
   type Language,
+  type Product,
+  type ProposedEdits,
   type Result,
   type StorefrontGateway,
 } from "@/contract";
+import { applyStoreEdits } from "@/features/builder/store-edits";
 import { createCatalog } from "@/server/modules/catalog";
-import { generateDraft, type SnapshotGenerator } from "@/server/modules/generation";
+import {
+  generateDraft,
+  proposeEdits,
+  type EditAssistant,
+  type EditCheck,
+  type EditRequest,
+  type GeneratedDraft,
+  type SnapshotGenerator,
+} from "@/server/modules/generation";
 import { createIdentity, type CookieJar, type IdentityProvider } from "@/server/modules/identity";
 import { createOrders } from "@/server/modules/orders";
 import { createOrganizations } from "@/server/modules/organizations";
@@ -22,11 +34,13 @@ import type { OrganizationId } from "@/server/shared/organization";
 import type { OwnedStore } from "@/server/shared/owned-store";
 import { RATE_LIMITS, consume, type RateLimit } from "@/server/shared/rate-limit";
 import { fail, ok } from "@/server/shared/result";
+import { checkEditsOn } from "./check-edits";
 
 export interface GatewayDeps {
   readonly databases: Databases;
   readonly identity: IdentityProvider;
   readonly generator: SnapshotGenerator;
+  readonly assistant: EditAssistant;
   readonly photoStorage: PhotoStorage;
   readonly cookies: CookieJar;
   // Groups the uses of visitors who are not signed in.
@@ -39,7 +53,7 @@ export interface GatewayDeps {
 // The application layer: it joins the modules into the operations of the contract. Modules never call each
 // other. What one needs from another is passed in here, and here is where sessions, organizations and limits apply.
 export function createGateway(deps: GatewayDeps): StorefrontGateway {
-  const { databases, generator, clientAddress, onPublicChange } = deps;
+  const { databases, generator, assistant, clientAddress, onPublicChange } = deps;
   const identity = createIdentity({ provider: deps.identity, cookies: deps.cookies, passwordResetUrl: deps.passwordResetUrl });
   const organizations = createOrganizations({ db: databases.platform });
 
@@ -93,6 +107,31 @@ export function createGateway(deps: GatewayDeps): StorefrontGateway {
   async function limited<T>(limit: RateLimit, subject: string, work: () => Promise<Result<T>>): Promise<Result<T>> {
     const allowed = await consume(databases.platform, limit, subject);
     return allowed.ok ? work() : allowed;
+  }
+
+  // Counted before asking, because an answer that nobody uses costs the same.
+  function askAssistant(organizationId: OrganizationId, request: Omit<EditRequest, "issues">, check: EditCheck): Promise<Result<ProposedEdits>> {
+    const ask = () => proposeEdits(assistant, request, check);
+    if (!assistant.costsMoney) return ask();
+    return limited(RATE_LIMITS.modelBusiness, organizationId, () => limited(RATE_LIMITS.modelPlatform, "everyone", ask));
+  }
+
+  // A store always comes out of here. The template is chosen without a model, and a model makes it the store of this
+  // business. When it cannot, or the limit of the day is reached, the template is what the owner gets.
+  async function buildDraft(
+    organizationId: OrganizationId,
+    { prompt, storeName, products }: { readonly prompt: string; readonly storeName: string; readonly products: readonly Product[] },
+  ): Promise<GeneratedDraft> {
+    const template = await generateDraft(generator, { prompt, storeName, products });
+    if (!assistant.costsMoney) return template;
+    const { snapshot } = template;
+    const { language } = snapshot;
+    const productIds = idsOf(products);
+    const check = checkEditsOn({ snapshot, language }, productIds, []);
+    const proposed = await askAssistant(organizationId, { task: "build", prompt, language, snapshot, products }, check);
+    if (!proposed.ok || proposed.data.edits.length === 0) return { snapshot, usedFallback: true };
+    const made = applyStoreEdits(snapshot, proposed.data.edits, productIds, language);
+    return made.ok ? { snapshot: made.snapshot, usedFallback: false } : { snapshot, usedFallback: true };
   }
 
   // Refreshes the public page after a change that succeeded, and only when visitors can see the store.
@@ -160,7 +199,7 @@ export function createGateway(deps: GatewayDeps): StorefrontGateway {
             const products = await catalog.list(store.id);
             if (!products.ok) return products;
             // Outside any transaction, because a model can take many seconds. Saving checks the draft again.
-            const draft = await generateDraft(generator, { prompt, storeName: store.name, products: products.data });
+            const draft = await buildDraft(organizationId, { prompt, storeName: store.name, products: products.data });
             const message = `Generated: ${prompt}`.slice(0, LIMITS.revisionMessage.max).trim();
             const revision = await stores.saveRevision(
               { storeId, parentRevId: baseRevId, snapshot: draft.snapshot, message },
@@ -169,6 +208,22 @@ export function createGateway(deps: GatewayDeps): StorefrontGateway {
             return revision.ok ? ok({ revision: revision.data, usedFallback: draft.usedFallback }) : revision;
           });
         });
+      }),
+
+    proposeEdits: (input) =>
+      asUser(async () => {
+        const parsed = ProposeEditsSchema.safeParse(input);
+        if (!parsed.success) return fail("VALIDATION");
+        const { storeId, ...request } = parsed.data;
+        return withStore(storeId, (store, { organizationId, catalog, photos }) =>
+          limited(RATE_LIMITS.prompt, organizationId, async () => {
+            const [products, own] = await Promise.all([catalog.list(store.id), photos.list(store.id)]);
+            if (!products.ok) return products;
+            if (!own.ok) return own;
+            const check = checkEditsOn(request, idsOf(products.data), idsOf(own.data));
+            return askAssistant(organizationId, { task: "change", ...request, products: products.data }, check);
+          }),
+        );
       }),
 
     saveRevision: (input) => asMember(({ stores }) => stores.saveRevision(input)),
@@ -264,4 +319,8 @@ function guarded(gateway: StorefrontGateway): StorefrontGateway {
     },
   ]);
   return Object.fromEntries(entries) as StorefrontGateway;
+}
+
+function idsOf(items: readonly { readonly id: string }[]): string[] {
+  return items.map(({ id }) => id);
 }

@@ -195,6 +195,7 @@ describe("products of the merchant's own", () => {
     await userEvent.click(submit);
     expect(within(dialog).getByText("Upload or choose a photo of the product.")).toBeInTheDocument();
     expect(within(dialog).getAllByText("Write this to add the product.")).toHaveLength(2);
+    expect(within(dialog).getByLabelText(/^Name/)).toHaveFocus();
 
     await userEvent.type(within(dialog).getByLabelText(/^Name/), "Vela de soya");
     await userEvent.type(within(dialog).getByLabelText(/^Category/), "Hogar");

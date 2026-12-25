@@ -143,7 +143,8 @@ export function PublishControl(props: PublishControlProps) {
 
   return (
     <div className="flex items-center gap-2">
-      <div className="flex items-center gap-2 max-lg:hidden">
+      {/* Below this width they are in the menu: with a published store and unsaved edits the bar has five buttons. */}
+      <div className="flex items-center gap-2 max-xl:hidden">
         {viewStore()}
         <Button variant="secondary" size="sm" onClick={() => openDialog("settings")}>
           {copy.storeSettings}
@@ -157,7 +158,7 @@ export function PublishControl(props: PublishControlProps) {
       ) : (
         mainButton()
       )}
-      <div ref={menuRoot} className="relative lg:hidden">
+      <div ref={menuRoot} className="relative xl:hidden">
         <IconButton
           ref={menuTrigger}
           label={copy.storeMenu}
