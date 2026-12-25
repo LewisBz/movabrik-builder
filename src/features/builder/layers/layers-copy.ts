@@ -73,6 +73,7 @@ export const LAYERS_COPY = defineCopy({
     tapOne: "Tap a layer to move it",
     edit: "Edit",
     // The banner that can become layers.
+    loading: "Opening the layers",
     customize: "Customize this section",
     customizeHint: "Turns the banner into separate layers. You can move, resize and recolour each one.",
   },
@@ -142,6 +143,7 @@ export const LAYERS_COPY = defineCopy({
     removeEverywhere: "Quitar de la tienda",
     tapOne: "Toca una capa para moverla",
     edit: "Editar",
+    loading: "Abriendo las capas",
     customize: "Personalizar esta sección",
     customizeHint: "Convierte el banner en capas separadas. Puedes mover, agrandar y cambiar el color de cada una.",
   },

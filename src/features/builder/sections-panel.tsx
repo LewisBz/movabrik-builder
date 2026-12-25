@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowDownIcon, ArrowUpIcon, Button, ChevronDownIcon, GripIcon, IconButton, Notice, PencilIcon, PlusIcon, TrashIcon } from "@/components/ui";
+import { ArrowDownIcon, ArrowUpIcon, Button, ChevronDownIcon, ErrorState, GripIcon, IconButton, Notice, PencilIcon, PlusIcon, Skeleton, TrashIcon } from "@/components/ui";
+import { describeError } from "@/config/errors";
 import { BLOCK_REGISTRY } from "@/features/blocks/block-registry";
 import { SECTION_LABELS } from "@/features/blocks/section-labels";
 import { MAX_SECTIONS, SECTION_TYPES, type Product, type Section, type SectionType, type StoreSnapshot } from "@/contract";
+import { useLateCode } from "@/features/late-code/late-code";
 import { useLanguage } from "@/i18n/language-context";
 import type { Language } from "@/i18n/language";
-import { LayersForm } from "./layers/layers-form";
 import { LAYERS_COPY } from "./layers/layers-copy";
 import type { LayerTools } from "./layers/layer-tools";
+import { layerEditor } from "./layers/late-layer-editor";
 import { SectionForm, type FormContext } from "./section-form";
 import { fieldLabel } from "./section-form-copy";
 import { MANUAL_EDITS_COPY } from "./manual-edits-copy";
@@ -60,6 +62,7 @@ export function SectionsPanel(props: SectionsPanelProps) {
   // After a move the focus goes back to the same button of the moved block, which sits in a new place.
   const pendingFocus = useRef<string | null>(null);
   const shownId = useRef(selectedId);
+  const { code: editor, failed: editorFailed } = useLateCode(layerEditor, selectedId !== null);
 
   useEffect(() => {
     const key = pendingFocus.current;
@@ -350,8 +353,10 @@ export function SectionsPanel(props: SectionsPanelProps) {
           ) : null}
           {selected.type !== "Composition" ? (
             <SectionForm key={selected.id} ctx={formContext} section={selected} />
-          ) : props.layers === null ? null : (
-            <LayersForm key={selected.id} ctx={formContext} section={selected} tools={props.layers} />
+          ) : props.layers === null ? null : editor === null ? (
+            <LateForm failed={editorFailed} onRetry={layerEditor.ask} />
+          ) : (
+            <editor.LayersForm key={selected.id} ctx={formContext} section={selected} tools={props.layers} />
           )}
         </section>
       )}
@@ -359,6 +364,22 @@ export function SectionsPanel(props: SectionsPanelProps) {
       <p role="status" aria-live="polite" className="sr-only">
         {announcement === null ? "" : announcement(language)}
       </p>
+    </div>
+  );
+}
+
+// Where the form of the layers goes while its code is on the way.
+function LateForm({ failed, onRetry }: { readonly failed: boolean; readonly onRetry: () => void }) {
+  const language = useLanguage();
+  if (failed) {
+    const problem = describeError({ code: "NETWORK" }, language);
+    return <ErrorState title={problem.title} text={problem.action} onRetry={onRetry} headingLevel={3} />;
+  }
+  return (
+    <div role="status" aria-label={LAYERS_COPY[language].loading} className="flex flex-col gap-2">
+      <Skeleton className="h-14" />
+      <Skeleton className="h-14" />
+      <Skeleton className="h-14" />
     </div>
   );
 }
