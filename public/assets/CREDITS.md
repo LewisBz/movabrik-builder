@@ -8,10 +8,10 @@ The illustrations are temporary and drawn in code by `scripts/build-placeholder-
 | File | Kind |
 | --- | --- |
 | perfume-dark-01.webp | AI-generated photo made for this project |
-| perfume-light-01.webp | Original illustration |
+| perfume-light-01.webp | AI-generated photo made for this project |
 | perfume-gold-02.webp | AI-generated photo made for this project |
 | perfume-flatlay-03.webp | Original illustration |
-| fashion-linen-01.webp | Original illustration |
+| fashion-linen-01.webp | AI-generated photo made for this project |
 | fashion-denim-02.webp | AI-generated photo made for this project |
 | fashion-street-03.webp | Original illustration |
 | fashion-leather-04.webp | Original illustration |

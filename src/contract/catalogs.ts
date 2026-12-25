@@ -39,10 +39,10 @@ export interface AssetEntry {
 
 export const ASSET_MANIFEST = [
   { assetId: "perfume-dark-01", alt: "Dark glass perfume bottle on black stone", width: 1280, height: 720, niches: ["perfume"] },
-  { assetId: "perfume-light-01", alt: "Illustration of two pale perfume bottles on a marble ledge", width: 1600, height: 900, niches: ["perfume"] },
+  { assetId: "perfume-light-01", alt: "Two pale perfume bottles on a marble ledge", width: 1600, height: 900, niches: ["perfume"] },
   { assetId: "perfume-gold-02", alt: "Gold-capped perfume bottle beside a red rose", width: 1024, height: 1024, niches: ["perfume"] },
   { assetId: "perfume-flatlay-03", alt: "Illustration of small perfume bottles and petals seen from above", width: 1600, height: 900, niches: ["perfume"] },
-  { assetId: "fashion-linen-01", alt: "Illustration of two folded linen shirts in white and sand", width: 1600, height: 900, niches: ["fashion"] },
+  { assetId: "fashion-linen-01", alt: "Two folded linen shirts in white and sand", width: 1600, height: 900, niches: ["fashion"] },
   { assetId: "fashion-denim-02", alt: "Denim jacket hanging on a wooden hanger", width: 1024, height: 1024, niches: ["fashion"] },
   { assetId: "fashion-street-03", alt: "Illustration of a person in a long camel coat on a pavement", width: 1600, height: 900, niches: ["fashion"] },
   { assetId: "fashion-leather-04", alt: "Illustration of a tan leather handbag on a cream background", width: 1200, height: 1200, niches: ["fashion"] },

@@ -9,10 +9,10 @@ export interface FocalPoint {
 
 export const FOCAL_POINTS: Readonly<Record<AssetId, FocalPoint>> = {
   "perfume-dark-01": { x: 88, y: 50 },
-  "perfume-light-01": { x: 93, y: 50 },
+  "perfume-light-01": { x: 100, y: 50 },
   "perfume-gold-02": { x: 96, y: 41 },
   "perfume-flatlay-03": { x: 100, y: 50 },
-  "fashion-linen-01": { x: 94, y: 50 },
+  "fashion-linen-01": { x: 84, y: 50 },
   "fashion-denim-02": { x: 52, y: 35 },
   "fashion-street-03": { x: 88, y: 50 },
   "fashion-leather-04": { x: 49, y: 47 },
