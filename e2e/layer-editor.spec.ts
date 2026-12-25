@@ -117,6 +117,28 @@ test("the block grows with a picture that is pulled below it, before it is let g
   await expectFramesOnLayers(page);
 });
 
+test("a text that ends up on another one is marked, and the other one is named", async ({ page }) => {
+  await openLayers(page);
+  const notice = page.locator("[data-crossed-text]");
+  await frame(page, "Title").click();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByText("Title: Welcome to our store is now at column 1 and row 4.")).toBeAttached();
+  await expect(notice).toHaveCount(0);
+  await page.keyboard.press("ArrowDown");
+  await expect(notice).toHaveText(/Overlaps Text: Carefully chosen/);
+  // It is whole on screen, and out of the way of both texts.
+  const [says, title, lead, shell] = [await boxOf(notice), await boxOf(layer(page, "title")), await boxOf(layer(page, "lead")), await boxOf(page.locator("[data-store-frame]"))];
+  expect(says.y).toBeGreaterThanOrEqual(shell.y);
+  expect(says.y + says.height).toBeLessThanOrEqual(Math.min(title.y, lead.y));
+  await expectNoProblems(page);
+  // Another layer is chosen: the mark on the frames stays.
+  await frame(page, "Picture").click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator("[data-crossed]")).toHaveCount(2);
+  await page.keyboard.press("Control+z");
+  await expect(page.locator("[data-crossed]")).toHaveCount(0);
+});
+
 test("Escape puts a dragged layer back", async ({ page }) => {
   await openLayers(page);
   const before = await boxOf(frame(page, "Picture"));
@@ -203,6 +225,26 @@ for (const width of [320, 390]) {
       // On the phone design the layers are placed by themselves, and the switch says so.
       await page.getByRole("button", { name: "Phone" }).tap();
       await expect(page.locator("[data-handle]")).toHaveCount(0);
+    });
+
+    test("a finger finds every layer, also the ones that are drawn small", async ({ page }) => {
+      await openLayers(page, { narrow: true });
+      for (const id of ["title", "lead", "button", "image"]) {
+        const box = await boxOf(page.locator(`[data-layer-frame="${id}"]`));
+        const reach = await page.evaluate(
+          ({ id, x, middle }) => {
+            const answers = (y: number) => document.elementFromPoint(x, y)?.closest("[data-layer-frame]")?.getAttribute("data-layer-frame") === id;
+            let [top, bottom] = [middle, middle];
+            while (answers(top - 1)) top--;
+            while (answers(bottom + 1)) bottom++;
+            return bottom - top + 1;
+          },
+          { id, x: Math.round(box.x + box.width / 2), middle: Math.round(box.y + box.height / 2) },
+        );
+        expect(reach, id).toBeGreaterThanOrEqual(24);
+      }
+      // Nothing is on top of another text when a banner has just become layers.
+      await expect(page.locator("[data-crossed]")).toHaveCount(0);
     });
 
     test("a finger moves the layer that was tapped, and scrolls over the others", async ({ page, browserName }) => {

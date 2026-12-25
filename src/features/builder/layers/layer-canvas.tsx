@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DOMAttributes, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DOMAttributes, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { AlertIcon } from "@/components/ui";
 import { cn } from "@/components/ui/cn";
 import type { CompositionProps, Layer, Place, StoreSnapshot } from "@/contract";
 import { layoutComposition } from "@/features/blocks/composition/layout";
@@ -59,11 +60,12 @@ export function LayerCanvas({ frame, shown, tools, focusOnRef, version }: LayerC
   const language = useLanguage();
   const keysId = useId();
   const root = useRef<HTMLDivElement>(null);
-  const area = useGridArea(frame, tools.sectionId, version);
+  const placed = useMemo(() => layoutComposition(shown).layers, [shown]);
+  const texts = useMemo(() => placed.flatMap(({ layer }) => (isText(layer) ? [layer.id] : [])), [placed]);
+  const area = useGridArea(frame, tools.sectionId, texts, version);
   const { theme, layerId, canPlace, locked } = tools;
   const { gesture, start, follow } = useLayerGesture({ scroller: frame, props: shown, theme, tools });
   const [said, setSaid] = useState<Say | null>(null);
-  const placed = useMemo(() => layoutComposition(shown).layers, [shown]);
 
   // A drag writes on the store by itself. Once the store is drawn again, what it shows is what is kept.
   const grid = area?.grid;
@@ -90,6 +92,8 @@ export function LayerCanvas({ frame, shown, tools, focusOnRef, version }: LayerC
   });
   const chosen = frames.find(({ layer }) => layer.id === layerId);
   const moving = gesture !== null && gesture.handle === null;
+  const crossedId = chosen === undefined || gesture !== null ? undefined : area.crossed.get(chosen.layer.id);
+  const crossed = frames.find(({ layer }) => layer.id === crossedId);
 
   function onKeyDown(event: KeyboardEvent, layer: Layer) {
     if (locked || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -146,11 +150,13 @@ export function LayerCanvas({ frame, shown, tools, focusOnRef, version }: LayerC
         {moving ? <div className="absolute rounded-[3px] border-2 border-dashed border-ink ring-2 ring-white" style={styleOf(boxOf(gesture.to, lines))} /> : null}
         {frames.map(({ layer, depth, box }) => {
           const pressed = layer.id === layerId;
+          const mixed = gesture === null && area.crossed.has(layer.id);
           return (
             <button
               key={layer.id}
               type="button"
               data-layer-frame={layer.id}
+              data-crossed={mixed || undefined}
               aria-label={layerName(layer, language)}
               aria-pressed={pressed}
               aria-describedby={keysId}
@@ -175,12 +181,15 @@ export function LayerCanvas({ frame, shown, tools, focusOnRef, version }: LayerC
                 // White between the store and the ring of the editor, so that it is seen on a dark palette.
                 "focus-visible:ring-2 focus-visible:ring-white",
                 canPlace && !locked ? (moving ? "cursor-grabbing" : "cursor-grab") : "cursor-pointer",
-                pressed ? "border-2 border-ink ring-2 ring-white" : "border border-transparent hover:border-ink hover:ring-1 hover:ring-white",
+                pressed ? "border-2 ring-2 ring-white" : mixed ? "border-2 ring-1 ring-white" : "border hover:ring-1 hover:ring-white",
+                mixed ? "border-dashed border-danger" : pressed ? "border-ink" : "border-transparent hover:border-ink",
                 pressed && canPlace && "touch-none",
                 gesture !== null && !pressed && "invisible",
               )}
               style={{ ...styleOf(box), zIndex: depth }}
-            />
+            >
+              <Reach box={box} />
+            </button>
           );
         })}
         {chosen === undefined || !canPlace || locked || moving ? null : (
@@ -191,12 +200,53 @@ export function LayerCanvas({ frame, shown, tools, focusOnRef, version }: LayerC
             })}
           </Handles>
         )}
+        <div role="status">
+          {chosen === undefined || crossed === undefined ? null : (
+            <CrossedNotice box={around(chosen.box, crossed.box)} gridTop={area.block.top + area.top} middle={(lines.columns.at(-1) ?? 0) / 2}>
+              <span className="line-clamp-2 font-medium">{copy.crossed(layerName(crossed.layer, language))}</span>
+              {copy.crossedHint}
+            </CrossedNotice>
+          )}
+        </div>
       </div>
       <p role="status" aria-live="polite" className="sr-only">
         {said === null ? "" : said(language)}
       </p>
     </div>,
     frame,
+  );
+}
+
+// The smallest side that a finger can hit. A store that is drawn small has lower buttons than that.
+const SMALLEST = 24;
+
+// Takes the touches around a small layer. It is wider than the layer and not drawn, so the frame still fits it.
+function Reach({ box }: { readonly box: Box }) {
+  // It starts inside the border of the frame.
+  const [x, y] = [box.width, box.height].map((side) => (side < SMALLEST ? (side - SMALLEST) / 2 - 2 : 0)) as [number, number];
+  return x === 0 && y === 0 ? null : <span aria-hidden="true" className="absolute" style={{ inset: `${y}px ${x}px` }} />;
+}
+
+// The height that the notice takes with its two sentences.
+const NOTICE_ROOM = 110;
+
+// Says that the chosen text is on another one. It goes above the two texts, or below them near the top of the store.
+function CrossedNotice({ box, gridTop, middle, children }: { readonly box: Box; readonly gridTop: number; readonly middle: number; readonly children: ReactNode }) {
+  const below = gridTop + box.top < NOTICE_ROOM;
+  return (
+    <div className="absolute z-50" style={styleOf(box)}>
+      <p
+        data-crossed-text
+        className={cn(
+          "absolute flex w-60 gap-2 rounded-card border border-danger bg-surface p-2 text-xs text-fg shadow-float",
+          below ? "top-full mt-3" : "bottom-full mb-3",
+          box.left > middle ? "right-0" : "left-0",
+        )}
+      >
+        <AlertIcon aria-hidden="true" className="size-4 shrink-0 text-danger-text" />
+        <span>{children}</span>
+      </p>
+    </div>
   );
 }
 
@@ -238,6 +288,12 @@ function Guides({ columns, rows }: { readonly columns: readonly number[]; readon
       <path d={[...columns.map((x) => `M${x} 0V${height}`), ...rows.map((y) => `M0 ${y}H${width}`)].join("")} />
     </svg>
   );
+}
+
+// The smallest box with both inside.
+function around(a: Box, b: Box): Box {
+  const [left, top] = [Math.min(a.left, b.left), Math.min(a.top, b.top)];
+  return { left, top, width: Math.max(a.left + a.width, b.left + b.width) - left, height: Math.max(a.top + a.height, b.top + b.height) - top };
 }
 
 function styleOf({ left, top, width, height }: Box) {

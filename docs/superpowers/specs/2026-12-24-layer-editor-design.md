@@ -104,6 +104,8 @@ Dragging uses pointer events, with no new dependency **(call)**. The code is in 
 - Each frame is a button. Arrow keys move the layer, Shift with the arrow keys changes its size, Delete removes it and Enter opens its settings. The panel has a button for every one of these moves, for a person who cannot drag.
 - While a layer is held, it follows the pointer without drawing the store again. The operation runs when it is let go. Escape puts it back.
 - On a touch screen the first tap chooses a layer and the next one drags it. A finger on any other layer scrolls the preview.
+- Two texts that touch on a wide screen get a red dashed frame, and the chosen one says which text it is on. Nothing is blocked: the owner decides. Phones never have the problem.
+- A frame lower than 24 px answers to a finger in the 24 px around it.
 - The phone design is calculated, so there the layers can be chosen but not dragged until step 3. On a phone, "Customize this section" opens the preview in tablet size.
 
 ## Tests

@@ -12,6 +12,8 @@ export const LAYERS_COPY = defineCopy({
     movedTo: (name: string, col: number, row: number) => `${name} is now at column ${col} and row ${row}.`,
     sizedTo: (name: string, w: number, h: number) => `${name} now takes ${w} columns and ${h} rows.`,
     removed: (name: string) => `${name} removed.`,
+    crossed: (name: string) => `Overlaps ${name}`,
+    crossedHint: "Move one of them so that both can be read.",
     // The panel.
     layers: "Layers",
     layersHint: "Choose a layer here or in the preview, then drag it. The first one is in front.",
@@ -65,6 +67,8 @@ export const LAYERS_COPY = defineCopy({
     movedTo: (name, col, row) => `${name} está ahora en la columna ${col} y la fila ${row}.`,
     sizedTo: (name, w, h) => `${name} ocupa ahora ${w} columnas y ${h} filas.`,
     removed: (name) => `Se quitó ${name}.`,
+    crossed: (name) => `Se cruza con ${name}`,
+    crossedHint: "Mueve una de las dos para que ambas se puedan leer.",
     layers: "Capas",
     layersHint: "Elige una capa aquí o en la vista previa y arrástrala. La primera está adelante.",
     back: "Todas las capas",
