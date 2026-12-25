@@ -9,6 +9,7 @@ import { AssetFallback } from "./asset-fallback";
 export interface AssetPictureProps {
   readonly src: string;
   readonly alt: string;
+  readonly resizable: boolean;
   readonly sizes: string;
   readonly priority: boolean;
   readonly objectPosition: string;
@@ -16,7 +17,7 @@ export interface AssetPictureProps {
   readonly className: string | undefined;
 }
 
-export function AssetPicture({ src, alt, sizes, priority, objectPosition, aspectRatio, className }: AssetPictureProps) {
+export function AssetPicture({ src, alt, resizable, sizes, priority, objectPosition, aspectRatio, className }: AssetPictureProps) {
   const [failures, setFailures] = useState(0);
   if (failures > 1) return <AssetFallback label={alt === "" ? null : alt} aspectRatio={aspectRatio} className={className} />;
 
@@ -28,6 +29,7 @@ export function AssetPicture({ src, alt, sizes, priority, objectPosition, aspect
         alt={alt}
         fill
         sizes={sizes}
+        unoptimized={!resizable}
         preload={priority}
         className="object-cover"
         style={{ objectPosition }}

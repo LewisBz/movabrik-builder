@@ -25,6 +25,19 @@ describe("AssetImage", () => {
     expect(container.querySelector("img")).toBeNull();
   });
 
+  it("asks for a photo of the store at its own address, which the optimizer of the hosting cannot read", () => {
+    const photo = `photo-${"a".repeat(32)}`;
+    render(<AssetImage assetId={photo} sizes="100vw" />);
+    const image = screen.getByAltText("Photo of the store");
+    expect(new URL(image.getAttribute("src") ?? "", window.location.href).pathname).toBe(`/media/${photo}`);
+    expect(image).not.toHaveAttribute("srcset");
+  });
+
+  it("still lets the optimizer choose a size of the image bank", () => {
+    render(<AssetImage assetId={KNOWN} sizes="100vw" />);
+    expect(screen.getByAltText(ALT).getAttribute("srcset")).toContain("/_next/image");
+  });
+
   it("asks for the file once more when it fails to load", () => {
     render(<AssetImage assetId={KNOWN} sizes="100vw" />);
     const first = screen.getByAltText(ALT);

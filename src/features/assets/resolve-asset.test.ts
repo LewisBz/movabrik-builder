@@ -13,6 +13,7 @@ describe("resolveAsset", () => {
     expect(resolveAsset(asset.assetId)).toEqual({
       src: `${ASSET_BASE_URL}/${asset.assetId}.webp`,
       alt: asset.alt,
+      resizable: true,
       width: asset.width,
       height: asset.height,
       focalPoint: FOCAL_POINTS[asset.assetId],
