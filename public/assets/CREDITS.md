@@ -22,4 +22,4 @@ The illustrations are temporary and drawn in code by `scripts/build-placeholder-
 | tech-phone-02.webp | Original illustration |
 | tech-circuit-03.webp | Original illustration |
 | tech-speaker-04.webp | Original illustration |
-| neutral-texture-01.webp | Original illustration |
+| neutral-texture-01.webp | AI-generated photo made for this project |

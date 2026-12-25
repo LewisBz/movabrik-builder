@@ -23,5 +23,5 @@ export const FOCAL_POINTS: Readonly<Record<AssetId, FocalPoint>> = {
   "tech-phone-02": { x: 50, y: 34 },
   "tech-circuit-03": { x: 93, y: 50 },
   "tech-speaker-04": { x: 50, y: 50 },
-  "neutral-texture-01": { x: 96, y: 50 },
+  "neutral-texture-01": { x: 91, y: 50 },
 };

@@ -331,27 +331,6 @@ function techCircuit() {
   );
 }
 
-function neutralBoxes() {
-  // Front face lit, right side in shade, top the lightest.
-  const box = (x, y, w, h, d) =>
-    lifted(
-      path(`M${x} ${y}L${x + d} ${y - d * 0.55}H${x + w + d}L${x + w} ${y}Z`, "#d9bd93") +
-        path(`M${x + w} ${y}L${x + w + d} ${y - d * 0.55}V${y + h - d * 0.55}L${x + w} ${y + h}Z`, "#a98a62") +
-        rect(x, y, w, h, "#c6a678") +
-        path(`M${x + w * 0.4} ${y}l${d} ${-d * 0.55}h${w * 0.2}l${-d} ${d * 0.55}Z`, "#b59568") +
-        rect(x + w * 0.4, y, w * 0.2, h * 0.28, "#b59568"),
-    );
-  return (
-    room(WIDE, { wall: "#e9e4da", table: "#cfc8bb", edge: "#e3ddd2", horizon: 650 }) +
-    contact(1100, 790, 320, 30) +
-    box(850, 510, 400, 280, 120) +
-    box(920, 290, 260, 175, 90) +
-    contact(1400, 820, 130, 22) +
-    box(1310, 670, 170, 150, 70)
-  );
-}
-
-// Delete an id from this list once its final photo is in public/assets.
 const ILLUSTRATIONS = {
   "perfume-flatlay-03": [WIDE, perfumeFlatlay],
   "fashion-street-03": [WIDE, fashionStreet],
@@ -363,7 +342,6 @@ const ILLUSTRATIONS = {
   "tech-phone-02": [SQUARE, techPhone],
   "tech-circuit-03": [WIDE, techCircuit],
   "tech-speaker-04": [SQUARE, techSpeaker],
-  "neutral-texture-01": [WIDE, neutralBoxes],
 };
 
 const outputDir = join(import.meta.dirname, "..", "public", "assets");

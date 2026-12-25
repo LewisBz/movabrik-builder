@@ -18,5 +18,5 @@ export const ALT_IN_SPANISH: Readonly<Record<AssetId, string>> = {
   "tech-phone-02": "Ilustración de un teléfono inteligente visto de frente y por detrás",
   "tech-circuit-03": "Ilustración de una placa de circuito impreso con chips y contactos de cobre",
   "tech-speaker-04": "Ilustración de un parlante inalámbrico forrado en tela sobre un estante",
-  "neutral-texture-01": "Ilustración de cajas de cartón kraft lisas contra una pared clara",
+  "neutral-texture-01": "Cajas de cartón kraft lisas contra una pared clara",
 };

@@ -53,7 +53,7 @@ export const ASSET_MANIFEST = [
   { assetId: "tech-phone-02", alt: "Illustration of a smartphone shown from the front and the back", width: 1200, height: 1200, niches: ["tech"] },
   { assetId: "tech-circuit-03", alt: "Illustration of a printed circuit board with chips and copper contacts", width: 1600, height: 900, niches: ["tech"] },
   { assetId: "tech-speaker-04", alt: "Illustration of a fabric-covered wireless speaker on a shelf", width: 1200, height: 1200, niches: ["tech"] },
-  { assetId: "neutral-texture-01", alt: "Illustration of plain kraft cardboard boxes against a light wall", width: 1600, height: 900, niches: ["neutral"] },
+  { assetId: "neutral-texture-01", alt: "Plain kraft cardboard boxes against a light wall", width: 1600, height: 900, niches: ["neutral"] },
 ] as const satisfies readonly AssetEntry[];
 
 export const ASSET_IDS = ASSET_MANIFEST.map((asset) => asset.assetId) as [
