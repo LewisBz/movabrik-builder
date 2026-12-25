@@ -39,10 +39,18 @@ test("a merchant opens a store and a customer buys in it", async ({ page, browse
     await page.getByRole("button", { name: "Create store" }).click();
     await expect(page).toHaveURL(/\/builder$/);
     await page.getByLabel("Describe your store").fill("quiero vender perfumes elegantes, estilo oscuro");
-    await page.getByRole("button", { name: /^(Build my store|Apply changes)$/ }).click();
-    await expect(page.getByLabel("Describe your store")).toBeEmpty();
+    await page.getByRole("button", { name: "Build my store" }).click();
+    await expect(page.getByLabel("Describe the change you want")).toBeEmpty();
     await page.reload();
     await expect(canvas(page)).toBeVisible();
+  });
+
+  await test.step("ask the assistant for one change, and undo it", async () => {
+    await page.getByLabel("Describe the change you want").fill("Make the title bigger");
+    await page.getByRole("button", { name: "Apply change" }).click();
+    await expect(page.getByRole("heading", { level: 2, name: "Change made" })).toBeVisible();
+    await page.getByRole("region", { name: "Assistant" }).getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText("Unsaved changes", { exact: true })).toHaveCount(0);
   });
 
   await test.step("add a product with a photo from the computer, and use the photo in the banner", async () => {

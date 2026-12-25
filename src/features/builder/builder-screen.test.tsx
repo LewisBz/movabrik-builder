@@ -65,12 +65,13 @@ async function renderWorkspace(harness: Harness) {
       </CurrentStoreProvider>
     </GatewayProvider>,
   );
-  await screen.findByLabelText("Describe your store");
+  await screen.findByLabelText(/^Describe (your store|the change you want)$/);
   return rendered;
 }
 
-const buildButton = (name = "Build my store") => screen.getByRole("button", { name });
-const requestBox = () => screen.getByLabelText("Describe your store");
+// A store that exists has two buttons: one for a change and one to build everything again.
+const buildButton = (name: string | RegExp = /^(Build my|Rebuild) store$/) => screen.getByRole("button", { name });
+const requestBox = () => screen.getByLabelText(/^Describe (your store|the change you want)$/);
 
 async function buildWith(text: string) {
   await userEvent.type(requestBox(), text);
@@ -115,7 +116,7 @@ describe("coming back to a store that was built before", () => {
     const card = (await screen.findByRole("heading", { level: 2, name: "Last change" })).closest("section") as HTMLElement;
     expect(within(card).getByText(`“${PERFUME_REQUEST}”`)).toBeInTheDocument();
     expect(within(card).getAllByText("37.5%").length).toBeGreaterThan(0);
-    expect(buildButton("Apply changes")).toBeEnabled();
+    expect(buildButton("Apply change")).toBeEnabled();
     expect(screen.queryByRole("heading", { name: "Try an example" })).not.toBeInTheDocument();
   });
 });
@@ -176,7 +177,7 @@ describe("leaving while a store is being built", () => {
     expect(await screen.findByText("Your new store is ready")).toBeInTheDocument();
 
     rerender(at(harness, "builder"));
-    expect(await screen.findByLabelText("Describe your store")).toHaveValue("");
+    expect(await screen.findByLabelText("Describe the change you want")).toHaveValue("");
     expect(screen.queryByText("Building your store")).not.toBeInTheDocument();
   });
 
@@ -220,7 +221,7 @@ describe("first use and sending", () => {
     expect(within(card).getByText("Average margin is total profit divided by total price.")).toBeInTheDocument();
     expect(within(table).getAllByText("37.5%").length).toBeGreaterThan(0);
 
-    expect(screen.getByRole("button", { name: "Apply changes" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Apply change" })).toBeInTheDocument();
     expect(requestBox()).toHaveValue("");
     expect(screen.getAllByText(/New store ready in the preview/).length).toBeGreaterThan(0);
   });
@@ -233,7 +234,7 @@ describe("first use and sending", () => {
     expect(screen.queryByRole("heading", { name: "Try an example" })).not.toBeInTheDocument();
 
     await userEvent.type(requestBox(), "tienda de tecnología oscura");
-    await userEvent.click(buildButton("Apply changes"));
+    await userEvent.click(buildButton("Rebuild store"));
     const heading = await screen.findByRole("heading", { level: 2, name: "Earlier requests" });
     expect(within(heading.closest("section") as HTMLElement).getAllByRole("button").map((item) => item.textContent)).toEqual([PERFUME_REQUEST]);
   });

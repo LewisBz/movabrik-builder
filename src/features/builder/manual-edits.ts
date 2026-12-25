@@ -119,10 +119,16 @@ export function moveSectionTo(
 }
 
 // Adds a block with the registry's defaults. Navbar goes first, Footer last, other blocks before the Footer.
-export function addSection(snapshot: StoreSnapshot, type: SectionType, productIds: readonly string[], language: Language = "en"): EditResult {
+export function addSection(
+  snapshot: StoreSnapshot,
+  type: SectionType,
+  productIds: readonly string[],
+  language: Language = "en",
+  id: string = nextSectionId(type, snapshot.sections),
+): EditResult {
   const reason = addBlockedReason(snapshot, type, language);
   if (reason !== null) return { ok: false, reason };
-  const id = nextSectionId(type, snapshot.sections);
+  if (indexOfSection(snapshot, id) !== -1) return { ok: false, reason: MANUAL_EDITS_COPY[language].idTaken };
   const props = BLOCK_REGISTRY[type].createProps(snapshot.language, snapshot.theme);
   const section: unknown = { id, type, props };
   const footerIndex = snapshot.sections.findIndex((item) => item.type === "Footer");

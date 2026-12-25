@@ -5,7 +5,8 @@ import { Button, Field, Notice, Textarea } from "@/components/ui";
 import { LIMITS, type Currency, type Product, type StoreSnapshot } from "@/contract";
 import { featuredProblems } from "@/features/blocks/stored-snapshot";
 import { useLanguage } from "@/i18n/language-context";
-import type { BuildOutcome, Operation } from "./editor-state";
+import { isAssistantBusy, type AssistantAnswer, type AssistantTask, type BuildOutcome, type Operation } from "./editor-state";
+import { AnswerCard } from "./answer-card";
 import { ASSISTANT_COPY } from "./assistant-copy";
 import { secondsUntil } from "./failure-copy";
 import { BuildFailure } from "./build-failure";
@@ -13,9 +14,10 @@ import { BuildPlan, BuildTimer } from "./build-progress";
 import { FeaturedNotice } from "./featured-notice";
 import { chosenProducts } from "@/features/profit/chosen-products";
 import { profitSummary } from "@/features/profit/profit-summary";
+import { ProfitTable } from "./profit-table";
 import { ResultCard } from "./result-card";
 import type { PromptBox } from "./prompt-draft";
-import { promptProblem, REQUEST_EXAMPLES, type PromptProblem } from "./prompt-rules";
+import { changeExamples, promptProblem, REQUEST_EXAMPLES, type PromptProblem } from "./prompt-rules";
 import { useClock } from "./use-clock";
 
 export interface AssistantPanelProps {
@@ -23,14 +25,20 @@ export interface AssistantPanelProps {
   readonly box: PromptBox;
   readonly operation: Operation;
   readonly outcome: BuildOutcome | null;
+  readonly answer: AssistantAnswer | null;
+  // The store is still the template that every store starts with, so there is nothing to change yet.
+  readonly fresh: boolean;
+  // The name of what is chosen on the preview, which is what "this" means in a request.
+  readonly chosen: string | null;
   readonly history: readonly string[];
   readonly products: readonly Product[];
   readonly currency: Currency;
   readonly snapshot: StoreSnapshot;
   readonly importing: boolean;
   readonly onImport: () => void;
-  readonly onSubmit: (text: string) => void;
-  // A restore or a publication is running, so a new build has to wait for it.
+  readonly onSubmit: (text: string, task: AssistantTask) => void;
+  readonly onUndo: (() => void) | null;
+  // A restore or a publication is running, so a new request has to wait for it.
   readonly blocked: boolean;
   readonly onLoadLatest: () => void;
   // The draft moved somewhere else while this editor holds unsaved changes, so the user has to choose.
@@ -38,63 +46,65 @@ export interface AssistantPanelProps {
   readonly onKeepChanges: () => void;
 }
 
-// The left panel. Before the first result it reads from the top: the request box, then help to fill it. Once there
-// is a result it leads with what changed and the profit, and the request box stays at the bottom. The box keeps
-// its place in the tree in both arrangements, so typing and focus survive the change.
+// The left panel. For a new store it reads from the top: the request box, then help to fill it. After that it leads with
+// what changed and the profit, and the request box stays at the bottom, for one change at a time. Building the whole store
+// again is a button of its own, so nobody loses a store by asking for a detail. The box keeps its place in the tree in
+// both arrangements, so typing and focus survive the change.
 export function AssistantPanel(props: AssistantPanelProps) {
-  const { className, box, operation, outcome, history, products, currency, snapshot } = props;
+  const { className, box, operation, outcome, answer, fresh, history, products, currency, snapshot } = props;
   const language = useLanguage();
   const copy = ASSISTANT_COPY[language];
   const prompt = useSyncExternalStore(box.subscribe, box.read, box.read);
   const [problem, setProblem] = useState<PromptProblem | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
-  const generating = operation.kind === "generating";
+  const working = isAssistantBusy(operation);
+  const main: AssistantTask = fresh ? "build" : "change";
   const failure = operation.kind === "failed" ? operation.failure : null;
   const retryUntil = operation.kind === "failed" ? operation.retryUntil : null;
   const now = useClock(retryUntil !== null);
   const secondsLeft = secondsUntil(retryUntil, now);
   const waiting = secondsLeft > 0;
-  const hasBuilt = outcome !== null;
   // Read once for each store, not for each letter of a request.
   const profit = useMemo(() => profitSummary(chosenProducts(snapshot, products)), [snapshot, products]);
   const missing = useMemo(() => featuredProblems(snapshot, products), [snapshot, products]);
 
-  // A build moves and disables the controls it was started from, which drops the focus at the top of the page. When
+  // A request moves and disables the controls it was started from, which drops the focus at the top of the page. When
   // it ends, the focus goes to what there is to read, or back to the box, unless the user has gone elsewhere.
   const panel = useRef<HTMLElement>(null);
-  const wasGenerating = useRef(false);
+  const wasWorking = useRef(false);
   useEffect(() => {
-    if (generating) {
-      wasGenerating.current = true;
+    if (working) {
+      wasWorking.current = true;
       return;
     }
-    if (!wasGenerating.current) return;
-    wasGenerating.current = false;
+    if (!wasWorking.current) return;
+    wasWorking.current = false;
     const active = document.activeElement;
     if (active !== document.body && !panel.current?.contains(active)) return;
     const result = failure === null ? panel.current?.querySelector<HTMLElement>("#result-title") : null;
     (result ?? field.current)?.focus();
-  }, [generating, failure]);
+  }, [working, failure]);
 
   // A new result is read from its top, also when the panel was scrolled to the button that asked for it, and also
   // when it is first looked at later, as on a narrow screen, which shows the preview first.
-  const readFrom = useRef<number | null>(null);
+  const result = answer !== null ? `answer:${answer.sequence}` : outcome !== null ? `build:${outcome.sequence}` : null;
+  const readFrom = useRef<string | null>(null);
   useEffect(() => {
     const element = panel.current;
-    if (!outcome || !element || element.clientHeight === 0 || readFrom.current === outcome.sequence) return;
-    readFrom.current = outcome.sequence;
+    if (result === null || !element || element.clientHeight === 0 || readFrom.current === result) return;
+    readFrom.current = result;
     element.scrollTop = 0;
   });
 
-  function submit(text: string) {
+  function submit(text: string, task: AssistantTask) {
     const found = promptProblem(text);
     setProblem(found);
     if (found !== null) {
       field.current?.focus();
       return;
     }
-    props.onSubmit(text.trim());
+    props.onSubmit(text.trim(), task);
   }
 
   function fill(text: string) {
@@ -106,12 +116,17 @@ export function AssistantPanel(props: AssistantPanelProps) {
   function sendFromKeyboard(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
-    if (!generating && !waiting && !props.blocked) submit(prompt);
+    if (!working && !waiting && !props.blocked) submit(prompt, main);
   }
 
   const status =
-    failure !== null && !generating ? (
-      <BuildFailure failure={failure} secondsLeft={secondsLeft} onRetry={() => submit(prompt)} onLoadLatest={props.onLoadLatest} />
+    operation.kind === "failed" ? (
+      <BuildFailure
+        failure={operation.failure}
+        secondsLeft={secondsLeft}
+        onRetry={() => submit(prompt, operation.task)}
+        onLoadLatest={props.onLoadLatest}
+      />
     ) : null;
 
   const elsewhere = props.changedElsewhere ? (
@@ -151,30 +166,29 @@ export function AssistantPanel(props: AssistantPanelProps) {
   const featured = <FeaturedNotice {...missing} />;
 
   // The last request is already shown with its result.
-  const earlier = history.filter((request) => request !== outcome?.prompt);
+  const last = (answer ?? outcome)?.prompt;
+  const earlier = history.filter((request) => request !== last);
+  const examples = fresh ? REQUEST_EXAMPLES[language].map((example) => example.text) : changeExamples(language, snapshot.theme.paletteId).filter((text) => text !== last);
   const suggestions = (
     <>
-      {/* Examples help to start. After the first build they would only push the result out of view. */}
-      {hasBuilt ? null : (
-        <RequestList
-          id="examples-title"
-          title={copy.tryExample}
-          items={REQUEST_EXAMPLES[language].map((example) => example.text)}
-          disabled={generating}
-          onPick={fill}
-          boxed
-        />
-      )}
-      {earlier.length > 0 ? <RequestList id="history-title" title={copy.earlier} items={earlier} disabled={generating} onPick={fill} /> : null}
+      <RequestList id="examples-title" title={fresh ? copy.tryExample : copy.tryChange} items={examples} disabled={working} onPick={fill} boxed />
+      {earlier.length > 0 ? <RequestList id="history-title" title={copy.earlier} items={earlier} disabled={working} onPick={fill} /> : null}
     </>
   );
 
   const send = (
-    // While building it is loading, not disabled: a disabled button loses the focus.
-    <Button size={hasBuilt ? "md" : "lg"} loading={generating} disabled={!generating && (waiting || props.blocked)} onClick={() => submit(prompt)}>
-      {hasBuilt ? copy.apply : copy.build}
+    // While working it is loading, not disabled: a disabled button loses the focus.
+    <Button size={fresh ? "lg" : "md"} loading={working} disabled={!working && (waiting || props.blocked)} onClick={() => submit(prompt, main)}>
+      {fresh ? copy.build : copy.apply}
     </Button>
   );
+
+  const timer =
+    operation.kind === "generating" ? (
+      <BuildTimer key="build" startedAt={operation.startedAt} />
+    ) : operation.kind === "changing" ? (
+      <BuildTimer key="change" label={copy.workingOnChange} />
+    ) : null;
 
   return (
     <section
@@ -182,55 +196,63 @@ export function AssistantPanel(props: AssistantPanelProps) {
       aria-label={copy.panel}
       // On a very short screen, such as one zoomed to 200%, the whole panel scrolls as one: two areas that scroll
       // on their own would leave a few lines for the result.
-      className={`flex min-h-0 flex-col bg-surface ${hasBuilt ? "overflow-hidden [@media(max-height:30rem)]:overflow-y-auto" : "overflow-y-auto"} ${className}`}
+      className={`flex min-h-0 flex-col bg-surface ${fresh ? "overflow-y-auto" : "overflow-hidden [@media(max-height:30rem)]:overflow-y-auto"} ${className}`}
     >
-      {outcome !== null ? (
+      {fresh ? null : (
         // A new result starts again at the top.
-        <div key={`results-${outcome.sequence}`} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 [@media(max-height:30rem)]:flex-none [@media(max-height:30rem)]:overflow-visible">
-          <ResultCard outcome={outcome} profit={profit} currency={currency} onTryAgain={() => submit(outcome.prompt)} />
+        <div key={`results-${result ?? "none"}`} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 [@media(max-height:30rem)]:flex-none [@media(max-height:30rem)]:overflow-visible">
+          {answer !== null ? (
+            <>
+              <AnswerCard answer={answer} snapshot={snapshot} onUndo={props.onUndo} />
+              <ProfitTable profit={profit} currency={currency} />
+            </>
+          ) : outcome !== null ? (
+            <ResultCard outcome={outcome} profit={profit} currency={currency} onTryAgain={() => submit(outcome.prompt, "build")} />
+          ) : null}
           {featured}
           {catalogue}
           {suggestions}
         </div>
-      ) : null}
+      )}
 
       <div
         key="composer"
-        className={hasBuilt ? "flex max-h-[70%] shrink-0 flex-col gap-2 overflow-y-auto border-t border-border px-4 py-2 [@media(max-height:30rem)]:max-h-none [@media(max-height:30rem)]:overflow-visible" : "flex flex-col gap-3 p-4 sm:p-6 sm:pb-5"}
+        className={!fresh ? "flex max-h-[70%] shrink-0 flex-col gap-2 overflow-y-auto border-t border-border px-4 py-2 [@media(max-height:30rem)]:max-h-none [@media(max-height:30rem)]:overflow-visible" : "flex flex-col gap-3 p-4 sm:p-6 sm:pb-5"}
       >
         {elsewhere}
-        {hasBuilt ? null : featured}
+        {fresh ? featured : null}
         {/* A failure goes above the box, where it is in view on the shortest screens. */}
         {status ??
-          (hasBuilt ? null : (
-            <p className="text-sm text-fg-muted">
-              {copy.describeHint}
-            </p>
-          ))}
+          (fresh ? <p className="text-sm text-fg-muted">{copy.describeHint}</p> : null)}
+        {props.chosen === null || fresh ? null : <p className="truncate text-sm text-fg-muted">{copy.chosen(props.chosen)}</p>}
         <Field
-          label={copy.describeLabel}
+          label={fresh ? copy.describeLabel : copy.changeLabel}
           counter
           maxLength={LIMITS.prompt.max}
           error={problem === null ? undefined : problem === "too-short" ? copy.tooShort(LIMITS.prompt.min) : copy.tooLong(LIMITS.prompt.max)}
-          className={hasBuilt ? "gap-2" : "gap-1"}
+          className={fresh ? "gap-1" : "gap-2"}
           // Under a result the box sits at the bottom, chat-like: its button shares the counter's row.
-          hideLabel={hasBuilt}
+          hideLabel={!fresh}
           footer={
-            hasBuilt ? (
-              <div className="flex items-center gap-3">
+            fresh ? undefined : (
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
                 {send}
-                {operation.kind === "generating" ? <BuildTimer startedAt={operation.startedAt} /> : null}
+                {timer ?? (
+                  <Button variant="ghost" size="sm" disabled={waiting || props.blocked} onClick={() => submit(prompt, "build")}>
+                    {copy.rebuild}
+                  </Button>
+                )}
               </div>
-            ) : undefined
+            )
           }
         >
           <Textarea
             ref={field}
-            rows={hasBuilt ? 2 : 4}
-            className={hasBuilt ? "min-h-16!" : undefined}
+            rows={fresh ? 4 : 2}
+            className={fresh ? undefined : "min-h-16!"}
             value={prompt}
-            disabled={generating}
-            placeholder={hasBuilt ? copy.placeholderChange : copy.placeholderNew}
+            disabled={working}
+            placeholder={fresh ? copy.placeholderNew : copy.placeholderChange}
             onChange={(event) => {
               setProblem(null);
               box.write(event.target.value);
@@ -238,17 +260,17 @@ export function AssistantPanel(props: AssistantPanelProps) {
             onKeyDown={sendFromKeyboard}
           />
         </Field>
-        {hasBuilt ? null : (
+        {fresh ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {send}
-            {operation.kind === "generating" ? <BuildTimer startedAt={operation.startedAt} /> : <p className="text-sm text-fg-subtle">{copy.sendsHint}</p>}
+            {timer ?? <p className="text-sm text-fg-subtle">{copy.sendsHint}</p>}
           </div>
-        )}
+        ) : null}
       </div>
 
-      {outcome === null ? (
+      {fresh ? (
         <div key="help" className="flex flex-col gap-5 px-4 pb-4 sm:px-6 sm:pb-6">
-          {generating ? <BuildPlan /> : null}
+          {working ? <BuildPlan /> : null}
           {catalogue}
           {suggestions}
         </div>

@@ -91,6 +91,14 @@ export function BuilderWorkspace({ store }: { readonly store: Store }) {
       setPane("preview");
       setNotice(usedFallback ? { kind: "fallback" } : { kind: "built", summary });
     },
+    onAnswered: ({ prompt: request, changed }) => {
+      setHistory((current) => addToHistory(current, request));
+      // Without a change the request stays in the box, so the user can say it in other words.
+      if (!changed) return;
+      box.write("");
+      setPane("preview");
+      setNotice({ kind: "changed" });
+    },
     device,
     onDeviceChange: setDevice,
     pane,

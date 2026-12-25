@@ -100,7 +100,7 @@ test.describe("orders", () => {
     await owner.page.goto("/");
     await waitForHydration(owner.page);
     await owner.page.getByRole("main").getByRole("button", { name: "Try the demo" }).click();
-    await owner.page.getByLabel("Describe your store").fill("quiero vender perfumes elegantes, estilo oscuro");
+    await owner.page.getByLabel(/^Describe (your store|the change you want)$/).fill("quiero vender perfumes elegantes, estilo oscuro");
     await owner.page.getByRole("button", { name: "Build my store" }).click();
     await expect(owner.page.getByRole("heading", { name: "Last change" })).toBeVisible();
 

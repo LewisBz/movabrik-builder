@@ -7,6 +7,7 @@ import {
   MAX_PHOTOS_PER_STORE,
   MONEY_MAX_MINOR,
   PasswordResetSchema,
+  ProposeEditsSchema,
   RevisionRefSchema,
   SaveRevisionSchema,
   SignUpSchema,
@@ -38,6 +39,7 @@ import {
   type StorefrontGateway,
 } from "@/contract";
 import { MOCK_STORAGE_KEY, SUPPLIER_CATALOG, suggestPrice, type SupplierItem } from "./fixtures";
+import { suggestEdits } from "./assistant";
 import { generateSnapshot } from "./generation";
 import { createFixtureState, digestPassword, MockStateSchema, type MockState, type StoreRecord } from "./state";
 
@@ -69,7 +71,7 @@ export interface MockGatewayOptions {
   readonly generator?: (prompt: string) => unknown;
 }
 
-export const PROMPT_LIMIT = 15;
+export const PROMPT_LIMIT = 30;
 const PROMPT_WINDOW_MS = 60 * 60 * 1000;
 const CURRENCY = "COP";
 const MAX_REVISION_MESSAGE = 120;
@@ -134,6 +136,19 @@ export function createMockGateway(options: MockGatewayOptions = {}): StorefrontG
 
   function pruneHistory(nowMs: number): void {
     state.promptLog = state.promptLog.filter((entry) => nowMs - Date.parse(entry.at) < PROMPT_WINDOW_MS);
+  }
+
+  // One use of the assistant, for a whole store or for one change.
+  function countPrompt(userId: string): Result<null> {
+    const nowMs = now().getTime();
+    pruneHistory(nowMs);
+    const mine = state.promptLog.filter((entry) => entry.userId === userId);
+    if (mine.length >= PROMPT_LIMIT) {
+      const oldest = Math.min(...mine.map((entry) => Date.parse(entry.at)));
+      return fail("RATE_LIMITED", Math.ceil((oldest + PROMPT_WINDOW_MS - nowMs) / 1000));
+    }
+    state.promptLog.push({ userId, at: now().toISOString() });
+    return ok(null);
   }
 
   function commitRevision(
@@ -279,14 +294,8 @@ export function createMockGateway(options: MockGatewayOptions = {}): StorefrontG
         if (!record) return fail("NOT_FOUND");
         if (record.store.draftRevId !== parsed.data.baseRevId) return fail("CONFLICT");
 
-        const nowMs = now().getTime();
-        pruneHistory(nowMs);
-        const mine = state.promptLog.filter((entry) => entry.userId === userId);
-        if (mine.length >= PROMPT_LIMIT) {
-          const oldest = Math.min(...mine.map((entry) => Date.parse(entry.at)));
-          return fail("RATE_LIMITED", Math.ceil((oldest + PROMPT_WINDOW_MS - nowMs) / 1000));
-        }
-        state.promptLog.push({ userId, at: now().toISOString() });
+        const allowed = countPrompt(userId);
+        if (!allowed.ok) return allowed;
 
         const products = productsOf(record.store.id);
         const candidate = options.generator
@@ -306,6 +315,18 @@ export function createMockGateway(options: MockGatewayOptions = {}): StorefrontG
           parentRevId: parsed.data.baseRevId,
         });
         return ok({ revision, usedFallback });
+      });
+    },
+
+    async proposeEdits(input) {
+      return call("proposeEdits", () => {
+        const userId = state.session?.userId;
+        if (!userId) return fail("UNAUTHENTICATED");
+        const parsed = ProposeEditsSchema.safeParse(input);
+        if (!parsed.success) return fail("VALIDATION");
+        if (!ownStore(userId, parsed.data.storeId)) return fail("NOT_FOUND");
+        const allowed = countPrompt(userId);
+        return allowed.ok ? ok(suggestEdits(parsed.data)) : allowed;
       });
     },
 

@@ -37,7 +37,7 @@ test("from the landing to an order with the keyboard only", async ({ page, brows
   test.slow();
   await page.goto("/");
   await press(page, /^Try the demo$/);
-  await expect(page.getByLabel("Describe your store")).toBeVisible();
+  await expect(page.getByLabel(/^Describe (your store|the change you want)$/)).toBeVisible();
 
   await write(page, /^Describe your store/, "quiero vender perfumes elegantes, estilo oscuro");
   await press(page, /^Build my store$/);

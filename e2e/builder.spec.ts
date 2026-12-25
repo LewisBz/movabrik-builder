@@ -6,8 +6,8 @@ const HOME = "tienda de hogar con lámparas y platos de cerámica, estilo claro"
 const MOCK_STATE_KEY = "storefront-builder.mock-state";
 
 const demoButton = (page: Page) => page.getByRole("main").getByRole("button", { name: "Try the demo" });
-const request = (page: Page) => page.getByLabel("Describe your store");
-const build = (page: Page) => page.getByRole("button", { name: /^(Build my store|Apply changes)$/ });
+const request = (page: Page) => page.getByLabel(/^Describe (your store|the change you want)$/);
+const build = (page: Page) => page.getByRole("button", { name: /^(Build my store|Rebuild store)$/ });
 const preview = (page: Page) => page.getByRole("region", { name: /Store preview/ });
 const lastChange = (page: Page) => page.getByRole("heading", { level: 2, name: "Last change" });
 const assistantAlert = (page: Page) => page.getByRole("region", { name: "Assistant" }).getByRole("alert");
@@ -38,7 +38,7 @@ async function editStoredState(page: Page, edit: "rate-limit" | "sign-out" | "st
       const owner = state.session.userId as string;
       if (kind === "rate-limit") {
         const at = new Date().toISOString();
-        for (let index = 0; index < 15; index += 1) state.promptLog.push({ userId: owner, at });
+        for (let index = 0; index < 30; index += 1) state.promptLog.push({ userId: owner, at });
       } else if (kind === "sign-out") {
         state.session = null;
       } else {
@@ -103,7 +103,7 @@ test.describe("builder", () => {
     await request(page).fill(HOME);
     await build(page).click();
     await expect(page.getByText(`“${HOME}”`)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Apply changes" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Apply change" })).toBeVisible();
     const light = await backgroundOf(page);
 
     expect(dark).not.toBe(light);

@@ -1,4 +1,5 @@
-import { LIMITS } from "@/contract";
+import { LIMITS, PALETTES, type Palette } from "@/contract";
+import { isDarkColour } from "@/features/theme/color";
 import type { Language } from "@/i18n/language";
 
 export type PromptProblem = "too-short" | "too-long";
@@ -32,6 +33,14 @@ export const REQUEST_EXAMPLES: Readonly<Record<Language, readonly RequestExample
     { key: "tech-dark", text: "quiero vender tecnología y audífonos, estilo oscuro" },
   ],
 };
+
+// Small changes that show what the assistant can do to a store that exists. The simulated assistant reads them too.
+export function changeExamples(language: Language, paletteId: Palette["id"]): readonly string[] {
+  const isDark = isDarkColour(PALETTES.find(({ id }) => id === paletteId)?.background ?? "#FFFFFF");
+  return language === "es"
+    ? ["Haz el título más grande", `Pon colores ${isDark ? "claros" : "oscuros"}`, "Oculta la imagen en el celular"]
+    : ["Make the title bigger", `Use ${isDark ? "light" : "dark"} colours`, "Hide the picture on phones"];
+}
 
 export const HISTORY_LIMIT = 5;
 

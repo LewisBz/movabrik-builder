@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import {
   toPublicProduct,
   validateSnapshot,
+  type EditFocus,
   type GenerationResult,
   type Result,
   type Store,
@@ -26,7 +27,19 @@ import { summaryText } from "@/features/versions/summary-text";
 import { ViewingBar } from "@/features/versions/version-viewing-bar";
 import { VersionsPanel } from "@/features/versions/versions-panel";
 import { useCopy, useLanguage } from "@/i18n/language-context";
-import { buildOf, changedElsewhere, createEditorState, draftStatus, editorReducer, isDirty, snapshotKey, type RestoreRequest } from "./editor-state";
+import {
+  buildOf,
+  changedElsewhere,
+  createEditorState,
+  draftStatus,
+  editorReducer,
+  isAssistantBusy,
+  isBusy,
+  isDirty,
+  snapshotKey,
+  type AssistantTask,
+  type RestoreRequest,
+} from "./editor-state";
 import { removeSection, setNavbarName, summarizeChange, type EditResult } from "./manual-edits";
 import { MANUAL_EDITS_COPY } from "./manual-edits-copy";
 import { PREVIEW_COPY } from "./preview-copy";
@@ -40,6 +53,9 @@ import { useUnsavedRecovery } from "./use-unsaved-recovery";
 import { useLeaveGuard } from "./use-leave-guard";
 import { useUndoKeys } from "./use-undo-keys";
 import { customizeSection } from "./layer-edits";
+import { applyStoreEdits } from "./store-edits";
+import { ASSISTANT_COPY } from "./assistant-copy";
+import { layerName } from "./layers/layer-names";
 import { LAYERS_COPY } from "./layers/layers-copy";
 import { useLayerTools } from "./layers/use-layer-tools";
 import { NO_HISTORY, canRedo, canUndo, record, redo, undo, type EditHistory, type HistoryMove } from "./edit-history";
@@ -57,13 +73,14 @@ import { TopBar, type EditSteps } from "./top-bar";
 export type DeviceChoice = "phone" | "tablet" | "desktop";
 export type PaneChoice = "assistant" | "preview";
 export type LeftTab = "assistant" | "sections" | "design" | "versions";
-// What the last build did. The words are written in the language of the screen when the notice is shown.
-export type BuildNotice = { readonly kind: "fallback" } | { readonly kind: "built"; readonly summary: string };
+// What the assistant did last. The words of a build are written in the language of the screen when the notice is shown.
+export type BuildNotice = { readonly kind: "fallback" } | { readonly kind: "built"; readonly summary: string } | { readonly kind: "changed" };
 
 export interface WorkspaceSession {
   readonly box: PromptBox;
   readonly history: readonly string[];
   readonly onBuilt: (built: { readonly prompt: string; readonly usedFallback: boolean; readonly summary: string }) => void;
+  readonly onAnswered: (answer: { readonly prompt: string; readonly changed: boolean }) => void;
   readonly device: DeviceChoice;
   readonly onDeviceChange: (device: DeviceChoice) => void;
   readonly pane: PaneChoice;
@@ -454,6 +471,57 @@ export function EditorWorkspace({
     },
   });
 
+  // What is chosen on the preview. The assistant takes "this" for it.
+  const chosenSection = viewing === null ? snapshot.sections.find(({ id }) => id === selectedId) : undefined;
+  const chosenLayer = layers.tools?.props.layers.find(({ id }) => id === layers.tools?.layerId);
+  const chosenName =
+    chosenSection === undefined
+      ? null
+      : [SECTION_LABELS[language][chosenSection.type], ...(chosenLayer === undefined ? [] : [layerName(chosenLayer, language)])].join(" › ");
+
+  // Asks for one change and makes it on whatever the store is when the answer arrives, as one more step of the history.
+  async function requestChange(prompt: string) {
+    const asked = latest.current;
+    if (isBusy(asked.editor)) return;
+    dispatch({ type: "change-requested", prompt });
+    const focus: EditFocus | undefined = chosenSection && { sectionId: chosenSection.id, ...(chosenLayer && { layerId: chosenLayer.id }) };
+    const answer = await gateway.proposeEdits({
+      storeId: store.id,
+      prompt,
+      language: asked.language,
+      snapshot: dropMissingProducts(asked.snapshot, asked.productIds),
+      ...(focus && { focus }),
+    });
+    if (!alive.current) return;
+    if (!answer.ok) {
+      dispatch({ type: "change-failed", prompt, error: answer.error, now: Date.now() });
+      return;
+    }
+
+    const { edits } = answer.data;
+    let reply = answer.data.reply ?? ASSISTANT_COPY[latest.current.language].noAnswer;
+    let made: { readonly before: StoreSnapshot; readonly after: StoreSnapshot } | null = null;
+    if (edits.length > 0) {
+      const { snapshot: before, productIds: ids, language: now } = latest.current;
+      const result = edit((current) => applyStoreEdits(dropMissingProducts(current, ids), edits, ids, now));
+      if (!result.ok) reply = result.reason;
+      else if (snapshotKey(result.snapshot) !== snapshotKey(before)) made = { before, after: result.snapshot };
+    }
+    if (made !== null) {
+      // The wrong texts of a section that changed belong to a form that is no longer the same.
+      const { before, after } = made;
+      const same = (id: string) => JSON.stringify(before.sections.find((item) => item.id === id)) === JSON.stringify(after.sections.find((item) => item.id === id));
+      setDrafts((all) => withoutKeys(all, (key) => same(all[key]?.sectionId ?? "")));
+    }
+    dispatch({ type: "change-finished", prompt, reply, change: made });
+    session.onAnswered({ prompt, changed: made !== null });
+  }
+
+  function ask(prompt: string, task: AssistantTask) {
+    if (task === "change") void requestChange(prompt);
+    else dispatch({ type: "build-requested", prompt, unsaved: invalidCount > 0 });
+  }
+
   // Opens a block from the preview: its form shows, and on a narrow screen the panel comes up. Layers are edited on the
   // preview itself, so there it stays.
   function pickBlock(id: string, layerId: string | null) {
@@ -528,7 +596,7 @@ export function EditorWorkspace({
         showToast({ tone: "info", title: text.undoUnavailable, description: text.undoDraftChanged });
         return;
       }
-      if (current.editor.operation.kind === "generating" || current.editor.transition !== null) {
+      if (isBusy(current.editor)) {
         showToast({ tone: "info", title: text.undoUnavailable, description: text.undoBusy });
         return;
       }
@@ -687,15 +755,23 @@ export function EditorWorkspace({
   // A field with wrong text is unsaved work too, even though the snapshot does not hold it.
   const status = invalidCount > 0 ? "unsaved" : draftStatus(editor, draft.revisionId, store.publishedRevId);
   const generating = operation.kind === "generating";
+  const working = isAssistantBusy(operation);
   const defaultNote = useMemo(() => summarizeChange(draftSnapshot, snapshot, language), [draftSnapshot, snapshot, language]);
   const saveBlocker = invalidCount > 0 ? copy.fixFirst : locked ? MANUAL_EDITS_COPY[language].waitForChange : null;
-  // What the notice says about the last build, in the language of the screen.
+  // What the notice says about the last request, in the language of the screen. A change that was undone, or that has others
+  // on top of it, has nothing to say.
+  const { answer } = editor;
+  const answerShown = answer?.change != null && snapshotKey(answer.change.after) === snapshotKey(snapshot);
   const noticeText =
     session.notice === null
       ? null
-      : session.notice.kind === "fallback"
-        ? copy.fallbackNotice
-        : copy.builtNotice(summaryText(session.notice.summary, language));
+      : session.notice.kind === "changed"
+        ? answerShown
+          ? answer.reply
+          : null
+        : session.notice.kind === "fallback"
+          ? copy.fallbackNotice
+          : copy.builtNotice(summaryText(session.notice.summary, language));
   const free = !locked && viewing === null;
   const steps: EditSteps = {
     undo: free && (invalidCount > 0 || canUndo(history, snapshot)) ? () => travel(undo) : null,
@@ -712,6 +788,9 @@ export function EditorWorkspace({
   // A version that did not pass the checks of this page is not a result, although the gateway kept it.
   const refused = editor.operation.kind === "failed" && editor.operation.failure.kind === "invalid-output";
   const outcome = generating || editor.outcome?.revisionId === draft.revisionId ? editor.outcome : refused ? null : buildOf(draft.revision);
+
+  // The template that every store starts with, untouched.
+  const fresh = draft.revision?.parentRevId === null && editor.edit === null && editor.answer === null;
 
   const publish = (
     <div className="flex flex-wrap items-center justify-end gap-2 max-[359px]:gap-1">
@@ -730,7 +809,7 @@ export function EditorWorkspace({
         store={{ ...store, draftRevId: draft.revisionId }}
         status={bar.status[status]}
         dirty={isDirty(editor)}
-        busy={generating || transition !== null}
+        busy={working || transition !== null}
         viewingOlder={viewing !== null}
         onPublish={publishDraft}
         onSaveSettings={saveSettings}
@@ -768,13 +847,17 @@ export function EditorWorkspace({
                 box={session.box}
                 operation={operation}
                 outcome={outcome}
+                answer={answer}
+                fresh={fresh}
+                chosen={chosenName}
                 history={session.history}
                 products={products}
                 currency={store.currency}
                 snapshot={snapshot}
                 importing={importer.pending}
                 onImport={importCatalogue}
-                onSubmit={(text) => dispatch({ type: "build-requested", prompt: text, unsaved: invalidCount > 0 })}
+                onSubmit={ask}
+                onUndo={steps.undo}
                 blocked={transition !== null}
                 onLoadLatest={loadLatest}
                 changedElsewhere={changedElsewhere(editor, draft.revisionId, keptRevisionId)}
@@ -835,7 +918,7 @@ export function EditorWorkspace({
               <ViewingBar
                 row={viewingRow}
                 restoring={restoring}
-                waiting={generating || transition?.kind === "publishing"}
+                waiting={working || transition?.kind === "publishing"}
                 onRestore={() => {
                   if (viewingRow !== undefined) requestRestore(viewingRow);
                 }}

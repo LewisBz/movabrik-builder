@@ -99,12 +99,14 @@ function describeCode(code: ErrorCode, secondsLeft: number, language: Language):
   }
 }
 
-// Minutes and seconds, for a live countdown: 4:09, 59:59.
+// Minutes and seconds, for a live countdown: 4:09, 59:59. With hours for a limit of the day: 23:04:09.
 export function formatCountdown(totalSeconds: number): string {
   const safe = Math.max(0, Math.ceil(totalSeconds));
-  const minutes = Math.floor(safe / 60);
-  const seconds = safe % 60;
-  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const twoDigits = (value: number) => String(value).padStart(2, "0");
+  const rest = twoDigits(safe % 60);
+  return hours > 0 ? `${hours}:${twoDigits(minutes)}:${rest}` : `${minutes}:${rest}`;
 }
 
 // Whole seconds from `now` until `retryUntil`, never negative. Null means nothing is being waited for.
