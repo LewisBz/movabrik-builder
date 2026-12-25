@@ -13,6 +13,9 @@ export interface RateLimit {
 export const RATE_LIMITS = {
   // Whatever is asked of the assistant: a whole store or one change.
   prompt: { name: "prompt", max: 30, windowSeconds: 60 * 60 },
+  // Each question to a model has a price. These two are the most that a day can cost, whatever happens.
+  modelBusiness: { name: "model-business", max: 20, windowSeconds: 24 * 60 * 60 },
+  modelPlatform: { name: "model-platform", max: 200, windowSeconds: 24 * 60 * 60 },
   signIn: { name: "sign-in", max: 30, windowSeconds: 15 * 60 },
   signUp: { name: "sign-up", max: 20, windowSeconds: 60 * 60 },
   passwordReset: { name: "password-reset", max: 10, windowSeconds: 60 * 60 },

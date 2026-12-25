@@ -1,3 +1,4 @@
+export { bedrockModel, createModelAssistant } from "./model-assistant";
 export { generateDraft, type GeneratedDraft } from "./service";
 export { proposeEdits, type EditCheck } from "./propose-edits";
 export {

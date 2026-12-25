@@ -24,6 +24,8 @@ export const keywordGenerator: SnapshotGenerator = {
 };
 
 export interface EditRequest extends Omit<ProposeEditsInput, "storeId"> {
+  // change: one thing of a store that exists. build: a template that has to become the store of this business.
+  readonly task: "change" | "build";
   // Only products with a price, because the others cannot be shown.
   readonly products: readonly Product[];
   // What was wrong with the previous attempt. Empty on the first one.
@@ -32,11 +34,15 @@ export interface EditRequest extends Omit<ProposeEditsInput, "storeId"> {
 
 // Turns a request into changes to a store that exists. The answer is untrusted, as above.
 export interface EditAssistant {
-  propose(request: EditRequest): Promise<unknown>;
+  // Whether each question has a price, so it has to be counted against the limits of the day.
+  readonly costsMoney: boolean;
+  // Fails when there is no answer, and stops waiting for one when the signal says so.
+  propose(request: EditRequest, signal: AbortSignal): Promise<unknown>;
 }
 
 // Understands a few requests by their words, without a model.
 export const keywordAssistant: EditAssistant = {
+  costsMoney: false,
   async propose(request) {
     return suggestEdits(request);
   },

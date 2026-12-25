@@ -7,11 +7,22 @@ import {
   ProposeEditsSchema,
   UpdateProductPhotoSchema,
   UpdateProductPriceSchema,
+  type Product,
+  type ProposedEdits,
   type Result,
   type StorefrontGateway,
 } from "@/contract";
+import { applyStoreEdits } from "@/features/builder/store-edits";
 import { createCatalog } from "@/server/modules/catalog";
-import { generateDraft, proposeEdits, type EditAssistant, type SnapshotGenerator } from "@/server/modules/generation";
+import {
+  generateDraft,
+  proposeEdits,
+  type EditAssistant,
+  type EditCheck,
+  type EditRequest,
+  type GeneratedDraft,
+  type SnapshotGenerator,
+} from "@/server/modules/generation";
 import { createIdentity, type CookieJar, type IdentityProvider } from "@/server/modules/identity";
 import { createOrders } from "@/server/modules/orders";
 import { createOrganizations } from "@/server/modules/organizations";
@@ -97,6 +108,31 @@ export function createGateway(deps: GatewayDeps): StorefrontGateway {
     return allowed.ok ? work() : allowed;
   }
 
+  // Counted before asking, because an answer that nobody uses costs the same.
+  function askAssistant(organizationId: OrganizationId, request: Omit<EditRequest, "issues">, check: EditCheck): Promise<Result<ProposedEdits>> {
+    const ask = () => proposeEdits(assistant, request, check);
+    if (!assistant.costsMoney) return ask();
+    return limited(RATE_LIMITS.modelBusiness, organizationId, () => limited(RATE_LIMITS.modelPlatform, "everyone", ask));
+  }
+
+  // A store always comes out of here. The template is chosen without a model, and a model makes it the store of this
+  // business. When it cannot, or the limit of the day is reached, the template is what the owner gets.
+  async function buildDraft(
+    organizationId: OrganizationId,
+    { prompt, storeName, products }: { readonly prompt: string; readonly storeName: string; readonly products: readonly Product[] },
+  ): Promise<GeneratedDraft> {
+    const template = await generateDraft(generator, { prompt, storeName, products });
+    if (!assistant.costsMoney) return template;
+    const { snapshot } = template;
+    const { language } = snapshot;
+    const productIds = idsOf(products);
+    const check = checkEditsOn({ snapshot, language }, productIds, []);
+    const proposed = await askAssistant(organizationId, { task: "build", prompt, language, snapshot, products }, check);
+    if (!proposed.ok || proposed.data.edits.length === 0) return { snapshot, usedFallback: true };
+    const made = applyStoreEdits(snapshot, proposed.data.edits, productIds, language);
+    return made.ok ? { snapshot: made.snapshot, usedFallback: false } : { snapshot, usedFallback: true };
+  }
+
   // Refreshes the public page after a change that succeeded, and only when visitors can see the store.
   function announce(store: Pick<OwnedStore, "slug" | "publishedRevId">): void {
     if (store.publishedRevId !== null) onPublicChange(store.slug);
@@ -161,7 +197,7 @@ export function createGateway(deps: GatewayDeps): StorefrontGateway {
             const products = await catalog.list(store.id);
             if (!products.ok) return products;
             // Outside any transaction, because a model can take many seconds. Saving checks the draft again.
-            const draft = await generateDraft(generator, { prompt, storeName: store.name, products: products.data });
+            const draft = await buildDraft(organizationId, { prompt, storeName: store.name, products: products.data });
             const message = `Generated: ${prompt}`.slice(0, LIMITS.revisionMessage.max).trim();
             const revision = await stores.saveRevision(
               { storeId, parentRevId: baseRevId, snapshot: draft.snapshot, message },
@@ -182,9 +218,8 @@ export function createGateway(deps: GatewayDeps): StorefrontGateway {
             const [products, own] = await Promise.all([catalog.list(store.id), photos.list(store.id)]);
             if (!products.ok) return products;
             if (!own.ok) return own;
-            const idsOf = (items: readonly { readonly id: string }[]) => items.map(({ id }) => id);
             const check = checkEditsOn(request, idsOf(products.data), idsOf(own.data));
-            return ok(await proposeEdits(assistant, { ...request, products: products.data }, check));
+            return askAssistant(organizationId, { task: "change", ...request, products: products.data }, check);
           }),
         );
       }),
@@ -282,4 +317,8 @@ function guarded(gateway: StorefrontGateway): StorefrontGateway {
     },
   ]);
   return Object.fromEntries(entries) as StorefrontGateway;
+}
+
+function idsOf(items: readonly { readonly id: string }[]): string[] {
+  return items.map(({ id }) => id);
 }

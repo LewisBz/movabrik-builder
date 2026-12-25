@@ -204,7 +204,7 @@ describe.each([
     const photo = data(await other.uploadPhoto({ storeId: theirs.id, image: samplePhoto() }));
     const edit = { op: "setBanner", section: "hero", props: { assetId: photo.id } };
     const propose = vi.fn<EditAssistant["propose"]>().mockResolvedValue({ reply: "Done.", edits: [edit] });
-    const { gateway, store } = await merchant({ assistant: { propose } });
+    const { gateway, store } = await merchant({ assistant: { costsMoney: false, propose } });
     const ask = { storeId: store.id, prompt: "use a nicer photo", language: "en", snapshot: createDefaultSnapshot("Casa Prueba") } as const;
     expect(data(await gateway.proposeEdits(ask))).toEqual({ edits: [], reply: "This change is not allowed." });
     expect(propose.mock.calls.map(([request]) => request.issues.length)).toEqual([0, 1]);
@@ -220,6 +220,62 @@ describe.each([
     expect(refused).toEqual({ ok: false, error: { code: "RATE_LIMITED", retryAfter: expect.any(Number) } });
     const snapshot = createDefaultSnapshot("Casa Prueba");
     expect(await gateway.proposeEdits({ storeId: store.id, prompt: "colores oscuros", language: "es", snapshot })).toEqual(refused);
+  });
+
+  it("counts what costs money against a limit of the day for the business", async () => {
+    const propose = vi.fn<EditAssistant["propose"]>().mockResolvedValue({ reply: "Done.", edits: [] });
+    const { gateway, store } = await merchant({ assistant: { costsMoney: true, propose } });
+    const ask = { storeId: store.id, prompt: "colores oscuros", language: "es", snapshot: createDefaultSnapshot("Casa Prueba") } as const;
+    // At the same time, so none of them can slip past.
+    const answers = await Promise.all(Array.from({ length: 22 }, () => gateway.proposeEdits(ask)));
+    expect(answers.filter(({ ok }) => ok)).toHaveLength(20);
+    expect(propose).toHaveBeenCalledTimes(20);
+    const refused = answers.find(({ ok }) => !ok);
+    expect(refused).toMatchObject({ error: { code: "RATE_LIMITED" } });
+    expect(refused?.ok === false && refused.error.retryAfter).toBeGreaterThan(23 * 60 * 60);
+  });
+
+  it("stops the spending of the whole platform at a limit of the day", async () => {
+    const propose = vi.fn<EditAssistant["propose"]>().mockResolvedValue({ reply: "Done.", edits: [] });
+    const { gateway, store } = await merchant({ assistant: { costsMoney: true, propose } });
+    const ask = { storeId: store.id, prompt: "colores oscuros", language: "es", snapshot: createDefaultSnapshot("Casa Prueba") } as const;
+    const everyone = "bucket like 'model-platform:%'";
+    await database.pool.query(`delete from rate_limit_events where ${everyone}`);
+    data(await gateway.proposeEdits(ask));
+    try {
+      await database.pool.query(
+        `insert into rate_limit_events (bucket) select bucket from rate_limit_events, generate_series(1, 199) where ${everyone}`,
+      );
+      expect(code(await gateway.proposeEdits(ask))).toBe("RATE_LIMITED");
+      expect(propose).toHaveBeenCalledTimes(1);
+    } finally {
+      await database.pool.query(`delete from rate_limit_events where ${everyone}`);
+    }
+  });
+
+  it("makes a new store with the words of the model, on top of a template", async () => {
+    const edits = [
+      { op: "setBanner", section: "hero", props: { headline: "Velas que cuentan historias" } },
+      { op: "setTheme", theme: { paletteId: "sage-cream" } },
+    ];
+    const propose = vi.fn<EditAssistant["propose"]>().mockResolvedValue({ reply: "Listo.", edits });
+    const { gateway, store } = await merchant({ assistant: { costsMoney: true, propose } });
+    const built = data(await gateway.generateStore({ storeId: store.id, prompt: "vendo velas hechas a mano", baseRevId: store.draftRevId }));
+    expect(built.usedFallback).toBe(false);
+    expect(built.revision.snapshot.theme.paletteId).toBe("sage-cream");
+    expect(JSON.stringify(built.revision.snapshot)).toContain("Velas que cuentan historias");
+    expect(propose.mock.calls[0]?.[0]).toMatchObject({ task: "build", prompt: "vendo velas hechas a mano" });
+  });
+
+  it("still makes a store from the template when the model fails, and says so", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (const propose of [vi.fn().mockRejectedValue(new Error("down")), vi.fn().mockResolvedValue("<h1>Hi</h1>")]) {
+      const { gateway, store } = await merchant({ assistant: { costsMoney: true, propose } });
+      const built = data(await gateway.generateStore({ storeId: store.id, prompt: "perfumes elegantes", baseRevId: store.draftRevId }));
+      expect(built.usedFallback).toBe(true);
+      expect(built.revision.snapshot.sections.length).toBeGreaterThan(2);
+    }
+    log.mockRestore();
   });
 
   it("limits sign-in attempts from one address", async () => {
