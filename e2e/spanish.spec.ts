@@ -120,5 +120,27 @@ for (const { width, height, touch } of [
       );
       expect(cut).toEqual([]);
     });
+
+    test("the words of the profit table do not touch each other", async ({ page, browserName }) => {
+      test.skip(touch && browserName === "firefox", "Firefox has no mobile mode.");
+      await page.goto("/es");
+      await page.getByRole("main").getByRole("button", { name: "Probar la demo" }).first().click();
+      await page.getByLabel("Describe tu tienda").fill("perfumes elegantes, estilo oscuro");
+      await page.getByRole("button", { name: "Crear mi tienda" }).click();
+      await expect(page.getByText(/Tienda nueva lista/).first()).toBeAttached();
+      if (width < 1024) await page.getByRole("button", { name: "Asistente", exact: true }).click();
+      const table = page.getByRole("table", { name: /Ganancia a la vista/ });
+      await expect(table.getByRole("columnheader", { name: "Margen" })).toBeVisible();
+      const spaces = await table.locator("thead th").evaluateAll((cells) => {
+        const words = cells.map((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return range.getBoundingClientRect();
+        });
+        return words.slice(1).map((word, index) => word.left - (words[index]?.right ?? 0));
+      });
+      expect(Math.min(...spaces)).toBeGreaterThanOrEqual(6);
+      expect(await table.evaluate((element) => element.scrollWidth - (element.parentElement?.clientWidth ?? 0))).toBeLessThanOrEqual(0);
+    });
   });
 }
