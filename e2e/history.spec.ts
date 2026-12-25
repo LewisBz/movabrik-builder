@@ -93,6 +93,22 @@ async function watch(page: Page) {
 
 const seenFrames = (page: Page) => page.evaluate(() => (window as unknown as { seen: { hero: string; draft: string }[] }).seen);
 
+// The simulated server answers in less than half a second, which a slow computer needs for a single click. Its answers
+// wait until the test lets them go, so what the page does meanwhile can be seen.
+async function holdAnswers(page: Page) {
+  await page.evaluate(() => {
+    const real = window.setTimeout;
+    const held: (() => void)[] = [];
+    window.setTimeout = ((run: () => void, ms = 0) => (ms >= 300 ? held.push(run) : real(run, ms))) as typeof window.setTimeout;
+    (window as unknown as { letGo: () => void }).letGo = () => {
+      window.setTimeout = real;
+      for (const run of held) run();
+    };
+  });
+}
+
+const letAnswersGo = (page: Page) => page.evaluate(() => (window as unknown as { letGo: () => void }).letGo());
+
 test.describe("restoring shows the restored store", () => {
   test("restore: the preview never falls back to the replaced store, and moves together with the badges", async ({ page }) => {
     const { perfume } = await twoStores(page);
@@ -214,14 +230,17 @@ test.describe("hostile use", () => {
   test("a build cannot be started over a restore, and a restore cannot be started over a build", async ({ page }) => {
     const { perfume } = await twoStores(page);
     await openVersion(page, PERFUME);
+    await holdAnswers(page);
     await restoreButton(page).click();
     await page.getByRole("tab", { name: "Assistant" }).click();
     await expect(page.getByRole("button", { name: /^(Build my store|Apply changes)$/ })).toBeDisabled();
+    await letAnswersGo(page);
     await page.getByRole("tab", { name: "Versions" }).click();
     await expectDraft(page, perfume, PERFUME);
 
     await page.getByRole("tab", { name: "Assistant" }).click();
     await request(page).fill("tienda de tecnología oscura");
+    await holdAnswers(page);
     await page.getByRole("button", { name: /^(Build my store|Apply changes)$/ }).click();
     await page.getByRole("tab", { name: "Versions" }).click();
     await row(page, CLOTHES).click();
