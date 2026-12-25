@@ -76,7 +76,7 @@ describe("editLayers", () => {
     const store = customized();
     expect(editLayers(store, "hero", [{ op: "removeLayer", id: "ghost" }], PRODUCTS)).toEqual({ ok: false, reason: "This layer is no longer in the section." });
     expect(editLayers(store, "hero", [{ op: "setLayerText", id: "title", text: "" }], PRODUCTS, "es")).toEqual({ ok: false, reason: "Este cambio no está permitido." });
-    expect(editLayers(store, "products", [{ op: "removeLayer", id: "title" }], PRODUCTS)).toEqual({ ok: false, reason: "The section does not match its form." });
+    expect(editLayers(store, "products", [{ op: "removeLayer", id: "title" }], PRODUCTS)).toEqual({ ok: false, reason: "This section has no layers. Customize it first." });
     expect(editLayers(store, "ghost", [{ op: "removeLayer", id: "title" }], PRODUCTS)).toEqual({ ok: false, reason: "This section is no longer in the store." });
   });
 });
