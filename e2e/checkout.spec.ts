@@ -27,8 +27,13 @@ async function editStateSilently(page: Page, body: string) {
   );
 }
 
+// The orders of the person that fillDetails types. The sample orders are only written with the first change, so counting
+// all of them before it gives none.
 async function orderCount(page: Page): Promise<number> {
-  return page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? "{}").orders?.length ?? 0, STATE_KEY);
+  return page.evaluate((key) => {
+    const orders: { customer: { name: string } }[] = JSON.parse(window.localStorage.getItem(key) ?? "{}").orders ?? [];
+    return orders.filter(({ customer }) => customer.name === "María Pérez").length;
+  }, STATE_KEY);
 }
 
 function consoleErrors(page: Page): string[] {
