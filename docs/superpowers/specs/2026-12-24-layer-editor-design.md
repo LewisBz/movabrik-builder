@@ -92,7 +92,7 @@ Separate from the editor and possible at any time. The colours of the platform a
 |---|---|---|---|
 | 1 (built) | `Composition` in the contract, its renderer and the operations | `/dev/blocks?case=layers`, `layers-collage` and `layers-longest` pass at 320, 390, 768 and 1200 px, and old stores are unchanged | Data, agreed with Viaña |
 | 2 (built) | The button "Customize this section", the section "Free design", drag, resize, keyboard, layer list, undo, tablet preview | An owner rebuilds the sample hero without a form | Screens |
-| 3 | Phone changes | A layer is reordered and hidden on phones only | Screens and data |
+| 3 (built) | Phone changes | A layer is reordered and hidden on phones only | Screens and data |
 | 4 | Bedrock answers with operations | "Make the title bigger" changes one layer and nothing else | Data |
 | 5 | Own pictures in S3, then a product cut out from its background as its own layer | An owner moves their product over a different background | Data |
 
@@ -106,7 +106,15 @@ Dragging uses pointer events, with no new dependency **(call)**. The code is in 
 - On a touch screen the first tap chooses a layer and the next one drags it. A finger on any other layer scrolls the preview.
 - Two texts that touch on a wide screen get a red dashed frame, and the chosen one says which text it is on. Nothing is blocked: the owner decides. Phones never have the problem.
 - A frame lower than 24 px answers to a finger in the 24 px around it.
-- The phone design is calculated, so there the layers can be chosen but not dragged until step 3. On a phone, "Customize this section" opens the preview in tablet size.
+- On a phone, "Customize this section" opens the preview in tablet size, where the layers can go anywhere.
+
+On the phone design the same frames, keys and panel change only what phones show:
+
+- A layer is dragged up or down, never sideways, and a line shows where it would land. What sits on a picture goes with it, and changes places only with its neighbours on that picture.
+- A picture or a shape has one handle, for its height. The size of a text for phones is in the panel, or Shift with the arrow keys.
+- Delete hides the layer on phones and keeps it everywhere else. The panel lists the hidden ones and shows them again. Only "Remove from the store" takes a layer out of every screen.
+- Words, colours and alignment are the same on every screen, and the panel says so.
+- `phone` keeps as little as possible (`phone-order.ts`): moving one layer writes one number, and a layer that goes back to its own place or size is automatic again, so it follows the wide design as before.
 
 ## Tests
 

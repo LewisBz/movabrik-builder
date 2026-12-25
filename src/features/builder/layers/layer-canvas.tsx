@@ -4,20 +4,23 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DOMA
 import { createPortal } from "react-dom";
 import { AlertIcon } from "@/components/ui";
 import { cn } from "@/components/ui/cn";
-import type { CompositionProps, Layer, Place, StoreSnapshot } from "@/contract";
+import type { CompositionProps, Layer } from "@/contract";
 import { layoutComposition } from "@/features/blocks/composition/layout";
 import { isText } from "@/features/blocks/composition/text-rows";
 import type { Language } from "@/i18n/language";
 import { useCopy, useLanguage } from "@/i18n/language-context";
+import type { EditResult } from "../manual-edits";
 import { drawLayers } from "./draw-layers";
-import { boxOf, type Box, type Handle } from "./grid-lines";
+import { boxOf, type Box, type Distance, type Handle } from "./grid-lines";
+import { landingLine, phoneMotion, wideMotion } from "./layer-motions";
 import { layerName } from "./layer-names";
 import type { LayerTools } from "./layer-tools";
 import { LAYERS_COPY } from "./layers-copy";
+import { growOnPhone, phonePlace, phoneSizeText, setShownOnPhone, stepOnPhone } from "./phone-steps";
 import { useGridArea } from "./use-grid-area";
 import { useLayerGesture } from "./use-layer-gesture";
 
-const STEPS: Readonly<Record<string, { readonly x: number; readonly y: number }>> = {
+const STEPS: Readonly<Record<string, Distance>> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
   ArrowUp: { x: 0, y: -1 },
@@ -27,9 +30,12 @@ const STEPS: Readonly<Record<string, { readonly x: number; readonly y: number }>
 // The height of a text comes from its words, so only its sides can be dragged.
 const TEXT_HANDLES: readonly Handle[] = ["w", "e"];
 const AREA_HANDLES: readonly Handle[] = ["nw", "ne", "sw", "se"];
+// On phones a picture is as wide as the column. The letters of a text change in the panel.
+const PHONE_HANDLES: readonly Handle[] = ["s"];
 const HANDLE_PLACE: Record<Handle, string> = {
   w: "top-1/2 left-0 cursor-ew-resize",
   e: "top-1/2 left-full cursor-ew-resize",
+  s: "top-full left-1/2 cursor-ns-resize",
   nw: "top-0 left-0 cursor-nwse-resize",
   ne: "top-0 left-full cursor-nesw-resize",
   sw: "top-full left-0 cursor-nesw-resize",
@@ -63,15 +69,16 @@ export function LayerCanvas({ frame, shown, tools, focusOnRef, version }: LayerC
   const placed = useMemo(() => layoutComposition(shown).layers, [shown]);
   const texts = useMemo(() => placed.flatMap(({ layer }) => (isText(layer) ? [layer.id] : [])), [placed]);
   const area = useGridArea(frame, tools.sectionId, texts, version);
-  const { theme, layerId, canPlace, locked } = tools;
+  const { theme, layerId, locked } = tools;
+  const onPhone = tools.screen === "phone";
   const { gesture, start, follow } = useLayerGesture({ scroller: frame, props: shown, theme, tools });
   const [said, setSaid] = useState<Say | null>(null);
 
   // A drag writes on the store by itself. Once the store is drawn again, what it shows is what is kept.
   const grid = area?.grid;
   useLayoutEffect(() => {
-    if (grid !== undefined && canPlace) drawLayers(grid, shown, theme);
-  }, [grid, shown, theme, canPlace]);
+    if (grid !== undefined) drawLayers(grid, shown, theme);
+  }, [grid, shown, theme]);
 
   useEffect(() => {
     const wanted = focusOnRef.current;
@@ -83,25 +90,41 @@ export function LayerCanvas({ frame, shown, tools, focusOnRef, version }: LayerC
   });
 
   if (area === null) return null;
-  const lines = area.lines;
-  const frames = placed.flatMap(({ layer, depth, wide, phone }) => {
-    const spot = canPlace ? wide : phone;
-    if (spot === null || !area.drawn.has(layer.id)) return [];
-    const resized = gesture?.id === layer.id && gesture.handle !== null;
-    return [{ layer, depth, box: boxOf(resized ? gesture.to : spot.at, lines) }];
+  const { lines, drawn } = area;
+  const boxes = new Map(
+    placed.flatMap(({ layer, wide, phone }) => {
+      const at = onPhone ? phone?.at : gesture !== null && gesture.handle !== null && gesture.id === layer.id ? placeIn(gesture.after, layer.id) : wide?.at;
+      return at === undefined ? [] : [[layer.id, boxOf(at, lines)] as const];
+    }),
+  );
+  const frames = placed.flatMap(({ layer, depth }) => {
+    const box = boxes.get(layer.id);
+    return box === undefined || !drawn.has(layer.id) ? [] : [{ layer, depth, box }];
   });
   const chosen = frames.find(({ layer }) => layer.id === layerId);
   const moving = gesture !== null && gesture.handle === null;
+  const landing = !moving ? null : onPhone ? landingLine(shown, gesture.after, gesture.id, boxes) : boxAt(placeIn(gesture.after, gesture.id));
   const crossedId = chosen === undefined || gesture !== null ? undefined : area.crossed.get(chosen.layer.id);
   const crossed = frames.find(({ layer }) => layer.id === crossedId);
+
+  function boxAt(at: Layer["at"] | undefined): Box | null {
+    return at === undefined ? null : boxOf(at, lines);
+  }
+
+  const say = (words: Say) => setSaid(() => words);
+  const motionOf = (id: string, handle: Handle | null) => (onPhone ? phoneMotion(shown, id, handle, boxes) : wideMotion(shown, id, handle, lines));
 
   function onKeyDown(event: KeyboardEvent, layer: Layer) {
     if (locked || event.ctrlKey || event.metaKey || event.altKey) return;
     const name = (lang: Language) => layerName(layer, lang);
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
-      tools.remove(layer.id);
-      setSaid(() => (lang: Language) => LAYERS_COPY[lang].removed(name(lang)));
+      if (onPhone) {
+        // It stays chosen, so the panel and the bar can show it again.
+        tools.select(layer.id);
+        if (!setShownOnPhone(tools, layer.id, false).ok) return;
+      } else tools.remove(layer.id);
+      say((lang) => (onPhone ? LAYERS_COPY[lang].phoneHidden(name(lang)) : LAYERS_COPY[lang].removed(name(lang))));
       root.current?.focus({ preventScroll: true });
       return;
     }
@@ -115,19 +138,30 @@ export function LayerCanvas({ frame, shown, tools, focusOnRef, version }: LayerC
     // The arrows would scroll the preview.
     event.preventDefault();
     tools.select(layer.id);
-    if (!canPlace) {
-      setSaid(() => (lang: Language) => LAYERS_COPY[lang].automatic);
-      return;
-    }
-    const result = event.shiftKey
-      ? tools.resize(layer.id, (at) => ({ ...at, w: Math.max(1, at.w + step.x), h: Math.max(1, at.h + step.y) }))
-      : tools.move(layer.id, (at) => ({ col: at.col + step.x, row: at.row + step.y }));
-    const at = result.ok ? placeOf(result.snapshot, tools.sectionId, layer.id) : undefined;
-    if (at === undefined) return;
     const { shiftKey } = event;
-    setSaid(() => (lang: Language) =>
-      shiftKey ? LAYERS_COPY[lang].sizedTo(name(lang), at.w, at.h) : LAYERS_COPY[lang].movedTo(name(lang), at.col, at.row),
-    );
+    const after = layersAfter(onPhone ? phoneStep(layer.id, step, shiftKey) : wideStep(layer.id, step, shiftKey), tools.sectionId);
+    const changed = after?.layers.find(({ id }) => id === layer.id);
+    if (after === undefined || changed === undefined) return;
+    if (!onPhone) {
+      const { col, row, w, h } = changed.at;
+      say((lang) => (shiftKey ? LAYERS_COPY[lang].sizedTo(name(lang), w, h) : LAYERS_COPY[lang].movedTo(name(lang), col, row)));
+    } else if (shiftKey) {
+      say((lang) => LAYERS_COPY[lang].phoneSize(name(lang), phoneSizeText(changed, lang)));
+    } else {
+      const { place, total } = phonePlace(after, layer.id);
+      say((lang) => LAYERS_COPY[lang].orderedTo(name(lang), place, total));
+    }
+  }
+
+  function wideStep(id: string, { x, y }: Distance, resize: boolean) {
+    return resize
+      ? tools.resize(id, (at) => ({ ...at, w: Math.max(1, at.w + x), h: Math.max(1, at.h + y) }))
+      : tools.move(id, (at) => ({ col: at.col + x, row: at.row + y }));
+  }
+
+  // There is one column, so left and right do nothing to the order.
+  function phoneStep(id: string, { x, y }: Distance, resize: boolean) {
+    return resize ? growOnPhone(tools, id, x + y) : stepOnPhone(tools, id, y);
   }
 
   return createPortal(
@@ -143,11 +177,17 @@ export function LayerCanvas({ frame, shown, tools, focusOnRef, version }: LayerC
       onClick={(event) => event.stopPropagation()}
     >
       <p id={keysId} className="sr-only">
-        {canPlace ? copy.keys : copy.automatic}
+        {onPhone ? copy.phoneKeys : copy.keys}
       </p>
       <div className="absolute" style={{ left: area.left, top: area.top }}>
-        {gesture === null ? null : <Guides columns={lines.columns} rows={lines.rows} />}
-        {moving ? <div className="absolute rounded-[3px] border-2 border-dashed border-ink ring-2 ring-white" style={styleOf(boxOf(gesture.to, lines))} /> : null}
+        {gesture === null || onPhone ? null : <Guides columns={lines.columns} rows={lines.rows} />}
+        {landing === null ? null : (
+          <div
+            data-landing
+            className={cn("absolute", onPhone ? "z-50 -my-0.5 min-h-1 rounded-pill bg-ink ring-2 ring-white" : "rounded-[3px] border-2 border-dashed border-ink ring-2 ring-white")}
+            style={styleOf(landing)}
+          />
+        )}
         {frames.map(({ layer, depth, box }) => {
           const pressed = layer.id === layerId;
           const mixed = gesture === null && area.crossed.has(layer.id);
@@ -170,20 +210,20 @@ export function LayerCanvas({ frame, shown, tools, focusOnRef, version }: LayerC
               onDoubleClick={() => tools.openSettings()}
               onKeyDown={(event) => onKeyDown(event, layer)}
               onPointerDown={(event) => {
-                if (locked || !canPlace) return;
+                if (locked) return;
                 // A finger that has not chosen the layer yet may only want to scroll.
                 if (event.pointerType === "touch" && !pressed) return;
-                start(event, layer.id, null, area.grid, lines);
+                start(event, motionOf(layer.id, null), area);
               }}
               {...follow}
               className={cn(
                 "pointer-events-auto absolute rounded-[3px] select-none [-webkit-touch-callout:none]",
                 // White between the store and the ring of the editor, so that it is seen on a dark palette.
                 "focus-visible:ring-2 focus-visible:ring-white",
-                canPlace && !locked ? (moving ? "cursor-grabbing" : "cursor-grab") : "cursor-pointer",
+                !locked ? (moving ? "cursor-grabbing" : "cursor-grab") : "cursor-pointer",
                 pressed ? "border-2 ring-2 ring-white" : mixed ? "border-2 ring-1 ring-white" : "border hover:ring-1 hover:ring-white",
                 mixed ? "border-dashed border-danger" : pressed ? "border-ink" : "border-transparent hover:border-ink",
-                pressed && canPlace && "touch-none",
+                pressed && "touch-none",
                 gesture !== null && !pressed && "invisible",
               )}
               style={{ ...styleOf(box), zIndex: depth }}
@@ -192,10 +232,10 @@ export function LayerCanvas({ frame, shown, tools, focusOnRef, version }: LayerC
             </button>
           );
         })}
-        {chosen === undefined || !canPlace || locked || moving ? null : (
-          <Handles box={chosen.box} handles={isText(chosen.layer) ? TEXT_HANDLES : AREA_HANDLES}>
+        {chosen === undefined || locked || moving ? null : (
+          <Handles box={chosen.box} handles={handlesOf(chosen.layer, onPhone)}>
             {(handle) => ({
-              onPointerDown: (event) => start(event, chosen.layer.id, handle, area.grid, lines),
+              onPointerDown: (event) => start(event, motionOf(chosen.layer.id, handle), area),
               ...follow,
             })}
           </Handles>
@@ -300,7 +340,16 @@ function styleOf({ left, top, width, height }: Box) {
   return { left, top, width, height };
 }
 
-function placeOf({ sections }: StoreSnapshot, sectionId: string, id: string): Place | undefined {
-  const section = sections.find((item) => item.id === sectionId);
-  return section?.type === "Composition" ? section.props.layers.find((layer) => layer.id === id)?.at : undefined;
+function handlesOf(layer: Layer, onPhone: boolean): readonly Handle[] {
+  if (isText(layer)) return onPhone ? [] : TEXT_HANDLES;
+  return onPhone ? PHONE_HANDLES : AREA_HANDLES;
+}
+
+function placeIn({ layers }: CompositionProps, id: string): Layer["at"] | undefined {
+  return layers.find((layer) => layer.id === id)?.at;
+}
+
+function layersAfter(result: EditResult, sectionId: string): CompositionProps | undefined {
+  const section = result.ok ? result.snapshot.sections.find((item) => item.id === sectionId) : undefined;
+  return section?.type === "Composition" ? section.props : undefined;
 }

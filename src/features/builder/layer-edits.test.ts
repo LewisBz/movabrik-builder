@@ -43,9 +43,18 @@ describe("customizeSection", () => {
 });
 
 describe("editLayers", () => {
+  it("applies several changes as one, or none of them", () => {
+    const store = customized();
+    const after = layersOf(ok(editLayers(store, "hero", [{ op: "setPhone", id: "title", phone: { order: 2 } }, { op: "setPhone", id: "lead", phone: { order: 1 } }], PRODUCTS)));
+    const orderOf = (wanted: string) => after.layers.find(({ id }) => id === wanted)?.phone?.order;
+    expect([orderOf("lead"), orderOf("title")]).toEqual([1, 2]);
+    expect(editLayers(store, "hero", [{ op: "setPhone", id: "title", phone: { order: 2 } }, { op: "removeLayer", id: "ghost" }], PRODUCTS).ok).toBe(false);
+    expect(ok(editLayers(store, "hero", [], PRODUCTS))).toEqual(store);
+  });
+
   it("changes one layer and nothing else in the store", () => {
     const before = customized();
-    const after = ok(editLayers(before, "hero", { op: "setLayerText", id: "title", text: "Hello" }, PRODUCTS));
+    const after = ok(editLayers(before, "hero", [{ op: "setLayerText", id: "title", text: "Hello" }], PRODUCTS));
     const [was, is] = [sectionOf(before, "hero"), sectionOf(after, "hero")];
     if (was.type !== "Composition" || is.type !== "Composition") throw new Error("Expected layers");
     expect(is.props.layers.filter((layer, index) => JSON.stringify(layer) !== JSON.stringify(was.props.layers[index])).map(({ id }) => id)).toEqual(["title"]);
@@ -56,7 +65,7 @@ describe("editLayers", () => {
   it("gives the text that changed the rows it needs, so a long one does not stretch the picture beside it", () => {
     const store = customized();
     const text = "Una casa llena de aromas que cuentan la historia de tu familia y de tu ciudad";
-    const after = layersOf(ok(editLayers(store, "hero", { op: "setLayerText", id: "title", text }, PRODUCTS)));
+    const after = layersOf(ok(editLayers(store, "hero", [{ op: "setLayerText", id: "title", text }], PRODUCTS)));
     const title = after.layers.find(({ id }) => id === "title");
     if (title === undefined || !isText(title)) throw new Error("No title");
     expect(title.at.h).toBe(rowsOf(title, store.theme));
@@ -65,10 +74,10 @@ describe("editLayers", () => {
 
   it("says why a change is refused, in the language of the screen", () => {
     const store = customized();
-    expect(editLayers(store, "hero", { op: "removeLayer", id: "ghost" }, PRODUCTS)).toEqual({ ok: false, reason: "This layer is no longer in the section." });
-    expect(editLayers(store, "hero", { op: "setLayerText", id: "title", text: "" }, PRODUCTS, "es")).toEqual({ ok: false, reason: "Este cambio no está permitido." });
-    expect(editLayers(store, "products", { op: "removeLayer", id: "title" }, PRODUCTS)).toEqual({ ok: false, reason: "The section does not match its form." });
-    expect(editLayers(store, "ghost", { op: "removeLayer", id: "title" }, PRODUCTS)).toEqual({ ok: false, reason: "This section is no longer in the store." });
+    expect(editLayers(store, "hero", [{ op: "removeLayer", id: "ghost" }], PRODUCTS)).toEqual({ ok: false, reason: "This layer is no longer in the section." });
+    expect(editLayers(store, "hero", [{ op: "setLayerText", id: "title", text: "" }], PRODUCTS, "es")).toEqual({ ok: false, reason: "Este cambio no está permitido." });
+    expect(editLayers(store, "products", [{ op: "removeLayer", id: "title" }], PRODUCTS)).toEqual({ ok: false, reason: "The section does not match its form." });
+    expect(editLayers(store, "ghost", [{ op: "removeLayer", id: "title" }], PRODUCTS)).toEqual({ ok: false, reason: "This section is no longer in the store." });
   });
 });
 
@@ -89,7 +98,7 @@ describe("addLayer", () => {
   });
 
   it("puts it where nothing is covered, when there is such a place", () => {
-    const store = ok(editLayers(customized(), "hero", { op: "removeLayer", id: "image" }, PRODUCTS));
+    const store = ok(editLayers(customized(), "hero", [{ op: "removeLayer", id: "image" }], PRODUCTS));
     const { next, layer } = added(store, "badge");
     for (const other of layersOf(next).layers) if (other.id !== layer.id) expect(apart(other.at, layer.at), other.id).toBe(true);
   });

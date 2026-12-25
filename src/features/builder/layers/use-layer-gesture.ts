@@ -1,27 +1,28 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import type { CompositionEdit, CompositionProps, Place, Theme } from "@/contract";
+import type { CompositionEdit, CompositionProps, Theme } from "@/contract";
 import { scrollStep } from "../drag-math";
-import { applyEdit } from "../layer-edits";
+import { applyEdits } from "../layer-edits";
 import { drawLayers, layerElement } from "./draw-layers";
-import { movedPlace, resizedPlace, type GridLines, type Handle } from "./grid-lines";
+import type { Distance, Handle } from "./grid-lines";
+import type { Motion } from "./layer-motions";
 import type { LayerTools } from "./layer-tools";
+import type { GridArea } from "./use-grid-area";
 
 interface Live {
-  readonly id: string;
-  // Null while the whole layer moves.
-  readonly handle: Handle | null;
+  // Made when the drag began, with the grid as it was then. Rows can grow meanwhile, and the layer must not run from the
+  // pointer.
+  readonly motion: Motion;
   readonly pointerId: number;
   readonly target: HTMLElement;
   readonly grid: HTMLElement;
-  // The grid as it was when the drag began. Rows can grow meanwhile, and the layer must not run from the pointer.
-  readonly lines: GridLines;
+  // How much smaller than its real size the store is drawn.
+  readonly scale: number;
   readonly before: CompositionProps;
-  readonly at: Place;
-  readonly start: { readonly x: number; readonly y: number };
-  readonly scrolled: { readonly x: number; readonly y: number };
-  pointer: { x: number; y: number };
+  readonly start: Distance;
+  readonly scrolled: Distance;
+  pointer: Distance;
   after: CompositionProps;
-  to: Place;
+  edits: readonly CompositionEdit[];
   moving: boolean;
   frame: number;
 }
@@ -29,12 +30,14 @@ interface Live {
 export interface LayerGesture {
   readonly id: string;
   readonly handle: Handle | null;
-  readonly to: Place;
+  // The layers as they would be if it were let go now.
+  readonly after: CompositionProps;
 }
 
 // A press that moves less than this is a click.
 const THRESHOLD = 4;
 const SETTLE_MS = 160;
+const IN_FRONT = 20;
 
 // Moving or resizing a layer with a mouse, a finger or a pen. The layer follows the pointer without a render: React hears
 // about it when the place where it would land changes, and the store when it is let go. Escape puts everything back.
@@ -60,22 +63,23 @@ export function useLayerGesture({
       x: now.pointer.x - now.start.x + scroller.scrollLeft - now.scrolled.x,
       y: now.pointer.y - now.start.y + scroller.scrollTop - now.scrolled.y,
     };
+    const { motion } = now;
     if (!now.moving) {
       if (Math.hypot(by.x, by.y) < THRESHOLD) return;
       now.moving = true;
       now.frame = requestAnimationFrame(scrollAtEdges);
-      tools.select(now.id);
-      setGesture({ id: now.id, handle: now.handle, to: now.at });
+      tools.select(motion.id);
+      setGesture({ id: motion.id, handle: motion.handle, after: now.after });
     }
-    if (now.handle === null) shift(now, by);
-    const landed = applyEdit(now.before, editOf(now, by), theme);
-    const to = landed.ok ? landed.props.layers.find(({ id }) => id === now.id)?.at : undefined;
-    if (!landed.ok || to === undefined || samePlace(to, now.to)) return;
-    now.to = to;
+    shift(now, by);
+    const edits = motion.edits(by);
+    const landed = applyEdits(now.before, edits, theme);
+    if (!landed.ok || samePlaces(landed.props, now.after)) return;
+    now.edits = edits;
     now.after = landed.props;
     // A layer that changes its size shows it at once: a text takes other lines and other letters.
-    if (now.handle !== null) drawLayers(now.grid, now.after, theme);
-    setGesture({ id: now.id, handle: now.handle, to });
+    if (motion.handle !== null) drawLayers(now.grid, now.after, theme);
+    setGesture({ id: motion.id, handle: motion.handle, after: now.after });
   }
 
   function scrollAtEdges() {
@@ -97,15 +101,16 @@ export function useLayerGesture({
     live.current = null;
     cancelAnimationFrame(now.frame);
     if (!now.moving) return;
-    const { id, to, handle, grid } = now;
-    const element = layerElement(grid, id);
-    const from = element?.getBoundingClientRect();
+    const { motion, grid, before, after, edits } = now;
+    const from = motion.carried.flatMap((id) => {
+      const element = layerElement(grid, id);
+      return element === null ? [] : [{ element, box: element.getBoundingClientRect() }];
+    });
     shift(now, null);
-    const changed = drop && !samePlace(to, now.at);
-    const done = changed && (handle === null ? tools.move(id, () => to) : tools.resize(id, () => to)).ok;
+    const done = drop && !samePlaces(after, before) && tools.change(() => edits).ok;
     // React draws the store a moment later. Until then it shows what the drag left, never the old place.
-    drawLayers(grid, done ? now.after : now.before, theme);
-    if (element !== null && from !== undefined && handle === null) settle(element, from);
+    drawLayers(grid, done ? after : before, theme);
+    for (const { element, box } of from) settle(element, box);
     setGesture(null);
   }
 
@@ -140,25 +145,22 @@ export function useLayerGesture({
 
   return {
     gesture,
-    start(event: PointerEvent<HTMLElement>, id: string, handle: Handle | null, grid: HTMLElement, lines: GridLines) {
-      const at = props.layers.find((layer) => layer.id === id)?.at;
-      if (event.button !== 0 || live.current !== null || at === undefined) return;
+    start(event: PointerEvent<HTMLElement>, motion: Motion, { grid, lines }: Pick<GridArea, "grid" | "lines">) {
+      if (event.button !== 0 || live.current !== null) return;
       event.currentTarget.setPointerCapture(event.pointerId);
       const pointer = { x: event.clientX, y: event.clientY };
       live.current = {
-        id,
-        handle,
+        motion,
         pointerId: event.pointerId,
         target: event.currentTarget,
         grid,
-        lines,
+        scale: (lines.columns.at(-1) ?? 0) / grid.offsetWidth || 1,
         before: props,
-        at,
         start: pointer,
         scrolled: { x: scroller.scrollLeft, y: scroller.scrollTop },
         pointer,
         after: props,
-        to: at,
+        edits: [],
         moving: false,
         frame: 0,
       };
@@ -176,22 +178,25 @@ export function useLayerGesture({
   };
 }
 
-function editOf({ id, handle, at, lines }: Live, by: { readonly x: number; readonly y: number }): CompositionEdit {
-  return handle === null ? { op: "moveLayer", id, ...movedPlace(at, lines, by) } : { op: "resizeLayer", id, at: resizedPlace(at, lines, handle, by) };
+// A drag only changes places and what phones do on their own.
+function samePlaces(a: CompositionProps, b: CompositionProps): boolean {
+  const key = ({ layers }: CompositionProps) => JSON.stringify(layers.map(({ at, phone }) => [at, phone]));
+  return a === b || key(a) === key(b);
 }
 
-function samePlace(a: Place, b: Place): boolean {
-  return a.col === b.col && a.row === b.row && a.w === b.w && a.h === b.h;
-}
-
-// Takes the frame and the layer below it along with the pointer. The store can be drawn smaller than it is, and a
+// Takes the frame and the layers below it along with the pointer. The store can be drawn smaller than it is, and a
 // distance inside it shrinks with it.
-function shift({ target, grid, id, lines }: Live, by: { readonly x: number; readonly y: number } | null) {
-  target.style.transform = by === null ? "" : `translate(${by.x}px, ${by.y}px)`;
-  const element = layerElement(grid, id);
-  if (element === null) return;
-  const scale = (lines.columns.at(-1) ?? 0) / grid.offsetWidth || 1;
-  element.style.transform = by === null ? "" : `translate(${by.x / scale}px, ${by.y / scale}px)`;
+function shift({ motion, target, grid, scale }: Live, by: Distance | null) {
+  if (motion.carried.length === 0) return;
+  const [x, y] = by === null ? [0, 0] : [motion.sideways ? by.x : 0, by.y];
+  target.style.transform = by === null ? "" : `translate(${x}px, ${y}px)`;
+  for (const id of motion.carried) {
+    const element = layerElement(grid, id);
+    if (element === null) continue;
+    element.style.transform = by === null ? "" : `translate(${x / scale}px, ${y / scale}px)`;
+    // On phones it passes over its neighbours, which must not show through. The store writes its own order back.
+    if (by !== null && !motion.sideways) element.style.zIndex = String(IN_FRONT + motion.carried.indexOf(id));
+  }
 }
 
 // The layer glides from where it was let go to its cell.

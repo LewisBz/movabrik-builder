@@ -6,22 +6,27 @@ import type { Language } from "@/i18n/language";
 import { replaceSection, setSectionProps, type EditResult } from "./manual-edits";
 import { MANUAL_EDITS_COPY } from "./manual-edits-copy";
 
-// Applies one change to the layers of a section. The contract decides what the change does; this puts the result in the
-// store and says why a change is refused.
+// Applies changes to the layers of a section, all of them or none. The contract decides what a change does; this puts the
+// result in the store and says why it is refused.
 export function editLayers(
   snapshot: StoreSnapshot,
   sectionId: string,
-  edit: CompositionEdit,
+  edits: readonly CompositionEdit[],
   productIds: readonly string[],
   language: Language = "en",
 ): EditResult {
-  return changeLayers(snapshot, sectionId, productIds, language, (props) => applyEdit(props, edit, snapshot.theme));
+  return changeLayers(snapshot, sectionId, productIds, language, (props) => applyEdits(props, edits, snapshot.theme));
 }
 
 // The layers after a change. A drag asks for it all the time, to show where the layer would land.
-export function applyEdit(props: CompositionProps, edit: CompositionEdit, theme: Theme): CompositionEditResult {
-  const result = editComposition(props, edit);
-  return result.ok && "id" in edit ? { ok: true, props: fitText(result.props, edit.id, theme) } : result;
+export function applyEdits(props: CompositionProps, edits: readonly CompositionEdit[], theme: Theme): CompositionEditResult {
+  let now = props;
+  for (const edit of edits) {
+    const result = editComposition(now, edit);
+    if (!result.ok) return result;
+    now = "id" in edit ? fitText(result.props, edit.id, theme) : result.props;
+  }
+  return { ok: true, props: now };
 }
 
 // A shape is the ground of other layers, so a new one goes to the back.

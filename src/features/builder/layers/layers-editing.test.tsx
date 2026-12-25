@@ -165,15 +165,98 @@ describe("editing the layers of a section", () => {
     expect(frame(/^Picture: /)).toBeInTheDocument();
   });
 
-  it("does not move layers on the phone design, and says what to do", async () => {
-    const { user, saved } = await openLayers();
-    await press(user, "Phone");
-    await waitFor(() => expect(canvas()).toBeInTheDocument());
-    act(() => title().focus());
-    await user.keyboard("{ArrowRight}");
-    expect((await screen.findAllByText(/On phones the layers are placed for you/)).length).toBeGreaterThan(0);
-    await press(user, "Tablet");
-    expect(document.querySelector('[data-store-canvas][data-device="tablet"]')).not.toBeNull();
-    expect(layerOf(await saved(), "title").at.col).toBe(1);
+  describe("on the phone design", () => {
+    const names = () => within(canvas()).getAllByRole("button").map((button) => button.getAttribute("aria-label")?.split(":")[0]);
+    async function openPhone() {
+      const opened = await openLayers();
+      await press(opened.user, "Phone");
+      await waitFor(() => expect(document.querySelector('[data-store-canvas][data-device="phone"]')).not.toBeNull());
+      await waitFor(() => expect(title()).toBeInTheDocument());
+      return opened;
+    }
+
+    it("changes the order with the arrow keys, there and nowhere else", async () => {
+      const { user, saved } = await openPhone();
+      const place = title().getAttribute("aria-label");
+      act(() => title().focus());
+      await user.keyboard("{ArrowDown}");
+      expect(await screen.findByText(`${place} is now number 2 of 4 on phones.`)).toBeInTheDocument();
+      await waitFor(() => expect(names()).toEqual(["Text", "Title", "Button", "Picture"]));
+      // The frame moved in the page and kept the focus.
+      expect(title()).toHaveFocus();
+      await user.keyboard("{ArrowRight}{ArrowDown}");
+      await waitFor(() => expect(names()).toEqual(["Text", "Button", "Title", "Picture"]));
+      const layers = await saved();
+      expect(layerOf(layers, "title").at).toMatchObject({ col: 1, row: 3 });
+    });
+
+    it("changes the size of a text and the height of a picture with Shift", async () => {
+      const { user, saved } = await openPhone();
+      act(() => title().focus());
+      await user.keyboard("{Shift>}{ArrowUp}{/Shift}");
+      expect(await screen.findByText(/^Title: .* on phones: 7 of 11\.$/)).toBeInTheDocument();
+      act(() => frame(/^Picture: /).focus());
+      await user.keyboard("{Shift>}{ArrowDown}{ArrowDown}{/Shift}");
+      expect(await screen.findByText(/^Picture: .* on phones: \d+% of the width\.$/)).toBeInTheDocument();
+      const layers = await saved();
+      expect(layerOf(layers, "title")).toMatchObject({ size: 7, phone: { size: 6 } });
+      expect(layerOf(layers, "image").phone).toHaveProperty("height");
+    });
+
+    it("hides a layer on phones with Delete, and the panel brings it back", async () => {
+      const { user, saved } = await openPhone();
+      act(() => frame(/^Picture: /).focus());
+      await user.keyboard("{Delete}");
+      expect(await screen.findByText(/is hidden on phones\. Other screens still show it\./)).toBeInTheDocument();
+      await waitFor(() => expect(names()).toEqual(["Title", "Text", "Button"]));
+      expect(settings().getByText("Hidden on phones")).toBeInTheDocument();
+      await user.click(settings().getByRole("button", { name: "Show on phones" }));
+      await waitFor(() => expect(names()).toEqual(["Title", "Text", "Button", "Picture"]));
+      await user.click(settings().getByRole("button", { name: "Hide on phones" }));
+      await press(user, "Desktop");
+      await waitFor(() => expect(names()).toContain("Picture"));
+      const picture = layerOf(await saved(), "image");
+      expect(picture.hidden).toBeUndefined();
+      expect(picture.phone?.hidden).toBe(true);
+    });
+
+    it("changes the order and the size with the buttons, and goes back to automatic", async () => {
+      const { user, saved } = await openPhone();
+      await user.click(title());
+      const own = within(settings().getByRole("group", { name: "Only on phones" }));
+      expect(own.getByRole("button", { name: "Move up" })).toBeDisabled();
+      await user.click(own.getByRole("button", { name: "Move down" }));
+      expect(own.getByText("2 of 4")).toBeInTheDocument();
+      await user.click(own.getByRole("button", { name: "Smaller" }));
+      await user.click(own.getByRole("button", { name: "Smaller" }));
+      await waitFor(() => expect(names()?.[0]).toBe("Text"));
+      await press(user, "Undo");
+      await user.click(own.getByRole("button", { name: "Back to automatic" }));
+      expect(own.queryByRole("button", { name: "Back to automatic" })).toBeNull();
+      expect(layerOf(await saved(), "title").phone).toBeUndefined();
+    });
+
+    it("lists the layers from top to bottom, with the hidden ones at the end", async () => {
+      const { user } = await openPhone();
+      const rows = () => within(screen.getByRole("list", { name: "Layers" })).getAllByRole("listitem").map((item) => item.textContent?.split(":")[0]);
+      expect(rows()).toEqual(["Title", "Text", "Button", "Picture"]);
+      await press(user, /^Hide Text: .* on phones$/);
+      expect(rows()).toEqual(["Title", "Button", "Picture", "Text"]);
+      expect(screen.getByText("Hidden on phones")).toBeInTheDocument();
+      await press(user, /^Show Text: .* on phones$/);
+      expect(rows()).toEqual(["Title", "Text", "Button", "Picture"]);
+    });
+
+    it("says on the wide design that a layer has its own changes on phones", async () => {
+      const { user } = await openPhone();
+      await user.click(title());
+      await user.click(settings().getByRole("button", { name: "Back to automatic" }));
+      await press(user, "Desktop");
+      expect(settings().queryByText(/has its own changes on phones/)).toBeNull();
+      await press(user, "Phone");
+      await user.click(settings().getByRole("button", { name: "Smaller" }));
+      await press(user, "Desktop");
+      expect(settings().getByText(/has its own changes on phones/)).toBeInTheDocument();
+    });
   });
 });
