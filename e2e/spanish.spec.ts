@@ -152,3 +152,19 @@ for (const { width, height, touch } of [
     });
   });
 }
+
+test("the request box stays where it is while a change is typed", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/es");
+  await demoButton(page).click();
+  await page.getByLabel("Describe tu tienda").fill("perfumes elegantes, estilo oscuro");
+  await page.getByRole("button", { name: "Crear mi tienda" }).click();
+  const box = page.getByLabel("Describe el cambio que quieres");
+  await expect(box).toBeEnabled();
+  const places: (number | undefined)[] = [];
+  for (const letters of [0, 9, 10, 100, 480]) {
+    await box.fill("a".repeat(letters));
+    places.push((await box.boundingBox())?.y);
+  }
+  expect(new Set(places).size).toBe(1);
+});

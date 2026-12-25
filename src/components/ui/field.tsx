@@ -91,7 +91,12 @@ export function Field({
             ) : null)}
           </div>
           {counter ? (
-            <p id={counterId} className="shrink-0 tabular-nums text-fg-subtle">
+            <p
+              id={counterId}
+              className="shrink-0 text-right tabular-nums text-fg-subtle"
+              // The room of its longest number from the start, so what is beside it does not move while typing.
+              style={maxLength === undefined ? undefined : { minWidth: `${2 * String(maxLength).length + 1}ch` }}
+            >
               {length}
               {maxLength !== undefined ? `/${maxLength}` : null}
             </p>
