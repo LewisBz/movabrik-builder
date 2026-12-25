@@ -11,7 +11,7 @@ import {
 } from "@/contract";
 import { isArea } from "@/features/blocks/composition/layout";
 import { makeRoom } from "@/features/blocks/composition/make-room";
-import { resizeOnPhone, showOnPhone, sizeOnPhone, sizesOnPhone } from "@/features/blocks/composition/phone-order";
+import { phoneEdit, resizeOnPhone, showOnPhone, sizeOnPhone, sizesOnPhone } from "@/features/blocks/composition/phone-order";
 import type { Language } from "@/i18n/language";
 import { applyEdits, customizeSection, editLayers } from "./layer-edits";
 import { addSection, movableRange, moveSectionTo, removeSection, setLanguage, setSectionProps, setTheme, type EditResult } from "./manual-edits";
@@ -99,7 +99,8 @@ function applyLayerEdit(
     const change = edit.edit;
     const isTaken = change.op === "addLayer" && props?.layers.some(({ id }) => id === change.layer.id);
     if (isTaken) return { ok: false, reason: MANUAL_EDITS_COPY[language].layerTaken };
-    return changeLayer(snapshot, edit.section, change, productIds, language);
+    const complete = props && change.op === "setPhone" ? completePhoneEdit(props, change) : change;
+    return changeLayer(snapshot, edit.section, complete, productIds, language);
   }
   if (edit.op === "scaleLayer") return scaleLayer(snapshot, edit, productIds, language);
   const known = props?.layers.some(({ id }) => id === edit.layer) ?? false;
@@ -116,6 +117,16 @@ function rangeOf(snapshot: StoreSnapshot): { readonly min: number; readonly max:
 function layersOf(snapshot: StoreSnapshot, sectionId: string): CompositionProps | undefined {
   const section = snapshot.sections.find(({ id }) => id === sectionId);
   return section?.type === "Composition" ? section.props : undefined;
+}
+
+// The contract replaces everything that a layer has for phones, and the assistant names only what it wants to change. The
+// size that phones already show is no change: written down, it would stop following the layer.
+function completePhoneEdit(props: CompositionProps, { id, phone }: Extract<CompositionEdit, { op: "setPhone" }>): CompositionEdit {
+  const layer = props.layers.find((item) => item.id === id);
+  const change = { ...phone };
+  if (layer && change.height === sizeOnPhone(layer)) delete change.height;
+  if (layer && change.size === sizeOnPhone(layer)) delete change.size;
+  return phoneEdit(props, id, change);
 }
 
 // The changes that can make a layer taller without saying where it goes.

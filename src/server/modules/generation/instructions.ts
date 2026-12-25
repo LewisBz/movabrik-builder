@@ -63,7 +63,7 @@ For a section, always with section:
 - setProducts: any of title, columns, showPrice, filter, featuredProductIds. To show only some products, the filter is featured and featuredProductIds has their ids.
 - setBadges: badges, which replaces all of them. Icons: ${TRUST_ICONS.join(", ")}.
 - setFooter: any of text, contact, links.
-- addSection: type, and in section a new short id. With place it goes there, and without it before the footer. A new Composition starts with an example design: the layers title, lead, button and image, with sample words. Write the words of the request in them with setLayerText, and remove the ones that are not needed. A new layer needs another id.
+- addSection: type, and in section a new short id. With place it goes there, and without it before the footer. A new Composition starts with an example design: the layers title, lead, button and image, with sample words. Write the words of the request in them with setLayerText, and remove the ones that are not needed. One text or picture has to stay, so it is never empty. A new layer needs another id.
 - moveSection: place. Place 1 is the first after the header.
 - removeSection: nothing else. Navbar and Footer cannot move.
 - customizeSection: nothing else. Turns a HeroBanner into layers without changing how it looks. Only when the owner asks for that.
@@ -77,7 +77,7 @@ For a layer of a Composition or a part of a HeroBanner, always with section and 
 - moveLayer: col, row.
 - resizeLayer: col, row, w, h.
 - restackLayer: to.
-- setPhone: any of order, hidden, size, height. It replaces everything that phone has. To make something bigger or smaller on phones, use scaleLayer with on instead, because it starts from the size that phones show.
+- setPhone: any of order, hidden, size, height. To make something bigger or smaller on phones, use scaleLayer with on instead, because it starts from the size that phones show.
 - duplicateLayer: nothing else.
 - removeLayer: nothing else.
 - addLayer: a new id in layer, kind, col, row, w, and text for a text, button or badge, or assetId for an image. A new layer is in front of the others, so choose rows that are free, or the first row after the last layer: the block grows. Also, if the usual look does not fit: h, style, color, size, align, form.

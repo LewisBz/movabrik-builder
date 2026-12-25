@@ -3,6 +3,7 @@ import {
   TEXT_SIZES,
   createDefaultSnapshot,
   validateSnapshot,
+  type CompositionEdit,
   type CompositionProps,
   type Layer,
   type Place,
@@ -163,6 +164,21 @@ describe("the other sections", () => {
     expect(order(0)).toEqual(["nav", "products", "hero", "trust", "footer"]);
     expect(order(9)).toEqual(["nav", "hero", "trust", "products", "footer"]);
     expect(applyStoreEdits(base(), [{ op: "moveSection", section: "nav", place: 2 }], PRODUCTS)).toMatchObject({ ok: false });
+  });
+
+  it("changes on phones only what the assistant names, and nothing when that is what they already show", () => {
+    const custom = apply(base(), customize);
+    const onPhone = (phone: Extract<CompositionEdit, { op: "setPhone" }>["phone"]): StoreEdit => ({
+      op: "editLayer",
+      section: "hero",
+      edit: { op: "setPhone", id: "image", phone },
+    });
+    const { order } = layer(custom, "image").phone ?? {};
+    expect(order).toBeDefined();
+    const smaller = apply(custom, onPhone({ height: sizeOnPhone(layer(custom, "image")) - 2 }));
+    expect(layer(smaller, "image").phone).toEqual({ order, height: sizeOnPhone(layer(custom, "image")) - 2 });
+    expect(apply(custom, onPhone({ height: sizeOnPhone(layer(custom, "image")) }))).toEqual(custom);
+    expect(apply(custom, onPhone({ order: 1 })).sections).not.toEqual(custom.sections);
   });
 
   it("adds a section with a name that the next changes can use", () => {

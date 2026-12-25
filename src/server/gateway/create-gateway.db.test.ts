@@ -215,7 +215,7 @@ describe.each([
     const propose = vi.fn<EditAssistant["propose"]>().mockResolvedValue({ reply: "Puse los precios en dólares.", edits: [edit] });
     const { gateway, store } = await merchant({ assistant: { costsMoney: false, propose } });
     const ask = { storeId: store.id, prompt: "precios en dólares", language: "es", snapshot: createDefaultSnapshot("Casa Prueba") } as const;
-    expect(data(await gateway.proposeEdits(ask))).toEqual({ edits: [], reply: "Así ya está la tienda, no hay nada que cambiar." });
+    expect(data(await gateway.proposeEdits(ask))).toEqual({ edits: [], reply: "Eso dejaría la tienda como está, así que no cambié nada." });
     expect(propose).toHaveBeenCalledTimes(2);
   });
 
