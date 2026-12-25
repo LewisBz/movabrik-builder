@@ -15,6 +15,8 @@ How the pages are built, and the rules that keep them working on any device.
 
 Newer features, such as animated dialogs, are extras: an older browser shows the same without the movement.
 
+CI runs on Chromium only. Before a release, run the browser tests on Safari's engine too: `PLAYWRIGHT_BROWSERS=webkit npx playwright test`. That is how we found that Safari applies `zoom` twice to container units, which made the letters of the preview too small (`src/features/store-preview/zoom-repair.tsx`).
+
 ## Rules for slow phones
 
 1. **The first HTML is useful.** A store arrives complete, with its buttons in place. The dashboard arrives with its frame.
