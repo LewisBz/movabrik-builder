@@ -139,8 +139,9 @@ export function ProductFilters(props: ProductFiltersProps) {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)_12rem_13rem_auto] items-center gap-3">
-          {search}
+        // The search takes a row of its own until all four fit with their whole words, which are longer in Spanish.
+        <div className="grid grid-cols-[minmax(0,4fr)_minmax(0,5fr)_auto] items-center gap-3 lg:grid-cols-[minmax(0,1fr)_14rem_17.5rem_auto]">
+          <div className="max-lg:col-span-3">{search}</div>
           <CategorySelect {...props} label={copy.category} />
           <SortSelect {...props} label={copy.sortBy} />
           <AttentionCheckbox {...props} />

@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 import { Button, Dialog, Field, Input, Notice } from "@/components/ui";
 import { describeError } from "@/config/errors";
 import { LIMITS, type AssetRef, type GatewayError, type Product, type Store, type StorefrontGateway } from "@/contract";
+import { useFocusFirstError } from "@/features/auth/form-focus";
 import { useGatewayAction } from "@/features/gateway/hooks";
 import { PhotoLibrary } from "@/features/photos";
 import { parsePrice } from "@/features/profit/price-input";
@@ -31,6 +32,7 @@ export function AddProductDialog({ open, store, categories, onClose, onAdded }: 
   const [photo, setPhoto] = useState<AssetRef | null>(null);
   const [tried, setTried] = useState(false);
   const [failure, setFailure] = useState<GatewayError | null>(null);
+  const [form, focusFirstError] = useFocusFirstError();
   const create = useGatewayAction((client: StorefrontGateway, input: Parameters<StorefrontGateway["createProduct"]>[0]) => client.createProduct(input));
 
   const cost = parsePrice(costText, store.currency, language);
@@ -42,7 +44,10 @@ export function AddProductDialog({ open, store, categories, onClose, onAdded }: 
     if (create.pending) return;
     setTried(true);
     setFailure(null);
-    if (title.trim() === "" || category.trim() === "" || !cost.ok || !price.ok || photo === null) return;
+    if (title.trim() === "" || category.trim() === "" || !cost.ok || !price.ok || photo === null) {
+      focusFirstError();
+      return;
+    }
     const result = await create.run({ storeId: store.id, title, category, cost: cost.minor, price: price.minor, assetId: photo });
     if (result.ok) onAdded(result.data);
     else setFailure(result.error);
@@ -64,7 +69,7 @@ export function AddProductDialog({ open, store, categories, onClose, onAdded }: 
         </>
       }
     >
-      <form id={formId} noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-3">
+      <form ref={form} id={formId} noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-3">
         <Field label={copy.name} required maxLength={LIMITS.productTitle.max} error={missing(title)}>
           <Input value={title} onChange={(event) => setTitle(event.target.value)} />
         </Field>
