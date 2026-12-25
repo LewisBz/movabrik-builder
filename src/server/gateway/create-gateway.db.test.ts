@@ -19,11 +19,14 @@ let database: TestDatabase;
 let identity: IdentityProvider;
 const onPublicChange = vi.fn<(slug: string) => void>();
 
-beforeAll(async () => {
-  database = await createTestDatabase();
-  identity = createMemoryIdentity(database.databases.platform);
-});
-afterAll(() => database.close());
+// Each group of tests has a database of its own.
+function useDatabase(options?: Parameters<typeof createTestDatabase>[0]): void {
+  beforeAll(async () => {
+    database = await createTestDatabase(options);
+    identity = createMemoryIdentity(database.databases.platform);
+  });
+  afterAll(() => database.close());
+}
 
 // Each call is a new browser: its own cookies and address, over the same database.
 function browser(options: { readonly generator?: SnapshotGenerator; readonly clientAddress?: string } = {}): StorefrontGateway {
@@ -38,9 +41,6 @@ function browser(options: { readonly generator?: SnapshotGenerator; readonly cli
   });
 }
 
-// The same suite the simulated gateway passes, now against Postgres.
-describeGateway("server gateway", () => browser());
-
 async function merchant(options?: Parameters<typeof browser>[0]) {
   const gateway = browser(options);
   data(await gateway.signUp({ email: `${randomUUID()}@example.test`, password: PASSWORD }));
@@ -51,7 +51,25 @@ async function merchant(options?: Parameters<typeof browser>[0]) {
   return { gateway, store, userId, organizationId, rows: database.databases.forOrganization(organizationId) };
 }
 
-describe("server gateway", () => {
+async function sellingMerchant() {
+  const seller = await merchant();
+  const [product] = data(await seller.gateway.importCatalog(seller.store.id));
+  data(await seller.gateway.publishRevision({ storeId: seller.store.id, revisionId: seller.store.draftRevId }));
+  const items = [{ productId: product!.id, quantity: 1 }];
+  data(await browser().createOrder({ requestId: randomUUID(), slug: seller.store.slug, items, customer: CUSTOMER }));
+  return seller;
+}
+
+// On Amplify the app connects as a role that skips the policies, so everything has to hold without them too.
+describe.each([
+  { role: "a role the policies apply to", skipPolicies: false },
+  { role: "a role that skips the policies, as on Amplify", skipPolicies: true },
+])("server gateway with $role", ({ skipPolicies }) => {
+  useDatabase({ skipPolicies });
+
+  // The same suite the simulated gateway passes, now against Postgres.
+  describeGateway("shared", () => browser());
+
   it("keeps every store operation out of reach of another merchant", async () => {
     const { gateway: owner, store } = await merchant();
     const [product] = data(await owner.importCatalog(store.id));
@@ -75,6 +93,20 @@ describe("server gateway", () => {
 
     expect(attempts.map(code)).toEqual(attempts.map(() => "NOT_FOUND"));
     expect(data(await owner.getMyStore())).toEqual(store);
+  });
+
+  it("answers each business with its own rows and nothing else", async () => {
+    const sellers = [await sellingMerchant(), await sellingMerchant()];
+    for (const { gateway, store } of sellers) {
+      expect(data(await gateway.getMyStore())?.id).toBe(store.id);
+      expect(data(await gateway.listRevisions(store.id)).map((revision) => revision.id)).toEqual([store.draftRevId]);
+      expect(new Set(data(await gateway.listProducts(store.id)).map((product) => product.storeId))).toEqual(new Set([store.id]));
+      expect(data(await gateway.listOrders(store.id)).map((order) => order.storeId)).toEqual([store.id]);
+      expect(data(await gateway.listCustomers(store.id))).toMatchObject([{ orderCount: 1 }]);
+
+      const visited = data(await browser().getPublishedStore(store.slug));
+      expect(new Set(visited.products.map((product) => product.storeId))).toEqual(new Set([store.id]));
+    }
   });
 
   it("refuses to publish a revision of another store", async () => {
@@ -189,16 +221,8 @@ describe("server gateway", () => {
 
 // These ask the database directly, without the checks of the code: what is left when a query forgets its filter.
 describe("separation between businesses in the database", () => {
+  useDatabase();
   const TABLES = ["stores", "store_revisions", "products", "order_counters", "customers", "orders", "order_items"];
-
-  async function sellingMerchant() {
-    const seller = await merchant();
-    const [product] = data(await seller.gateway.importCatalog(seller.store.id));
-    data(await seller.gateway.publishRevision({ storeId: seller.store.id, revisionId: seller.store.draftRevId }));
-    const items = [{ productId: product!.id, quantity: 1 }];
-    data(await browser().createOrder({ requestId: randomUUID(), slug: seller.store.slug, items, customer: CUSTOMER }));
-    return seller;
-  }
 
   it("covers every table that belongs to a business", async () => {
     const { rows } = await database.pool.query<{ table: string; protected: boolean }>(
@@ -259,6 +283,8 @@ describe("separation between businesses in the database", () => {
 });
 
 describe("migrations", () => {
+  useDatabase();
+
   it("turns the buyers of earlier orders into customers", async () => {
     const { pool, close } = await createDatabase({
       async beforeMigration(file, old) {

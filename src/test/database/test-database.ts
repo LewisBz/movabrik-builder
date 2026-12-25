@@ -9,7 +9,7 @@ export interface TestDatabase {
   readonly close: () => Promise<void>;
 }
 
-export async function createTestDatabase(): Promise<TestDatabase> {
-  const { pool, close } = await createDatabase();
+export async function createTestDatabase(options?: { readonly skipPolicies?: boolean }): Promise<TestDatabase> {
+  const { pool, close } = await createDatabase(options);
   return { databases: createDatabases(async () => pool), pool, close };
 }
