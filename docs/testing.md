@@ -35,3 +35,12 @@ In PowerShell, set the variable first: `$env:TEST_DATABASE_URL = "postgres://pos
 The tests create a database of their own there and drop it at the end. They replace two parts: sign-in, because only Amplify has it, and the S3 bucket. To try the real one, run the live test against a deployment instead, with `LIVE_URL` set to its address. It leaves a test account with one store and one order there, so never point it at production.
 
 Every pull request runs all four, see [CI/CD](ci-cd.md).
+
+## The assistant
+
+`npm run eval:assistant` sends the real model 33 requests that owners make, in Spanish and English, and looks at the store that comes out: that what was asked changed, and that nothing else did. Run it after changing the instructions or the model. It is not part of the tests, because a model costs money and may answer differently.
+
+```bash
+AWS_PROFILE=<profile> BEDROCK_REGION=us-east-2 BEDROCK_MODEL_ID=us.amazon.nova-2-lite-v1:0 npm run eval:assistant
+```
+

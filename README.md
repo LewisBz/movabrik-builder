@@ -38,7 +38,7 @@ With Docker and the AWS CLI, `aws amplifygen3 local run` starts the app with its
 
 ## Stack
 
-Next.js (App Router, TypeScript), Tailwind CSS and Zod on AWS Amplify Gen 3 with its PostgreSQL backend. Amazon Bedrock for prompt-to-JSON is planned.
+Next.js (App Router, TypeScript), Tailwind CSS and Zod on AWS Amplify Gen 3 with its PostgreSQL backend. Amazon Bedrock turns what the owner asks for into changes of a closed list.
 
 ## Agent tooling
 
