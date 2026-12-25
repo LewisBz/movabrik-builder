@@ -8,4 +8,5 @@ export const ROUTES = {
   builder: "/builder",
   products: "/products",
   orders: "/orders",
+  customers: "/orders/customers",
 } as const;

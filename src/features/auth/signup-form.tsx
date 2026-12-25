@@ -59,9 +59,9 @@ export function SignUpForm() {
     busy.current = true;
     setPending(true);
     const result = await settle(() => gateway.signUp(checked.data));
-    busy.current = false;
-    setPending(false);
     if (!result.ok) {
+      busy.current = false;
+      setPending(false);
       if (result.error.code === "CONFLICT") {
         setEmailTaken(true);
         setErrors({ email: copy.signup.taken });
@@ -71,6 +71,7 @@ export function SignUpForm() {
       setFailure(describeError(result.error, language));
       return;
     }
+    // The button stays busy until the next page arrives.
     saveLanguage(language);
     await refresh();
     router.replace(localPath(ROUTES.createStore, language));

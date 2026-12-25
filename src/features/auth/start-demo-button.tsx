@@ -32,7 +32,8 @@ export function StartDemoButton({ size = "lg", variant = "primary", className }:
   // A ref, not state: a second click in the same frame must not start a second demo.
   const busy = useRef(false);
 
-  if (isSignedIn(state)) {
+  // While the demo opens, the session is already there: the button stays as it was until the builder arrives.
+  if (isSignedIn(state) && !pending) {
     return (
       <ButtonLink href={ROUTES.builder} variant={variant} size={size} className={className} onClick={() => saveLanguage(language)}>
         {copy.continue}

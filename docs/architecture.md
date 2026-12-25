@@ -65,10 +65,11 @@ Every business is an **organization**, and every row of a business carries its `
 
 1. **The organization never comes from the browser.** For a user it is the one of their membership, and for a visitor the one that published the store at that address. `create-gateway.ts` is the only place that decides it.
 2. **The server names it at the start of each transaction** (`app.organization_id`). `databases.forOrganization(id)` does that, and it is the only connection the modules of a business get.
-3. **The database hides everything else.** Each table has a policy that compares `organization_id` with that setting, and `force row level security` applies it to the server too. A query that forgets its filter finds nothing of another business, and a query without an organization finds nothing at all.
+3. **Every query filters by the organization, or by a store that belongs to it.** This is the barrier that protects the deployed app, so a query without its filter is a leak.
 4. **A row cannot point outside.** Foreign keys include `organization_id`, so an order can only belong to a store of its own organization.
+5. **The policies repeat the separation, for roles that obey them.** Each table has one that compares `organization_id` with the setting of point 2, with `force row level security`. The app does not benefit from it today: on Amplify it connects as `amplify_admin`, which has `BYPASSRLS` and can neither create a role nor switch to another one.
 
-The queries check the organization or the store as well, because a database role with `BYPASSRLS` skips policies. The database tests run as a role without it.
+The database tests run every operation twice: with a role that skips the policies, as on Amplify, and with one that obeys them.
 
 For now a person has one organization, and an organization has one store. Both limits are a unique constraint, to be lifted when the app can switch between them. Inviting staff is not built yet.
 

@@ -14,6 +14,7 @@ import { useCopy, useLanguage } from "@/i18n/language-context";
 import { OrderList, rowButtonId } from "./order-list";
 import { OrderPanel } from "./order-panel";
 import { ORDERS_COPY } from "./orders-copy";
+import { OrdersViews } from "./orders-views";
 import { formatUpdatedAt } from "./format";
 import {
   PAGE_SIZE,
@@ -195,6 +196,8 @@ function OrdersWorkspace({ store }: { readonly store: Store }) {
             </div>
           )}
         </header>
+
+        {status === "ended" ? null : <OrdersViews current="orders" />}
 
         <NewOrders
           waiting={waiting.length}

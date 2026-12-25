@@ -46,11 +46,14 @@ export function CreateStoreForm() {
     setPending(true);
     const created = await settle(() => gateway.createStore({ name: checked.name }));
     if (!created.ok) {
+      // A store already exists for this account: open it. The button stays busy until the builder arrives.
+      if (created.error.code === "CONFLICT") {
+        router.replace(ROUTES.builder);
+        return;
+      }
       busy.current = false;
       setPending(false);
-      // A store already exists for this account: open it.
-      if (created.error.code === "CONFLICT") router.replace(ROUTES.builder);
-      else setFailure(describeError(created.error, language));
+      setFailure(describeError(created.error, language));
       return;
     }
     setStep({ kind: "catalogue", store: created.data });
@@ -62,9 +65,9 @@ export function CreateStoreForm() {
     setPending(true);
     setFailure(null);
     const imported = await settle(() => gateway.importCatalog(store.id));
-    busy.current = false;
-    setPending(false);
     if (!imported.ok) {
+      busy.current = false;
+      setPending(false);
       setFailure({ title: copy.loadFailed, action: copy.loadFailedAction });
       return;
     }

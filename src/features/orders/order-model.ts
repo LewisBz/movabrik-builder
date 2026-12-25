@@ -67,6 +67,12 @@ export function itemsSummary(items: readonly OrderItem[], language: Language = "
 // A phone search needs three digits, so "55" does not find every Colombian and Mexican number.
 const MIN_PHONE_DIGITS = 3;
 
+// The digits typed in a search are found in a phone, however the phone is written. The customers use the same rule.
+export function phoneMatches(phone: string, query: string): boolean {
+  const digits = query.replace(/\D/g, "");
+  return digits.length >= MIN_PHONE_DIGITS && phone.replace(/\D/g, "").includes(digits);
+}
+
 // Search reads the number, the customer's name, the phone and the product titles. Accents and case do not count.
 // The address and the notes are not searched: they are only read on the order itself.
 export function matchesSearch(order: Order, query: string): boolean {
@@ -74,8 +80,7 @@ export function matchesSearch(order: Order, query: string): boolean {
   if (needle === "") return true;
   const haystacks = [order.number, order.customer.name, ...order.items.map((item) => item.title)];
   if (haystacks.some((text) => searchKey(text).includes(needle))) return true;
-  const digits = query.replace(/\D/g, "");
-  return digits.length >= MIN_PHONE_DIGITS && order.customer.phone.replace(/\D/g, "").includes(digits);
+  return phoneMatches(order.customer.phone, query);
 }
 
 export function searchOrders(orders: readonly Order[], query: string): Order[] {
