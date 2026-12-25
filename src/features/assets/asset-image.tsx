@@ -1,4 +1,4 @@
-import type { Language } from "@/contract";
+import { isPhotoId, type Language } from "@/contract";
 import { AssetFallback } from "./asset-fallback";
 import { AssetPicture } from "./asset-picture";
 import { resolveAsset } from "./resolve-asset";
@@ -30,10 +30,12 @@ export function AssetImage({ assetId, sizes, priority = false, decorative = fals
       key={asset.src}
       src={asset.src}
       alt={decorative ? "" : asset.alt}
-      resizable={asset.resizable}
       objectPosition={`${asset.focalPoint.x}% ${asset.focalPoint.y}%`}
       sizes={sizes}
       priority={priority}
+      // The optimizer of Amplify answers 403 for a picture that comes from a route of the app. The browser of the
+      // merchant already reduced the photo.
+      unoptimized={isPhotoId(assetId)}
       aspectRatio={aspectRatio}
       className={className}
     />

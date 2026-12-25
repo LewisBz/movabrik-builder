@@ -86,6 +86,7 @@ For now a person has one organization, and an organization has one store. Both l
 - **The bucket is private.** Only the server reads and writes it, with the role of the deployment. A photo is public once someone has its address, which cannot be guessed.
 - **The server reads what the file is from its own bytes.** It takes WebP and JPEG, up to 2 MB and 4096 px a side. The browser draws the photo again before sending it, which also removes the place where it was taken.
 - **A store can only show its own photos.** The server checks it when a version is saved, and a foreign key does for products.
+- **The page asks for a photo directly, not through `/_next/image`.** On Amplify, the image optimizer answers 403 for a picture that comes from a route of the app.
 - **A photo never changes,** so the browser and the edge keep it for a year. Another picture gets another id.
 - **Limits:** 60 uploads an hour and 100 photos per store. Deleting a photo is not built yet.
 

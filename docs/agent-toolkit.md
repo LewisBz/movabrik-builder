@@ -89,7 +89,7 @@ Add a row, with a screenshot or commit, each time the skill guides a build step.
 | 2026-12-24 | Frontend: read `SKILL.md`, `getting-started.md`, `backend-start.md`, `backend-sdk-auth.md` and `isr-cache.md` before planning the screens, the sign-in flow and the data layer | `src/contract`, `src/features/gateway` |
 | 2026-12-24 | Frontend: took the public address of the site from the variable Amplify provides, after `core-env.md`, `core-var.md` and `domains.md` | `src/config/site.ts` |
 | 2026-12-24 | Frontend: loaded the skill to fix links that reloaded the whole page on Amplify Hosting, following `isr-cache.md` and `core-routes.md` | [Page navigation](#page-navigation-on-amplify-hosting) |
-| 2026-12-25 | Frontend: found on `preview` that the photos of the merchants did not show. `/media/photo-…` answered 200 and `/_next/image` 403, "Error loading source image". `troubleshooting-errors.md` explains that Amplify's own optimizer fetches the source, so these photos now go straight to the visitor | `src/features/assets/resolve-asset.ts` |
+| 2026-12-25 | Frontend: found on `preview` that the photos of the merchants did not show. `/media/photo-…` answered 200 and `/_next/image` 403, "Error loading source image". `troubleshooting-errors.md` explains that Amplify's own optimizer fetches the source, so these photos now go straight to the visitor ([pull request 28](https://github.com/LewisBz/movabrik-builder/pull/28)) | `src/features/assets/asset-image.tsx` |
 
 ### Screenshots
 
