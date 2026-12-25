@@ -47,28 +47,6 @@ function svg([w, h], content) {
 
 // ---- scenes ----
 
-function perfumeLight() {
-  const bottle = (x, y, w, h, liquid) =>
-    contact(x + w / 2, y + h, w * 0.62) +
-    lifted(
-      rect(x, y, w, h, "#eef0ec", 34) +
-        rect(x + 18, y + h * 0.24, w - 36, h * 0.69, liquid, 20) +
-        rect(x + w * 0.73, y + 18, w * 0.2, h - 36, "#000", 14, 'opacity="0.07"') +
-        rect(x + 14, y + 26, 14, h - 70, "#fff", 7, 'opacity="0.8"') +
-        rect(x + w / 2 - 34, y - 38, 68, 42, "#c9b48c") +
-        rect(x + w / 2 - 58, y - 132, 116, 98, "#f7f3ea", 16) +
-        rect(x + w / 2 + 14, y - 132, 44, 98, "#d9d1c0", 14),
-    );
-  return (
-    room(WIDE, { wall: "#e7ddd2", table: "#f3f0ea", edge: "#fdfcf9", horizon: 660 }) +
-    line("M80 720C300 760 420 700 640 790S900 850 1010 900M900 690C1060 760 1220 720 1340 790S1500 800 1600 780", "#d6d0c6", 5) +
-    group(
-      bottle(920, 340, 250, 390, "#efd3c4") + bottle(1230, 450, 200, 280, "#d3ddd3"),
-      'transform="translate(1175 730) scale(1.22) translate(-1175 -730)"',
-    )
-  );
-}
-
 function perfumeFlatlay() {
   // Seen from above: every bottle lies flat on the cloth.
   const bottle = (x, y, angle, w, h, glass, cap, round = 26) =>
@@ -99,37 +77,6 @@ function perfumeFlatlay() {
     bottle(1000, 500, -28, 180, 290, "#e6c3b4", "#4a3b33") +
     bottle(1270, 330, 22, 200, 240, "#efe6d4", "#c2a266", 90) +
     bottle(1370, 540, 68, 120, 260, "#d5ddd2", "#f4efe6")
-  );
-}
-
-function fashionLinen() {
-  // Folded shirts seen from above: collar, placket and buttons.
-  const shirt = (x, y, angle, cloth, fold, collar) =>
-    group(
-      lifted(
-        rect(-220, -290, 440, 580, cloth, 26) +
-          path("M-220 -264Q-220 -290 -194 -290H-130L-150 290H-194Q-220 290 -220 264Z", fold) +
-          path("M220 -264Q220 -290 194 -290H130L150 290H194Q220 290 220 264Z", fold) +
-          line("M-146 190H146", fold, 5) +
-          rect(-24, -214, 48, 504, collar) +
-          line("M-24 -214V288M24 -214V288", fold, 3) +
-          path("M-92 -292Q0 -236 92 -292L76 -306Q0 -270 -76 -306Z", fold) +
-          path("M-92 -292L-128 -214L-34 -160L0 -226Z", collar) +
-          path("M92 -292L128 -214L34 -160L0 -226Z", collar) +
-          line("M-92 -292L-128 -214L-34 -160L0 -226L34 -160L128 -214L92 -292", fold, 5) +
-          times(5, (i) => circle(0, -150 + i * 92, 11, "#8a7355") + circle(0, -150 + i * 92, 3, "#efe6d6")) +
-          line("M52 -90H122V6Q87 26 52 6Z", fold, 5) +
-          // Linen slubs.
-          times(16, (i) => line(`M${-118 + ((i * 97) % 220)} ${-120 + i * 24}h${30 + ((i * 17) % 34)}`, "#fff", 3, 'opacity="0.35"')),
-      ),
-      `transform="translate(${x} ${y}) rotate(${angle})"`,
-    );
-  return (
-    rect(0, 0, ...WIDE, "#b99c7c") +
-    times(5, (i) => line(`M0 ${90 + i * 180}H1600`, "#a98c6c", 4)) +
-    path("M0 0H880L360 900H0Z", "#fff", 'opacity="0.1"') +
-    shirt(940, 500, -11, "#f3eee3", "#ddd4c2", "#faf7f0") +
-    shirt(1300, 440, 7, "#cbb593", "#b59e7b", "#d8c5a6")
   );
 }
 
@@ -406,9 +353,7 @@ function neutralBoxes() {
 
 // Delete an id from this list once its final photo is in public/assets.
 const ILLUSTRATIONS = {
-  "perfume-light-01": [WIDE, perfumeLight],
   "perfume-flatlay-03": [WIDE, perfumeFlatlay],
-  "fashion-linen-01": [WIDE, fashionLinen],
   "fashion-street-03": [WIDE, fashionStreet],
   "fashion-leather-04": [SQUARE, fashionLeather],
   "home-living-01": [WIDE, homeLiving],

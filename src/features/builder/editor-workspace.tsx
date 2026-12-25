@@ -714,7 +714,7 @@ export function EditorWorkspace({
   const outcome = generating || editor.outcome?.revisionId === draft.revisionId ? editor.outcome : refused ? null : buildOf(draft.revision);
 
   const publish = (
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    <div className="flex flex-wrap items-center justify-end gap-2 max-[359px]:gap-1">
       <SaveVersion
         dirty={dirty}
         blocker={saveBlocker}
@@ -757,7 +757,8 @@ export function EditorWorkspace({
             value={leftTab}
             onValueChange={(value) => chooseLeftTab(value as LeftTab)}
             className="flex min-h-0 flex-1 flex-col"
-            tabClassName="px-2.5 text-sm sm:px-3"
+            // Four Spanish words have to fit in the 360 px of the panel.
+            tabClassName="px-2.5 text-sm"
             // A narrow screen switches panels from the bottom bar instead.
             listClassName="max-lg:hidden"
           >

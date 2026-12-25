@@ -68,7 +68,7 @@ export function TopBar({
     { value: "desktop", label: copy.desktop, width: copy.desktopWidth },
   ];
   return (
-    <div className="flex items-center gap-2 border-b border-border bg-surface px-3 py-1 sm:px-6 lg:gap-3">
+    <div className="flex items-center gap-2 border-b border-border bg-surface px-3 py-1 max-[359px]:px-2 sm:px-6 lg:gap-3">
       <h1 id="builder-title" data-focus-home tabIndex={-1} className="font-display text-2xl leading-8 font-semibold text-fg max-lg:sr-only">
         {copy.title}
       </h1>
@@ -111,7 +111,7 @@ export function TopBar({
               >
                 <DeviceIcon className="size-4" />
                 {/* With their names they do not fit on a phone, nor beside the other buttons of a small computer. */}
-                <span className="max-sm:sr-only lg:max-xl:sr-only">{item.label}</span>
+                <span className="max-sm:sr-only lg:max-[1365px]:sr-only">{item.label}</span>
               </button>
             );
           })}

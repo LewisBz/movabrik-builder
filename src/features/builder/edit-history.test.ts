@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultSnapshot, type StoreSnapshot } from "@/contract";
+import type { CompositionEdit, CompositionProps } from "@/contract";
+import { moveOnPhone, showOnPhone } from "@/features/blocks/composition/phone-order";
 import { NO_HISTORY, canRedo, canUndo, record, redo, undo, type EditHistory } from "./edit-history";
+import { applyEdits, customizeSection } from "./layer-edits";
 
 const start = createDefaultSnapshot("Casa Prueba");
 const withHeadline = (snapshot: StoreSnapshot, headline: string): StoreSnapshot => ({
@@ -99,5 +102,33 @@ describe("the history of the edits", () => {
       count += 1;
     }
     expect(count).toBe(100);
+  });
+});
+
+describe("the history of a design made of layers", () => {
+  const theme = start.theme;
+  const heroId = start.sections.find(({ type }) => type === "HeroBanner")?.id ?? "";
+  const customized = customizeSection(start, heroId, []);
+  if (!customized.ok) throw new Error(customized.reason);
+  const design = customized.snapshot;
+
+  // One change of the layers, made by the same functions that the preview uses.
+  function change(snapshot: StoreSnapshot, make: (props: CompositionProps) => readonly CompositionEdit[]): StoreSnapshot {
+    return {
+      ...snapshot,
+      sections: snapshot.sections.map((section) => {
+        if (section.type !== "Composition") return section;
+        const result = applyEdits(section.props, make(section.props), theme);
+        if (!result.ok) throw new Error(result.reason);
+        return { ...section, props: result.props };
+      }),
+    };
+  }
+
+  it("takes back only the last of two quick changes to one layer on phones", () => {
+    const moved = change(design, (props) => moveOnPhone(props, "title", 1));
+    const hidden = change(moved, (props) => showOnPhone(props, "title", false));
+    const { history, current } = edits([{ to: moved }, { to: hidden, after: 300 }], design);
+    expect(back(history, current).snapshot).toEqual(moved);
   });
 });

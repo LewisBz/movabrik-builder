@@ -4,10 +4,10 @@ import type { AssetId } from "@/contract";
 // hear a page instead of seeing it. When a picture is replaced, change its text here as well as in the bank.
 export const ALT_IN_SPANISH: Readonly<Record<AssetId, string>> = {
   "perfume-dark-01": "Frasco de perfume de vidrio oscuro sobre piedra negra",
-  "perfume-light-01": "Ilustración de dos frascos de perfume claros sobre una repisa de mármol",
+  "perfume-light-01": "Dos frascos de perfume claros sobre una repisa de mármol",
   "perfume-gold-02": "Frasco de perfume con tapa dorada junto a una rosa roja",
   "perfume-flatlay-03": "Ilustración de frascos pequeños de perfume y pétalos vistos desde arriba",
-  "fashion-linen-01": "Ilustración de dos camisas de lino dobladas, una blanca y una arena",
+  "fashion-linen-01": "Dos camisas de lino dobladas, una blanca y una arena",
   "fashion-denim-02": "Chaqueta de jean colgada en un gancho de madera",
   "fashion-street-03": "Ilustración de una persona con abrigo largo color camel en una acera",
   "fashion-leather-04": "Ilustración de un bolso de cuero marrón claro sobre fondo crema",

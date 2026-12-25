@@ -92,3 +92,33 @@ test("the Spanish landing and sign-in page have no serious or critical accessibi
     expect(blocking.map((violation) => violation.id), path).toEqual([]);
   }
 });
+
+// The Spanish words are longer, and a finger gets larger targets than a mouse: together they are the tightest case.
+for (const { width, height, touch } of [
+  { width: 320, height: 640, touch: true },
+  { width: 1024, height: 768, touch: true },
+  { width: 1280, height: 720, touch: false },
+]) {
+  test.describe(`${width} px in Spanish`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+
+    test("the menu and the tabs of the editor are whole, and the bar with unsaved changes keeps to one row", async ({ page, browserName }) => {
+      test.skip(touch && browserName === "firefox", "Firefox has no mobile mode.");
+      await page.goto("/es");
+      await page.getByRole("main").getByRole("button", { name: "Probar la demo" }).first().click();
+      await expect(page.getByLabel("Describe tu tienda")).toBeVisible();
+      await (width < 1024 ? page.getByRole("button", { name: "Secciones", exact: true }) : page.getByRole("tab", { name: "Secciones" })).click();
+      await page.getByRole("button", { name: "Bajar Banner principal" }).click();
+
+      const publish = await page.getByRole("button", { name: "Publicar", exact: true }).boundingBox();
+      const save = await page.getByRole("button", { name: /^Guardar/ }).first().boundingBox();
+      expect(save?.y).toBe(publish?.y);
+      const cut = await page.evaluate(() =>
+        [...document.querySelectorAll("nav ul, [role=tablist]")]
+          .filter((row) => row.closest("[data-store-canvas]") === null && row.scrollWidth > row.clientWidth)
+          .map((row) => row.textContent),
+      );
+      expect(cut).toEqual([]);
+    });
+  });
+}
