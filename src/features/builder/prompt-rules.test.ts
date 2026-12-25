@@ -53,6 +53,19 @@ describe("REQUEST_EXAMPLES", () => {
   });
 });
 
+describe("detectLanguage", () => {
+  it.each([
+    ["panadería artesanal en Cali, cálida y sencilla", "es"],
+    ["Zapatos deportivos para niños", "es"],
+    ["vendo velas", "es"],
+    ["Handmade jewelry called Ember & Oak", "en"],
+    ["I sell clothes, my store is La Casa de Luna", "en"],
+    ["shoes", "en"],
+  ])("reads %s as %s", (prompt, language) => {
+    expect(detectLanguage(normalisePrompt(prompt))).toBe(language);
+  });
+});
+
 describe("changeExamples", () => {
   it.each(LANGUAGES)("only suggests what changes the store, light or dark (%s)", (language) => {
     const light = createDefaultSnapshot("Casa Luna", language);

@@ -59,7 +59,7 @@ const listOf = (description: string, properties: Record<string, FieldSchema>): F
 
 const FIELDS: Record<string, FieldSchema> = {
   op: oneOf("The operation", FLAT_OPERATIONS),
-  section: text("Id of the section to change, or a new id for addSection"),
+  section: text("Id of the section to change. A new id for addSection, and the word store for setTheme and setLanguage"),
   layer: text("Id of the layer to change, or a new id for addLayer"),
 
   paletteId: oneOf("Colours of the whole store", PALETTE_IDS),
@@ -123,7 +123,7 @@ export const FLAT_CHANGES_SCHEMA = {
     edits: {
       type: "array",
       description: "The changes, in order. Empty when nothing can be changed",
-      items: { type: "object", properties: FIELDS, required: ["op"] },
+      items: { type: "object", properties: FIELDS, required: ["op", "section"] },
     },
     reply: words("What changed, or why nothing did, for the owner", LIMITS.reply),
   },

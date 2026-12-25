@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASSET_IDS, createDefaultSnapshot, EditProposalSchema, PALETTE_IDS, type Product } from "@/contract";
+import { ASSET_IDS, createDefaultSnapshot, EditProposalSchema, PALETTE_IDS, type Layer, type Product, type Section } from "@/contract";
 import { FLAT_OPERATIONS, toProposal } from "./flat-changes";
 import { describeRequest, INSTRUCTIONS } from "./instructions";
 
@@ -38,6 +38,14 @@ describe("describeRequest", () => {
     expect(text).toContain("0 nav, 1 hero, 2 products, 3 trust, 4 footer");
     expect(text).toContain(JSON.stringify(request.prompt));
     expect(text).toContain("Write the reply in Spanish");
+  });
+
+  it("names the layers of each section, also of a banner that has none yet", () => {
+    expect(describeRequest(request)).toContain("The layers of hero: title, lead, button, image");
+    const layer: Layer = { id: "note", kind: "shape", form: "box", color: "surface", at: { col: 1, row: 1, w: 2, h: 2 } };
+    const free: Section = { id: "promo", type: "Composition", props: { rows: 4, background: "surface", layers: [layer] } };
+    const text = describeRequest({ ...request, snapshot: { ...snapshot, sections: [free] } });
+    expect(text).toContain("The layers of promo: note");
   });
 
   it("never tells what a product costs, nor its price or supplier", () => {

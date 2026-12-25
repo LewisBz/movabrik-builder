@@ -145,6 +145,10 @@ describe("FLAT_CHANGES_SCHEMA", () => {
     for (const [field, schema] of Object.entries(change.properties)) expect(schema.description, field).toEqual(expect.any(String));
   });
 
+  it("makes the model name a section every time, because it forgets the one that it adds", () => {
+    expect(change.required).toEqual(["op", "section"]);
+  });
+
   it("has a field for everything that the contract accepts", () => {
     const names = new Set<string>();
     collect(StoreEditSchema.toJSONSchema(), names);
