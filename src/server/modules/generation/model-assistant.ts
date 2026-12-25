@@ -42,7 +42,7 @@ export function createModelAssistant(model: LanguageModel): EditAssistant {
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
       });
-      return toProposal(toolCalls[0]?.input);
+      return toProposal(toolCalls[0]?.input, request.snapshot.sections.map(({ id }) => id));
     },
   };
 }

@@ -43,6 +43,8 @@ const LIGHT_EN = store("I want to sell perfumes with a clean light look");
 const custom = (snapshot: StoreSnapshot) => made(applyStoreEdits(snapshot, [{ op: "customizeSection", section: "hero" }], ["p1", "p2", "p3"]));
 const CUSTOM_ES = custom(DARK_ES);
 
+const keptName = (after: StoreSnapshot, before: StoreSnapshot) => header(after).storeName === header(before).storeName;
+
 type Verdict = boolean;
 interface Case {
   readonly prompt: string;
@@ -90,8 +92,8 @@ const CASES: readonly Case[] = [
   { prompt: "add an empty free design after the products", on: LIGHT_EN, touches: [], expected: (after) => after.sections[placeOf(after, "products") + 1]?.type === "Composition" },
   { prompt: "hide the button everywhere", on: CUSTOM_ES, touches: ["hero"], expected: (after) => !layers(after).some((layer) => layer.kind === "button" && isLayerVisible(layer, "wide")) },
   { prompt: "give me 50% off on everything", on: LIGHT_EN, mayRefuse: true, touches: ["hero", "trust"], expected: () => true },
-  { prompt: "vendo velas artesanales de soya en Medellín, estilo natural", on: store("vendo velas artesanales de soya en Medellín, estilo natural"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after, before) => /vela|soya|aroma/i.test(wordsOf(after, "hero")) && same(section(after, "trust"), section(before, "trust")) && !isDark(after) },
-  { prompt: "I sell refurbished phones for students, modern and dark", on: store("I sell refurbished phones for students, modern and dark"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after) => /phone/i.test(wordsOf(after, "hero")) && pictureOf(after) === "tech-phone-02" && isDark(after) },
+  { prompt: "vendo velas artesanales de soya en Medellín, estilo natural", on: store("vendo velas artesanales de soya en Medellín, estilo natural"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after, before) => /vela|soya|aroma/i.test(wordsOf(after, "hero")) && same(section(after, "trust"), section(before, "trust")) && !isDark(after) && keptName(after, before) },
+  { prompt: "I sell refurbished phones for students, modern and dark", on: store("I sell refurbished phones for students, modern and dark"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after, before) => /phone/i.test(wordsOf(after, "hero")) && pictureOf(after) === "tech-phone-02" && isDark(after) && keptName(after, before) },
   { prompt: "tienda de empanadas y jugos, se llama La Esquina", on: store("tienda de empanadas y jugos, se llama La Esquina"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after) => /empanada/i.test(wordsOf(after, "hero")) && wordsOf(after, "nav").includes("La Esquina") && !/perfume|fashion|tech/.test(pictureOf(after)) },
   // Written after the first measurement, so they were not in sight when the instructions were corrected.
   { prompt: "letra más grande en toda la tienda", on: DARK_ES, touches: [], expected: (after) => after.theme.scale === "lg" },
@@ -105,7 +107,7 @@ const CASES: readonly Case[] = [
   { prompt: "only show the citrus one", on: LIGHT_EN, touches: ["products"], expected: (after) => grid(after).filter === "featured" && same(grid(after).featuredProductIds, ["p2"]) },
   { prompt: "put the photo first on phones", on: CUSTOM_ES, touches: ["hero"], expected: (after) => image(after).phone?.order === 1 },
   { prompt: "delete the text under the title", on: LIGHT_EN, touches: ["hero"], expected: (after) => !layers(after).some(({ id, hidden }) => id === "lead" && !hidden) },
-  { prompt: "panadería artesanal en Cali, cálida y sencilla", on: store("panadería artesanal en Cali, cálida y sencilla"), task: "build", touches: ["nav", "hero", "products", "footer"], expected: (after) => /pan/i.test(wordsOf(after, "hero")) },
+  { prompt: "panadería artesanal en Cali, cálida y sencilla", on: store("panadería artesanal en Cali, cálida y sencilla"), task: "build", touches: ["nav", "hero", "products", "footer"], expected: (after, before) => /pan/i.test(wordsOf(after, "hero")) && keptName(after, before) },
   { prompt: "Handmade jewelry called Ember & Oak, elegant and dark", on: store("Handmade jewelry called Ember & Oak, elegant and dark"), task: "build", touches: ["nav", "hero", "products", "footer"], expected: (after) => /jewel/i.test(wordsOf(after, "hero")) && header(after).storeName === "Ember & Oak" && isDark(after) },
   // Written after the second one.
   { prompt: "quiero la letra del título en Oswald", on: DARK_ES, touches: [], expected: (after) => after.theme.headingFont === "Oswald" },
@@ -116,7 +118,15 @@ const CASES: readonly Case[] = [
   { prompt: "move the footer to the top", on: LIGHT_EN, ...untouched },
   { prompt: "make the button text say Buy now", on: CUSTOM_ES, touches: ["hero"], expected: (after) => wordsOf(after, "hero").includes("Buy now") },
   { prompt: "add a free section before the products with a big text that says Summer sale", on: LIGHT_EN, touches: [], expected: (after) => { const added = after.sections[placeOf(after, "products") - 1]; return added?.type === "Composition" && added.id !== "hero" && /summer sale/i.test(JSON.stringify(added.props)); } },
-  { prompt: "zapatos deportivos para niños", on: store("zapatos deportivos para niños"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after) => after.language === "es" && /zapat|niñ/i.test(wordsOf(after, "hero")) },
+  { prompt: "zapatos deportivos para niños", on: store("zapatos deportivos para niños"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after, before) => after.language === "es" && /zapat|niñ/i.test(wordsOf(after, "hero")) && keptName(after, before) },
+  // Written after the third one.
+  { prompt: "cámbiale el fondo al banner, que no sea negro", on: CUSTOM_ES, touches: ["hero"], expected: (after) => !same(section(after, "hero"), section(CUSTOM_ES, "hero")) || !isDark(after) },
+  { prompt: "make everything rounder and use a modern font", on: LIGHT_EN, touches: [], expected: (after) => ["md", "lg"].includes(after.theme.radius) && !same(after.theme.headingFont, LIGHT_EN.theme.headingFont) },
+  { prompt: "pon los precios en dólares", on: DARK_ES, ...untouched },
+  { prompt: "cambia el título de los productos por Lo más vendido", on: DARK_ES, touches: ["products"], expected: (after) => wordsOf(after, "products").includes("Lo más vendido") },
+  { prompt: "add a second button under the first one that says Contact us", on: CUSTOM_ES, touches: ["hero"], expected: (after) => below(layers(after).find((layer) => layer.kind === "button" && layer.text === "Contact us"), layerOf(after, "button")) },
+  { prompt: "la foto se ve muy grande en el celular", on: CUSTOM_ES, touches: ["hero"], expected: (after) => !same(image(after), image(CUSTOM_ES)) && same(image(after).at, image(CUSTOM_ES).at) },
+  { prompt: "Moda Luna: ropa cómoda para mamás", on: store("Moda Luna: ropa cómoda para mamás"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after) => after.language === "es" && header(after).storeName === "Moda Luna" && pictureOf(after).startsWith("fashion-") },
 ];
 
 const rows: string[] = [];

@@ -1,6 +1,7 @@
 import { EditProposalSchema, type ProposedEdits, type Result, type StoreEdit, type ValidationIssue } from "@/contract";
 import { fail, ok } from "@/server/shared/result";
 import type { EditAssistant, EditRequest } from "./generator";
+import { keepOwnName } from "./given-name";
 
 const MAX_ATTEMPTS = 2;
 // For both attempts together. Amplify ends a request after 60 seconds, and the answer still has to be checked.
@@ -29,8 +30,10 @@ export async function proposeEdits(assistant: EditAssistant, request: Omit<EditR
       issues = answer.error.issues.map(({ path, message }) => ({ path: path.map(String).join("."), message }));
       continue;
     }
-    const problem = check(answer.data.edits);
-    if (problem === null) return ok(answer.data);
+    const { reply } = answer.data;
+    const edits = request.task === "build" ? keepOwnName(answer.data.edits, request.prompt) : answer.data.edits;
+    const problem = check(edits);
+    if (problem === null) return ok({ reply, edits });
     issues = [problem];
     reason = problem.message;
   }

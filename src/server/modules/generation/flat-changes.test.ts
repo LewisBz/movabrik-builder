@@ -105,6 +105,23 @@ describe("toProposal", () => {
     ]);
   });
 
+  it("knows that a change for a section that does not exist is for the one that was just added", () => {
+    const label = { op: "addLayer", layer: "big", kind: "text", text: "Summer sale", col: 1, row: 1, w: 12 };
+    const answer = {
+      reply: "Done.",
+      edits: [
+        { op: "addSection", section: "store", type: "Composition", place: 2 },
+        { ...label, section: "composition-1" },
+        { ...label, section: "hero" },
+      ],
+    };
+    const { edits } = toProposal(answer, ["nav", "hero", "products"]) as { edits: { section: string }[] };
+    expect(edits.map(({ section }) => section)).toEqual(["store", "store", "store", "hero"]);
+    // Without a new section there is nothing to guess, and the contract refuses the change.
+    const lost = toProposal({ reply: "Done.", edits: [{ ...label, section: "composition-1" }] }, ["hero"]) as typeof answer;
+    expect(lost.edits[0]?.section).toBe("composition-1");
+  });
+
   it("gives a new layer the usual look when the model says only what and where", () => {
     const place = { col: 1, row: 9, w: 6 };
     for (const layer of [

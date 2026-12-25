@@ -46,6 +46,15 @@ describe("proposeEdits", () => {
     expect(nonsense.propose).toHaveBeenCalledTimes(2);
   });
 
+  it("gives a new store another name only when the request has it", async () => {
+    const named: StoreEdit = { op: "setHeader", section: "nav", props: { storeName: "Velas de Soya" } };
+    const proposal = { reply: "Listo.", edits: [named, customize] };
+    const build = { ...request, task: "build", prompt: "vendo velas de soya" } as const;
+    expect(await proposeEdits(assistant(proposal), build, fits)).toEqual(ok({ reply: "Listo.", edits: [customize] }));
+    // In a store that exists, the owner sees the change before it is made.
+    expect(await proposeEdits(assistant(proposal), { ...build, task: "change" }, fits)).toEqual(ok(proposal));
+  });
+
   it("says that the assistant is unavailable when it fails, without what the owner wrote in the log", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const broken = { costsMoney: true, propose: vi.fn().mockRejectedValue(new Error("ThrottlingException")) };

@@ -62,6 +62,8 @@ describe("describeRequest", () => {
     expect(describeRequest(request)).not.toContain("refused");
     const again = describeRequest({ ...request, issues: [{ path: "edits.1", message: "Ya está en su tamaño más grande." }] });
     expect(again).toContain("refused");
+    // Or it drops the change that was wrong, and still says that it made it.
+    expect(again).toContain("everything that the request asks for");
     expect(again).toContain("- edits.1: Ya está en su tamaño más grande.");
     // Where the model wrote it, which is not where the contract has it.
     const nested = describeRequest({ ...request, issues: [{ path: "edits.0.edit.layer.at.col", message: "Invalid input" }] });

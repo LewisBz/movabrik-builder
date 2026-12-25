@@ -131,10 +131,21 @@ export const FLAT_CHANGES_SCHEMA = {
 } satisfies JSONSchema7;
 
 // Moves the values of a flat answer to where the contract has them. It checks nothing: what makes no sense stays that way,
-// and the contract refuses it.
-export function toProposal(answer: unknown): unknown {
+// and the contract refuses it. The one exception is a section that does not exist, after one was added: a model gives the
+// new section one id and then uses another.
+export function toProposal(answer: unknown, sectionIds: readonly string[] = []): unknown {
   if (!isRecord(answer) || !Array.isArray(answer.edits)) return answer;
-  return { ...answer, edits: answer.edits.flatMap((change) => (isRecord(change) ? toStoreEdits(change) : [change])) };
+  const known = new Set<unknown>(sectionIds);
+  let added: unknown;
+  const edits = answer.edits.flatMap((change) => {
+    if (!isRecord(change)) return [change];
+    if (change.op === "addSection") {
+      added = change.section;
+      known.add(added);
+    }
+    return toStoreEdits(added === undefined || known.has(change.section) ? change : { ...change, section: added });
+  });
+  return { ...answer, edits };
 }
 
 // A new section always goes before the footer, so giving it a place is a second change.
