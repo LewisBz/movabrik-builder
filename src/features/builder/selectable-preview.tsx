@@ -3,9 +3,10 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { StoreSnapshot } from "@/contract";
 import { StorePreview, type StorePreviewProps } from "@/features/store-preview/store-preview";
-import { LayerCanvas } from "./layers/layer-canvas";
 import type { LayerTools } from "./layers/layer-tools";
 import { areaInFrame, contains, pointInFrame } from "./layers/store-area";
+import { layerEditor } from "./layers/late-layer-editor";
+import { useLateCode } from "@/features/late-code/late-code";
 
 // Drawing the store is the heaviest work of the editor, so it is only done again when something it shows changes.
 const Store = memo(StorePreview);
@@ -80,14 +81,15 @@ export function SelectablePreview({ selectedId, onPick, layers, pane, version, c
     onPick(block.id, layer?.dataset.layer ?? null);
   }
 
+  const { code: editor } = useLateCode(layerEditor, selectedId !== null);
   const drawn = layers === null ? undefined : shown.snapshot.sections.find(({ id }) => id === layers.sectionId);
 
   return (
     <div ref={attach} className={`contents ${onPick === undefined ? "" : "*:cursor-pointer"}`} onClick={onPick === undefined ? undefined : pick}>
       {selectedId === null ? null : <style>{selectionCss(selectedId)}</style>}
       <Store {...preview} {...shown} className={className} />
-      {frame === null || layers === null || drawn?.type !== "Composition" ? null : (
-        <LayerCanvas frame={frame} shown={drawn.props} tools={layers} focusOnRef={focusOnRef} version={shown} />
+      {frame === null || layers === null || editor === null || drawn?.type !== "Composition" ? null : (
+        <editor.LayerCanvas frame={frame} shown={drawn.props} tools={layers} focusOnRef={focusOnRef} version={shown} />
       )}
     </div>
   );

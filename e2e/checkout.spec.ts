@@ -27,8 +27,13 @@ async function editStateSilently(page: Page, body: string) {
   );
 }
 
+// The orders of the person that fillDetails types. The sample orders are only written with the first change, so counting
+// all of them before it gives none.
 async function orderCount(page: Page): Promise<number> {
-  return page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? "{}").orders?.length ?? 0, STATE_KEY);
+  return page.evaluate((key) => {
+    const orders: { customer: { name: string } }[] = JSON.parse(window.localStorage.getItem(key) ?? "{}").orders ?? [];
+    return orders.filter(({ customer }) => customer.name === "María Pérez").length;
+  }, STATE_KEY);
 }
 
 function consoleErrors(page: Page): string[] {
@@ -218,6 +223,32 @@ test.describe("cart and cash-on-delivery order", () => {
     await expect(page.getByRole("dialog").getByText(/999[.,]000/).first()).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "The store changed prices" })).toBeVisible();
     await other.close();
+  });
+
+  test("the cart opens without a connection once it has a product", async ({ context, page }) => {
+    await page.goto(ESENCIA);
+    const arrived = page.waitForResponse((response) => response.url().endsWith(".js"));
+    await page.getByRole("button", { name: "Add to cart" }).first().click();
+    await arrived;
+    await page.waitForLoadState("networkidle");
+    await context.setOffline(true);
+    await page.getByRole("button", { name: /^Cart, 1 item/ }).click();
+    await expect(page.getByRole("dialog", { name: "Your cart" })).toBeVisible();
+  });
+
+  test("a cart that could not be downloaded says so, and opens by itself when the connection is back", async ({ context, page }) => {
+    await page.goto(ESENCIA);
+    await page.waitForLoadState("networkidle");
+    await context.setOffline(true);
+    await page.getByRole("button", { name: "Add to cart" }).first().click();
+    await page.getByRole("button", { name: /^Cart, 1 item/ }).click();
+    await expect(page.getByText("Your cart did not open. Check your connection.")).toBeVisible();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByText("Your cart did not open. Check your connection.")).toBeVisible();
+
+    await context.setOffline(false);
+    await expect(page.getByRole("dialog", { name: "Your cart" })).toBeVisible();
+    await expect(page.getByRole("dialog").getByText("Amber oud 50 ml")).toBeVisible();
   });
 
   test("the store is still a catalogue without JavaScript, with no dead cart buttons", async ({ browser }) => {
