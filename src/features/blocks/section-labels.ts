@@ -6,6 +6,7 @@ export const SECTION_LABELS = defineCopy({
   en: {
     Navbar: "Header",
     HeroBanner: "Main banner",
+    Composition: "Free design",
     ProductGrid: "Product grid",
     TrustBadges: "Trust badges",
     Footer: "Footer",
@@ -13,6 +14,7 @@ export const SECTION_LABELS = defineCopy({
   es: {
     Navbar: "Encabezado",
     HeroBanner: "Banner principal",
+    Composition: "Diseño libre",
     ProductGrid: "Productos",
     TrustBadges: "Sellos de confianza",
     Footer: "Pie de página",

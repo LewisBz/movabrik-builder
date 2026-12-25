@@ -165,6 +165,8 @@ export function SectionForm({ ctx, section }: { readonly ctx: FormContext; reado
       return <NavbarForm ctx={ctx} section={section} />;
     case "HeroBanner":
       return <HeroForm ctx={ctx} section={section} />;
+    case "Composition":
+      return <CompositionNote />;
     case "ProductGrid":
       return <ProductGridForm ctx={ctx} section={section} />;
     case "TrustBadges":
@@ -199,6 +201,12 @@ function NavbarForm({ ctx, section }: { readonly ctx: FormContext; readonly sect
       <LinksEditor ctx={ctx} section={section} links={props.links} onSave={(links) => saveProps(ctx, section, "Navbar", { ...props, links })} />
     </div>
   );
+}
+
+// The layers are edited on the preview, not in a form.
+function CompositionNote() {
+  const { copy } = useFormText();
+  return <p className="text-sm text-fg-muted">{copy.layersSoon}</p>;
 }
 
 function FooterForm({ ctx, section }: { readonly ctx: FormContext; readonly section: Typed<"Footer"> }) {

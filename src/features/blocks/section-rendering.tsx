@@ -4,6 +4,7 @@ import { renderBlock } from "./block-registry";
 import type { BlockContext, StoreSlots } from "./block-context";
 import { SectionBoundary } from "./client/section-boundary";
 import { SectionCheck } from "./client/section-check";
+import { hasPageHeading } from "./sections/composition";
 import { runServerParts } from "./server-parts";
 
 // The markup of each section that rendered, by section id, and whether one of them carries the page h1.
@@ -16,10 +17,11 @@ export interface RenderedSections {
 
 type SharedContext = Omit<BlockContext, "renderedIds" | "catalogueId" | "isPageHeading">;
 
-// Grids go first because the hero button points to one, and links are built last, once it is known what rendered.
+// Grids go first because the buttons of a hero and of a composition point to one, and links are built last, once it is known what rendered.
 const RENDER_ORDER: Record<SectionType, number> = {
   ProductGrid: 0,
   HeroBanner: 1,
+  Composition: 1,
   TrustBadges: 2,
   Footer: 3,
   Navbar: 4,
@@ -37,8 +39,7 @@ export function renderSections(sections: readonly Section[], shared: SharedConte
 
   const ordered = [...sections].sort((first, second) => RENDER_ORDER[first.type] - RENDER_ORDER[second.type]);
   for (const section of ordered) {
-    const isPageHeading =
-      shared.mode === "live" && pageHeadingId === null && (section.type === "HeroBanner" || section.type === "Navbar");
+    const isPageHeading = shared.mode === "live" && pageHeadingId === null && canCarryPageHeading(section);
     let node: ReactNode = null;
     try {
       node = runServerParts(renderBlock(section, { ...shared, renderedIds, catalogueId, isPageHeading }));
@@ -59,6 +60,11 @@ export function renderSections(sections: readonly Section[], shared: SharedConte
   }
 
   return { content, pageHeadingId, cartSectionId };
+}
+
+function canCarryPageHeading(section: Section): boolean {
+  if (section.type === "Composition") return hasPageHeading(section.props);
+  return section.type === "HeroBanner" || section.type === "Navbar";
 }
 
 // Slots are made by other code and may contain components that throw later, while React renders them. Each one

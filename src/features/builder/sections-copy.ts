@@ -28,6 +28,7 @@ export const SECTIONS_COPY = defineCopy({
     descriptions: {
       Navbar: "Store name, links to the sections and the cart. Always the first section.",
       HeroBanner: "Large headline, short text and a call to action over a picture.",
+      Composition: "Texts, pictures, buttons and shapes that you place where you want.",
       ProductGrid: "Products in a grid, all of them or only the featured ones, with optional prices.",
       TrustBadges: "Two to four short reasons to buy, each with an icon.",
       Footer: "Closing text, contact details and links. Always the last section.",
@@ -60,6 +61,7 @@ export const SECTIONS_COPY = defineCopy({
     descriptions: {
       Navbar: "Nombre de la tienda, enlaces a las secciones y al carrito. Siempre es la primera sección.",
       HeroBanner: "Titular grande, texto corto y un botón sobre una imagen.",
+      Composition: "Textos, imágenes, botones y formas que pones donde quieras.",
       ProductGrid: "Productos en cuadrícula, todos o solo los destacados, con precios opcionales.",
       TrustBadges: "De dos a cuatro razones cortas para comprar, cada una con un icono.",
       Footer: "Texto de cierre, datos de contacto y enlaces. Siempre es la última sección.",

@@ -72,7 +72,11 @@ export type ValidationResult =
 
 // The photos a snapshot shows, each once.
 export function photoIdsOf(snapshot: StoreSnapshot): string[] {
-  const used = snapshot.sections.flatMap((section) => (section.type === "HeroBanner" ? [section.props.assetId] : []));
+  const used = snapshot.sections.flatMap((section) => {
+    if (section.type === "HeroBanner") return [section.props.assetId];
+    if (section.type === "Composition") return section.props.layers.flatMap((layer) => (layer.kind === "image" ? [layer.assetId] : []));
+    return [];
+  });
   return [...new Set(used.filter(isPhotoId))];
 }
 

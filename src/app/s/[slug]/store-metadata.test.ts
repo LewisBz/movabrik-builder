@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { createDefaultSnapshot, type PublishedStore, type StoreSnapshot } from "@/contract";
+import { createDefaultSnapshot, type CompositionProps, type PublishedStore, type Section, type StoreSnapshot } from "@/contract";
+import { compositionFromHero } from "@/features/blocks/composition/from-hero";
 import { verifyPublished } from "./published";
 import { buildStoreMetadata, buildStoreViewport } from "./store-metadata";
 
@@ -33,6 +34,34 @@ describe("buildStoreMetadata for a found store", () => {
     const url = typeof first === "object" && first !== null && "url" in first ? String(first.url) : "";
     expect(url.startsWith(`${ORIGIN}/assets/`)).toBe(true);
     expect(metadata.alternates?.canonical).toBe("/s/casa-prueba");
+  });
+
+  it("reads them from the layers when the owner customized the banner", () => {
+    const snapshot = createDefaultSnapshot("Casa Prueba");
+    const customized = {
+      ...snapshot,
+      sections: snapshot.sections.map((section): Section =>
+        section.type === "HeroBanner" ? { id: section.id, type: "Composition", props: compositionFromHero(section.props) } : section,
+      ),
+    };
+    expect(buildStoreMetadata("casa-prueba", found(customized), ORIGIN)).toEqual(buildStoreMetadata("casa-prueba", found(snapshot), ORIGIN));
+  });
+
+  it("leaves out the layers that nobody sees", () => {
+    const base = createDefaultSnapshot("Casa Prueba");
+    const at = { col: 1, row: 1, w: 12, h: 2 };
+    const text = { kind: "text", style: "body", size: 3, color: "text", align: "start", at } as const;
+    const props: CompositionProps = {
+      rows: 4,
+      background: "background",
+      layers: [
+        { ...text, id: "old", text: "Old offer", hidden: true },
+        { ...text, id: "new", text: "New offer" },
+      ],
+    };
+    const metadata = buildStoreMetadata("casa-prueba", found({ ...base, sections: [{ id: "design", type: "Composition", props }] }), ORIGIN);
+    expect(metadata.description).toBe("New offer");
+    expect(metadata.openGraph).toMatchObject({ images: undefined });
   });
 
   it("is indexable", () => {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TRUST_ICONS } from "./catalogs";
+import { CompositionPropsSchema } from "./composition";
 import {
   LIMITS,
   MAX_FEATURED_PRODUCTS,
@@ -9,7 +10,7 @@ import {
 import { assetRefSchema } from "./photo-schemas";
 import { idSchema, textSchema } from "./primitives";
 
-export const SECTION_TYPES = ["Navbar", "HeroBanner", "ProductGrid", "TrustBadges", "Footer"] as const;
+export const SECTION_TYPES = ["Navbar", "HeroBanner", "Composition", "ProductGrid", "TrustBadges", "Footer"] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
 export const NavLinkSchema = z.strictObject({
@@ -62,6 +63,7 @@ export const FooterPropsSchema = z.strictObject({
 export const SectionSchema = z.discriminatedUnion("type", [
   z.strictObject({ id: idSchema, type: z.literal("Navbar"), props: NavbarPropsSchema }),
   z.strictObject({ id: idSchema, type: z.literal("HeroBanner"), props: HeroPropsSchema }),
+  z.strictObject({ id: idSchema, type: z.literal("Composition"), props: CompositionPropsSchema }),
   z.strictObject({ id: idSchema, type: z.literal("ProductGrid"), props: ProductGridPropsSchema }),
   z.strictObject({ id: idSchema, type: z.literal("TrustBadges"), props: TrustBadgesPropsSchema }),
   z.strictObject({ id: idSchema, type: z.literal("Footer"), props: FooterPropsSchema }),

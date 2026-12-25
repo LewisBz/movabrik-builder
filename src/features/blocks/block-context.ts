@@ -23,7 +23,8 @@ export interface BlockContext {
   readonly slots: StoreSlots;
   // Ids of the sections that render. Links point only at these, so no anchor is dead.
   readonly renderedIds: ReadonlySet<string>;
-  // True for the one block that carries the h1 of a live page: the first hero, or the Navbar when there is none.
+  // True for the one block that carries the h1 of a live page: the first hero or composition with a title, or the Navbar
+  // when there is none.
   readonly isPageHeading: boolean;
   // Id of the first product grid that renders. The hero call to action points there.
   readonly catalogueId: string | null;

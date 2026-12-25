@@ -26,8 +26,9 @@ interface BlocksSamplePageProps {
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-// Query: store (esencia, urbano, nido), palette, alignment (left, center), language (es, en), width (280 to 1280 px),
-// case (default, max, minimal, broken, throws, empty, nohero, bare) and mode (preview, live).
+// Query: store (esencia, urbano, nido), palette, heading and body (fonts), scale, alignment (left, center), language
+// (es, en), width (280 to 1280 px), case (default, max, minimal, broken, throws, empty, nohero, bare, layers,
+// layers-collage, layers-longest) and mode (preview, live).
 // The sample heading shows only in preview, so a live sample has exactly the headings of a store.
 export default async function BlocksSamplePage({ searchParams }: BlocksSamplePageProps) {
   assertDevSamplesAvailable();

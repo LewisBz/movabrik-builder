@@ -6,6 +6,7 @@ import {
   StoreCustomerSchema,
   validateSnapshot,
   type CreateOrderInput,
+  type Layer,
   type Result,
   type StorefrontGateway,
 } from "@/contract";
@@ -382,7 +383,7 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
       expect(expectOk(await gateway.importCatalog(store.id))).toContainEqual(product);
     });
 
-    it("shows a photo of the store in a product and in the banner, and refuses the photo of another store", async () => {
+    it("shows a photo of the store in a product, in the banner and in a layer, and refuses the photo of another store", async () => {
       const other = await signedIn(factory());
       const foreignStore = expectOk(await other.createStore({ name: "Casa Ajena" }));
       const foreign = expectOk(await other.uploadPhoto({ storeId: foreignStore.id, image: samplePhoto() }));
@@ -395,12 +396,20 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
         for (const section of snapshot.sections) if (section.type === "HeroBanner") section.props.assetId = assetId;
         return gateway.saveRevision({ storeId: store.id, parentRevId: store.draftRevId, snapshot, message: "Photo" });
       };
+      const saveLayer = (assetId: typeof photo.id, parentRevId = store.draftRevId) => {
+        const snapshot = createDefaultSnapshot("Casa Prueba");
+        const layer: Layer = { id: "photo", kind: "image", assetId, at: { col: 1, row: 1, w: 6, h: 8 } };
+        snapshot.sections.splice(1, 0, { id: "layers", type: "Composition", props: { rows: 8, background: "background", layers: [layer] } });
+        return gateway.saveRevision({ storeId: store.id, parentRevId, snapshot, message: "Photo" });
+      };
       expectError(await change(foreign.id), "VALIDATION");
       expectError(await save(foreign.id), "VALIDATION");
+      expectError(await saveLayer(foreign.id), "VALIDATION");
       const { title, category, price, cost } = product;
       expectError(await gateway.createProduct({ storeId: store.id, title, category, price, cost, assetId: foreign.id }), "VALIDATION");
       expect(expectOk(await change(photo.id)).assetId).toBe(photo.id);
-      expectOk(await save(photo.id));
+      const banner = expectOk(await save(photo.id));
+      expectOk(await saveLayer(photo.id, banner.id));
     });
 
     it("refuses a file that is not a picture, whatever its type says", async () => {

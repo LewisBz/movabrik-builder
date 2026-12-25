@@ -4,6 +4,8 @@ export * from "./catalogs";
 export * from "./photos";
 export * from "./photo-schemas";
 export * from "./theme";
+export * from "./composition";
+export * from "./composition-edits";
 export * from "./sections";
 export * from "./snapshot";
 export * from "./entities";
