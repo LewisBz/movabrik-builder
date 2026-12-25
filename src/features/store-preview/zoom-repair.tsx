@@ -12,16 +12,19 @@ export function ZoomRepair() {
   useLayoutEffect(() => {
     const canvas = marker.current?.parentElement;
     const box = canvas?.parentElement;
-    if (!canvas || !box || !zoomsTwice()) return;
+    const frame = box?.closest<HTMLElement>("[data-store-frame]");
+    if (!canvas || !box || !frame || !zoomsTwice()) return;
     box.dataset.zoom = "transform";
     const follow = () => {
-      box.style.height = `${canvas.getBoundingClientRect().height}px`;
+      const { height } = canvas.getBoundingClientRect();
+      // Behind another panel it has no size. The last one stays, so there is something to scroll when it comes back.
+      if (height > 0) box.style.height = `${height}px`;
     };
     follow();
     const observer = new ResizeObserver(follow);
     observer.observe(canvas);
     // The width of the frame changes the scale, and the store itself keeps its size.
-    observer.observe(box);
+    observer.observe(frame);
     return () => {
       observer.disconnect();
       delete box.dataset.zoom;
