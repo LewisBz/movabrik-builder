@@ -1,16 +1,21 @@
 import {
   CreateOrderInputSchema,
+  CreateProductSchema,
   CreateStoreSchema,
   CredentialsSchema,
   GenerateStoreSchema,
+  MAX_PHOTOS_PER_STORE,
   MONEY_MAX_MINOR,
   PasswordResetSchema,
   RevisionRefSchema,
   SaveRevisionSchema,
   SignUpSchema,
+  UpdateProductPhotoSchema,
   UpdateProductPriceSchema,
   UpdateStoreSettingsSchema,
   createDefaultSnapshot,
+  inspectPhoto,
+  isPhotoId,
   phoneKey,
   summarizeDiff,
   toPublicProduct,
@@ -21,6 +26,7 @@ import {
   type GatewayOperation,
   type Order,
   type OrderReceipt,
+  type Photo,
   type Product,
   type PublicStore,
   type PublishedStore,
@@ -103,6 +109,14 @@ export function createMockGateway(options: MockGatewayOptions = {}): StorefrontG
 
   function productsOf(storeId: string): Product[] {
     return state.products.filter((product) => product.storeId === storeId);
+  }
+
+  function photoIdsIn(storeId: string): string[] {
+    return state.photos.filter((photo) => photo.storeId === storeId).map((photo) => photo.id);
+  }
+
+  function canShow(storeId: string, assetId: string): boolean {
+    return !isPhotoId(assetId) || photoIdsIn(storeId).includes(assetId);
   }
 
   function addProduct(storeId: string, item: SupplierItem): void {
@@ -281,6 +295,7 @@ export function createMockGateway(options: MockGatewayOptions = {}): StorefrontG
         const checked = validateSnapshot(
           candidate,
           products.map((product) => product.id),
+          photoIdsIn(record.store.id),
         );
         const usedFallback = !checked.ok;
         const snapshot = checked.ok ? checked.data : createDefaultSnapshot(record.store.name);
@@ -302,7 +317,7 @@ export function createMockGateway(options: MockGatewayOptions = {}): StorefrontG
         if (!parsed.success) return fail("VALIDATION");
         const record = ownStore(userId, parsed.data.storeId);
         if (!record) return fail("NOT_FOUND");
-        const checked = validateSnapshot(parsed.data.snapshot, productsOf(record.store.id).map((product) => product.id));
+        const checked = validateSnapshot(parsed.data.snapshot, productsOf(record.store.id).map((product) => product.id), photoIdsIn(record.store.id));
         if (!checked.ok) return fail("VALIDATION");
         if (record.store.draftRevId !== parsed.data.parentRevId) return fail("CONFLICT");
         const revision = commitRevision(record, {
@@ -368,6 +383,62 @@ export function createMockGateway(options: MockGatewayOptions = {}): StorefrontG
         if (!product) return fail("NOT_FOUND");
         product.price = parsed.data.price;
         return ok(product);
+      });
+    },
+
+    async createProduct(input) {
+      return call("createProduct", () => {
+        const userId = state.session?.userId;
+        if (!userId) return fail("UNAUTHENTICATED");
+        const parsed = CreateProductSchema.safeParse(input);
+        if (!parsed.success) return fail("VALIDATION");
+        if (!ownStore(userId, parsed.data.storeId)) return fail("NOT_FOUND");
+        if (!canShow(parsed.data.storeId, parsed.data.assetId)) return fail("VALIDATION");
+        const id = createId();
+        const product: Product = { id, ...parsed.data, supplierRef: `own:${id}` };
+        state.products.push(product);
+        return ok(product);
+      });
+    },
+
+    async updateProductPhoto(input) {
+      return call("updateProductPhoto", () => {
+        const userId = state.session?.userId;
+        if (!userId) return fail("UNAUTHENTICATED");
+        const parsed = UpdateProductPhotoSchema.safeParse(input);
+        if (!parsed.success) return fail("VALIDATION");
+        const { storeId, productId, assetId } = parsed.data;
+        if (!ownStore(userId, storeId)) return fail("NOT_FOUND");
+        if (!canShow(storeId, assetId)) return fail("VALIDATION");
+        const product = productsOf(storeId).find((candidate) => candidate.id === productId);
+        if (!product) return fail("NOT_FOUND");
+        product.assetId = assetId;
+        return ok(product);
+      });
+    },
+
+    async uploadPhoto({ storeId, image }) {
+      const bytes = new Uint8Array(await image.arrayBuffer());
+      return call("uploadPhoto", () => {
+        const userId = state.session?.userId;
+        if (!userId) return fail("UNAUTHENTICATED");
+        if (!ownStore(userId, storeId)) return fail("NOT_FOUND");
+        const file = inspectPhoto(bytes);
+        if (!file) return fail("VALIDATION");
+        if (photoIdsIn(storeId).length >= MAX_PHOTOS_PER_STORE) return fail("CONFLICT");
+        const id = `photo-${globalThis.crypto.randomUUID().replaceAll("-", "")}` as const;
+        const photo: Photo = { id, storeId, width: file.width, height: file.height, createdAt: now().toISOString() };
+        state.photos.push(photo);
+        return ok(photo);
+      });
+    },
+
+    async listPhotos(storeId) {
+      return call("listPhotos", () => {
+        const userId = state.session?.userId;
+        if (!userId) return fail("UNAUTHENTICATED");
+        if (!ownStore(userId, storeId)) return fail("NOT_FOUND");
+        return ok(state.photos.filter((photo) => photo.storeId === storeId).reverse());
       });
     },
 

@@ -40,3 +40,12 @@ export function withFriction(offset: number, min: number, max: number): number {
   if (offset > max) return max + Math.sqrt(offset - max) * 2;
   return offset;
 }
+
+const EDGE = 48;
+const FASTEST = 12;
+
+// How many pixels to scroll in one frame while something is dragged near the top or the bottom of what scrolls.
+export function scrollStep(pointer: number, { top, bottom }: { readonly top: number; readonly bottom: number }): number {
+  const over = Math.max(0, pointer - (bottom - EDGE)) - Math.max(0, top + EDGE - pointer);
+  return Math.sign(over) * Math.min(FASTEST, Math.abs(over) / 4);
+}

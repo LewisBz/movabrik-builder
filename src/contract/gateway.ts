@@ -8,7 +8,8 @@ import type {
   StoreCustomer,
   StoreRevision,
 } from "./entities";
-import type { CreateOrderInput, Credentials, SignUpInput } from "./inputs";
+import type { CreateOrderInput, CreateProductInput, Credentials, SignUpInput, UpdateProductPhotoInput } from "./inputs";
+import type { Photo } from "./photo-schemas";
 import type { StoreSnapshot } from "./snapshot";
 
 export const ERROR_CODES = [
@@ -62,6 +63,8 @@ export interface DemoStart {
 // - A price of 0 means "not priced yet". getPublishedStore leaves such products out and
 //   createOrder answers VALIDATION for them.
 // - importCatalog gives every imported product a suggested price.
+// - A product or a snapshot can only use photos of its own store: any other answers VALIDATION.
+// - uploadPhoto answers VALIDATION for a file that is not a picture, and CONFLICT when the store holds MAX_PHOTOS_PER_STORE.
 // - createOrder answers VALIDATION when the order total exceeds MONEY_MAX_MINOR.
 // - createOrder records a requestId once per store. Sent again, it answers the receipt of the first order.
 // - An operation that fails changes nothing.
@@ -95,6 +98,14 @@ export interface StorefrontGateway {
   listProducts(storeId: string): Promise<Result<Product[]>>;
   importCatalog(storeId: string): Promise<Result<Product[]>>;
   updateProductPrice(input: { readonly storeId: string; readonly productId: string; readonly price: number }): Promise<Result<Product>>;
+
+  // A product of the merchant's own, apart from the supplier catalogue.
+  createProduct(input: CreateProductInput): Promise<Result<Product>>;
+  updateProductPhoto(input: UpdateProductPhotoInput): Promise<Result<Product>>;
+
+  uploadPhoto(input: { readonly storeId: string; readonly image: Blob }): Promise<Result<Photo>>;
+  // The latest first.
+  listPhotos(storeId: string): Promise<Result<Photo[]>>;
 
   getPublishedStore(slug: string): Promise<Result<PublishedStore>>;
   createOrder(input: CreateOrderInput): Promise<Result<OrderReceipt>>;

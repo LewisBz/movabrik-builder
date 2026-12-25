@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/components/ui";
@@ -8,6 +8,7 @@ import { CurrentStoreProvider } from "@/features/shell/current-store";
 import { leaveOr } from "@/features/shell/leave-guard";
 import type { Language } from "@/i18n/language";
 import { PageLanguage } from "@/i18n/language-context";
+import { samplePhoto } from "@/mocks/sample-photo";
 import { gatedDemo } from "@/test/price-gate";
 import { ProductsScreen } from "./products-screen";
 
@@ -16,6 +17,9 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/products",
   useSearchParams: () => new URLSearchParams(address.search),
 }));
+
+// jsdom cannot draw a picture, so the file goes to the gateway as it is.
+vi.mock("@/features/photos/prepare-photo", () => ({ preparePhoto: async (file: Blob) => (file.type === "image/webp" ? file : null) }));
 
 beforeEach(() => {
   address.search = "";
@@ -174,6 +178,54 @@ describe("hostile use", () => {
     expect(priceButton(long)).toHaveTextContent("1,000,000,000");
     await userEvent.type(screen.getByRole("searchbox", { name: "Search" }), "product 199");
     expect(screen.getByText("Showing 1 of 200 products")).toBeInTheDocument();
+  });
+});
+
+describe("products of the merchant's own", () => {
+  const photoFile = () => new File([samplePhoto()], "vela.webp", { type: "image/webp" });
+  const choose = async (dialog: HTMLElement, file: File) => {
+    await act(async () => void fireEvent.change(dialog.querySelector("input[type=file]")!, { target: { files: [file] } }));
+  };
+
+  it("adds one with its photo, and says what is missing first", async () => {
+    const { gateway, store } = await open();
+    await userEvent.click(screen.getByRole("button", { name: "Add product" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a product of your own" });
+    const submit = within(dialog).getByRole("button", { name: "Add product" });
+    await userEvent.click(submit);
+    expect(within(dialog).getByText("Upload or choose a photo of the product.")).toBeInTheDocument();
+    expect(within(dialog).getAllByText("Write this to add the product.")).toHaveLength(2);
+
+    await userEvent.type(within(dialog).getByLabelText(/^Name/), "Vela de soya");
+    await userEvent.type(within(dialog).getByLabelText(/^Category/), "Hogar");
+    await userEvent.type(within(dialog).getByLabelText(/^Cost in COP/), "12.000");
+    await userEvent.type(within(dialog).getByLabelText(/^Price in COP/), "30.000");
+    await choose(dialog, new File(["x"], "notes.txt", { type: "text/plain" }));
+    expect(await within(dialog).findByText(/could not be read as a picture/)).toBeInTheDocument();
+    await choose(dialog, photoFile());
+    expect(await within(dialog).findByRole("radio", { name: /Photo 1/ })).toBeChecked();
+    await userEvent.click(submit);
+
+    await waitFor(() => expect(notifications()).toHaveTextContent("Product added"));
+    expect(await screen.findByRole("button", { name: /Edit price of Vela de soya$/ })).toHaveTextContent("30,000");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const listed = await gateway.listProducts(store.id);
+    expect(listed.ok && listed.data.at(-1)).toMatchObject({ title: "Vela de soya", cost: 12_000, assetId: expect.stringMatching(/^photo-/) });
+  });
+
+  it("changes the photo of a product and gives the focus back", async () => {
+    const { gateway, store } = await open();
+    const opener = screen.getByRole("button", { name: `Change photo of ${AMBER}` });
+    await userEvent.click(opener);
+    const dialog = screen.getByRole("dialog", { name: `Photo of ${AMBER}` });
+    expect(within(dialog).getByRole("button", { name: "Save photo" })).toBeDisabled();
+    await choose(dialog, photoFile());
+    await within(dialog).findByRole("radio", { name: /Photo 1/ });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save photo" }));
+    await waitFor(() => expect(notifications()).toHaveTextContent("Photo saved"));
+    expect(opener).toHaveFocus();
+    const listed = await gateway.listProducts(store.id);
+    expect(listed.ok && listed.data.find(({ title }) => title === AMBER)?.assetId).toMatch(/^photo-/);
   });
 });
 

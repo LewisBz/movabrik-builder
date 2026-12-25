@@ -1,4 +1,4 @@
-import { LIMITS, type CompositionProps, type Layer, type Section } from "@/contract";
+import { LIMITS, type CompositionProps, type Layer, type Section, type Theme } from "@/contract";
 import { compositionFromHero } from "@/features/blocks/composition/from-hero";
 
 // "layers": the hero of the store turned into layers. "layers-collage": every kind of layer, on every kind of ground.
@@ -56,10 +56,10 @@ const LONGEST: CompositionProps = {
   ],
 };
 
-export function layerSample(sampleCase: LayerCase, sections: readonly Section[]): Section[] {
+export function layerSample(sampleCase: LayerCase, sections: readonly Section[], theme: Theme): Section[] {
   return sections.flatMap((section): Section[] => {
     if (section.type !== "HeroBanner") return [section];
-    if (sampleCase === "layers") return [{ id: section.id, type: "Composition", props: compositionFromHero(section.props) }];
+    if (sampleCase === "layers") return [{ id: section.id, type: "Composition", props: compositionFromHero(section.props, theme) }];
     if (sampleCase === "layers-longest") return [{ id: section.id, type: "Composition", props: LONGEST }];
     return [
       { id: section.id, type: "Composition", props: COLLAGE },

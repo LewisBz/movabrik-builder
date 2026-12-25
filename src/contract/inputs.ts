@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LIMITS, MAX_ORDER_LINES, QUANTITY_RANGE } from "./limits";
 import { CustomerSchema } from "./entities";
+import { assetRefSchema } from "./photo-schemas";
 import { idSchema, moneySchema, textSchema, whatsappPhoneSchema } from "./primitives";
 import { StoreSnapshotSchema } from "./snapshot";
 
@@ -50,6 +51,21 @@ export const UpdateProductPriceSchema = z.strictObject({
   price: moneySchema,
 });
 
+export const CreateProductSchema = z.strictObject({
+  storeId: idSchema,
+  title: textSchema(LIMITS.productTitle),
+  category: textSchema(LIMITS.category),
+  price: moneySchema,
+  cost: moneySchema,
+  assetId: assetRefSchema,
+});
+
+export const UpdateProductPhotoSchema = z.strictObject({
+  storeId: idSchema,
+  productId: idSchema,
+  assetId: assetRefSchema,
+});
+
 export const CreateOrderInputSchema = z.strictObject({
   // One per order the visitor means to place. Sending it again with the same id does not create another order.
   requestId: idSchema,
@@ -69,6 +85,8 @@ export const CreateOrderInputSchema = z.strictObject({
 
 export type Credentials = z.infer<typeof CredentialsSchema>;
 export type SignUpInput = z.infer<typeof SignUpSchema>;
+export type CreateProductInput = z.infer<typeof CreateProductSchema>;
+export type UpdateProductPhotoInput = z.infer<typeof UpdateProductPhotoSchema>;
 export type CreateOrderInput = z.infer<typeof CreateOrderInputSchema>;
 export type GenerateStoreInput = z.infer<typeof GenerateStoreSchema>;
 export type SaveRevisionInput = z.infer<typeof SaveRevisionSchema>;

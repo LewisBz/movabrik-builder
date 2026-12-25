@@ -45,6 +45,30 @@ test("a merchant opens a store and a customer buys in it", async ({ page, browse
     await expect(canvas(page)).toBeVisible();
   });
 
+  await test.step("add a product with a photo from the computer, and use the photo in the banner", async () => {
+    await page.goto("/products");
+    await page.getByRole("button", { name: "Add product" }).click();
+    const form = page.getByRole("dialog", { name: "Add a product of your own" });
+    await form.getByLabel("Name").fill("Vela de soya");
+    await form.getByLabel("Category").fill("Hogar");
+    await form.getByLabel("Cost in COP").fill("12.000");
+    await form.getByLabel("Price in COP").fill("30.000");
+    await form.locator("input[type=file]").setInputFiles("public/assets/fashion-denim-02.webp");
+    await expect(form.getByRole("radio", { name: "Photo 1" })).toBeChecked();
+    await expect.poll(() => form.getByRole("radio", { name: "Photo 1" }).locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await form.getByRole("button", { name: "Add product" }).click();
+    await expect(page.locator("table").getByText("Vela de soya")).toBeVisible();
+
+    await page.goto("/builder");
+    await page.getByRole("tab", { name: "Sections" }).click();
+    await page.getByRole("button", { name: /^Main banner/ }).click();
+    await page.getByRole("radio", { name: "Photo 1" }).click();
+    await expect(canvas(page).locator("img")).toHaveAttribute("src", /photo-/);
+    await page.getByRole("button", { name: "Save version" }).click();
+    await page.getByRole("dialog", { name: "Save version" }).getByRole("button", { name: "Save version" }).click();
+    await expect(page.getByText("Draft saved").first()).toBeVisible();
+  });
+
   const store = (await ask(page, "getMyStore")).data as unknown as { id: string; slug: string };
 
   await test.step("publish it", async () => {
@@ -61,6 +85,12 @@ test("a merchant opens a store and a customer buys in it", async ({ page, browse
   await test.step("buy as a visitor", async () => {
     expect((await visitor.goto(`/s/${store.slug}`))?.status()).toBe(200);
     expect(await visitor.content()).not.toContain('"cost"');
+    const banner = visitor.locator("[data-block=HeroBanner] img").first();
+    await expect(banner).toHaveAttribute("src", /photo-/);
+    await expect.poll(() => banner.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    const photo = await visitor.request.get(`/media/${(await banner.getAttribute("src"))!.match(/photo-[0-9a-f]{32}/)![0]}`);
+    expect(photo.headers()["content-type"]).toBe("image/webp");
+    expect(photo.headers()["cache-control"]).toContain("immutable");
     await visitor.getByRole("button", { name: /Add to cart|Agregar al carrito/ }).first().click();
     await visitor.getByRole("button", { name: /^(Cart|Carrito)/ }).first().click();
     await visitor.getByLabel(/Full name|Nombre completo/).fill("María Pérez");

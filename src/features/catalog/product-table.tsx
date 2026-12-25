@@ -20,6 +20,7 @@ export interface ProductTableProps {
   readonly saveOf: (productId: string) => RowSave | undefined;
   readonly onSave: (productId: string, price: number, text: string) => void;
   readonly onDismiss: (productId: string) => void;
+  readonly onChangePhoto: (productId: string) => void;
 }
 
 // On a wide screen this is a table with fixed columns, so that opening an editor moves none of them. On a phone
@@ -30,7 +31,7 @@ const ROW_LAYOUT =
 
 const HEAD_CELL = "sticky top-0 z-10 border-b border-border-strong bg-canvas px-3 py-2 font-medium";
 
-export function ProductTable({ rows, currency, published, saveOf, onSave, onDismiss }: ProductTableProps) {
+export function ProductTable({ rows, currency, published, saveOf, onSave, onDismiss, onChangePhoto }: ProductTableProps) {
   const copy = useCopy(PRODUCT_TABLE_COPY);
   return (
     <table aria-label={copy.table} className="block w-full md:table md:table-fixed md:border-separate md:border-spacing-0 md:text-left">
@@ -70,6 +71,7 @@ export function ProductTable({ rows, currency, published, saveOf, onSave, onDism
             save={saveOf(row.id)}
             onSave={onSave}
             onDismiss={onDismiss}
+            onChangePhoto={onChangePhoto}
           />
         ))}
       </tbody>
@@ -84,6 +86,7 @@ interface ProductLineProps {
   readonly save: RowSave | undefined;
   readonly onSave: (productId: string, price: number, text: string) => void;
   readonly onDismiss: (productId: string) => void;
+  readonly onChangePhoto: (productId: string) => void;
 }
 
 // A product priced above its cost says nothing: only what needs attention is marked. The words come from the copy.
@@ -94,7 +97,7 @@ const FIGURE = "flex min-h-10 items-center pointer-coarse:min-h-11 md:justify-en
 const FIGURE_CELL = "min-w-0 text-sm tabular-nums md:table-cell md:px-3 md:py-2 md:align-middle";
 const PHONE_LABEL = "block text-xs text-fg-muted md:hidden";
 
-function ProductLine({ row, currency, published, save, onSave, onDismiss }: ProductLineProps) {
+function ProductLine({ row, currency, published, save, onSave, onDismiss, onChangePhoto }: ProductLineProps) {
   const language = useLanguage();
   const copy = useCopy(PRODUCT_TABLE_COPY);
   const [editing, setEditing] = useState(false);
@@ -163,9 +166,15 @@ function ProductLine({ row, currency, published, save, onSave, onDismiss }: Prod
       <tr ref={line} className={`${ROW_LAYOUT} ${surface} ${open ? "max-md:border-b-0!" : ""}`}>
         <th scope="row" className="min-w-0 text-left font-normal [grid-area:prod] md:table-cell md:px-3 md:py-2 md:align-middle">
           <span className="flex items-center gap-3">
-            <span className="size-11 shrink-0">
+            <button
+              type="button"
+              aria-label={copy.changePhoto(row.title)}
+              title={copy.changePhoto(row.title)}
+              onClick={() => onChangePhoto(row.id)}
+              className="size-11 shrink-0 cursor-pointer rounded-control hover:ring-2 hover:ring-border-strong"
+            >
               <AssetImage assetId={row.assetId} decorative sizes="44px" aspectRatio="1 / 1" className="rounded-control" />
-            </span>
+            </button>
             <span className="min-w-0">
               <span className="block text-sm font-medium text-fg [overflow-wrap:anywhere]">{row.title}</span>
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">

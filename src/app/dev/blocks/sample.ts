@@ -216,7 +216,7 @@ function variantOf(sampleCase: SampleCase, base: StoreSnapshot, products: readon
     case "layers":
     case "layers-collage":
     case "layers-longest":
-      return { snapshot: { ...base, sections: layerSample(sampleCase, base.sections) }, products };
+      return { snapshot: { ...base, sections: layerSample(sampleCase, base.sections, base.theme) }, products };
     case "default":
     case "throws":
       return { snapshot: base, products };

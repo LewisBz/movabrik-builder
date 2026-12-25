@@ -1,4 +1,5 @@
-import type { Product, PublicProduct, Result } from "@/contract";
+import { randomUUID } from "node:crypto";
+import { isPhotoId, type AssetRef, type CreateProductInput, type Product, type PublicProduct, type Result } from "@/contract";
 import { SUPPLIER_CATALOG, suggestPrice } from "@/contract/supplier-catalog";
 import type { Database, Queryable } from "@/server/shared/database";
 import type { OwnedStoreId } from "@/server/shared/owned-store";
@@ -7,7 +8,15 @@ import * as repository from "./repository";
 
 export type Catalog = ReturnType<typeof createCatalog>;
 
-export function createCatalog({ db }: { readonly db: Database }) {
+export interface CatalogDeps {
+  readonly db: Database;
+  // Whether a photo belongs to the store. The photos module answers it.
+  readonly hasPhoto: (db: Queryable, storeId: OwnedStoreId, photoId: string) => Promise<boolean>;
+}
+
+export function createCatalog({ db, hasPhoto }: CatalogDeps) {
+  const canShow = async (storeId: OwnedStoreId, assetId: AssetRef) => !isPhotoId(assetId) || hasPhoto(db, storeId, assetId);
+
   return {
     async list(storeId: OwnedStoreId): Promise<Result<Product[]>> {
       return ok(await repository.listProducts(db, storeId));
@@ -22,6 +31,20 @@ export function createCatalog({ db }: { readonly db: Database }) {
 
     async updatePrice(storeId: OwnedStoreId, productId: string, price: number): Promise<Result<Product>> {
       const product = await repository.updatePrice(db, storeId, productId, price);
+      return product ? ok(product) : fail("NOT_FOUND");
+    },
+
+    // A product of the merchant's own. Its reference is its id, so it never meets one of the supplier's.
+    async create(storeId: OwnedStoreId, input: Omit<CreateProductInput, "storeId">): Promise<Result<Product>> {
+      if (!(await canShow(storeId, input.assetId))) return fail("VALIDATION");
+      const id = randomUUID();
+      const product = await repository.insertProduct(db, storeId, { ...input, id, supplierRef: `own:${id}` });
+      return product ? ok(product) : fail("UNKNOWN");
+    },
+
+    async updatePhoto(storeId: OwnedStoreId, productId: string, assetId: AssetRef): Promise<Result<Product>> {
+      if (!(await canShow(storeId, assetId))) return fail("VALIDATION");
+      const product = await repository.updatePhoto(db, storeId, productId, assetId);
       return product ? ok(product) : fail("NOT_FOUND");
     },
 

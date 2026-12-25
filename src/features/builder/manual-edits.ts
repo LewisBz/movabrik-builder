@@ -1,6 +1,6 @@
 import { BLOCK_REGISTRY } from "@/features/blocks/block-registry";
 import { SECTION_LABELS } from "@/features/blocks/section-labels";
-import { MAX_SECTIONS, MIN_SECTIONS, SECTION_TYPES, validateSnapshot, type Section, type SectionType, type StoreSnapshot, type Theme } from "@/contract";
+import { MAX_SECTIONS, MIN_SECTIONS, validateSnapshot, type Section, type SectionType, type StoreSnapshot, type Theme } from "@/contract";
 import type { Language } from "@/i18n/language";
 import { MANUAL_EDITS_COPY } from "./manual-edits-copy";
 
@@ -24,10 +24,6 @@ const ID_BASE: Record<SectionType, string> = {
   TrustBadges: "trust",
   Footer: "footer",
 };
-
-// The types that the editor offers. A composition waits for the deployment with its editor: a deployment from before the
-// layers could not show it, so the code that reads them goes out first.
-export const OFFERED_SECTION_TYPES: readonly SectionType[] = SECTION_TYPES.filter((type) => type !== "Composition");
 
 // The id of a new block: the type's name, numbered when the name is taken. Ids follow the contract pattern.
 export function nextSectionId(type: SectionType, sections: StoreSnapshot["sections"]): string {
@@ -127,7 +123,7 @@ export function addSection(snapshot: StoreSnapshot, type: SectionType, productId
   const reason = addBlockedReason(snapshot, type, language);
   if (reason !== null) return { ok: false, reason };
   const id = nextSectionId(type, snapshot.sections);
-  const props = BLOCK_REGISTRY[type].createProps(snapshot.language);
+  const props = BLOCK_REGISTRY[type].createProps(snapshot.language, snapshot.theme);
   const section: unknown = { id, type, props };
   const footerIndex = snapshot.sections.findIndex((item) => item.type === "Footer");
   const placement = BLOCK_REGISTRY[type].placement;

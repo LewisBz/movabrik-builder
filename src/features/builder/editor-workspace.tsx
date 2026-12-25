@@ -38,6 +38,11 @@ import { SaveVersion } from "./save-version";
 import type { UnsavedEdits } from "./unsaved-store";
 import { useUnsavedRecovery } from "./use-unsaved-recovery";
 import { useLeaveGuard } from "./use-leave-guard";
+import { useUndoKeys } from "./use-undo-keys";
+import { customizeSection } from "./layer-edits";
+import { LAYERS_COPY } from "./layers/layers-copy";
+import { useLayerTools } from "./layers/use-layer-tools";
+import { NO_HISTORY, canRedo, canUndo, record, redo, undo, type EditHistory, type HistoryMove } from "./edit-history";
 import { RecoveryDialog } from "./recovery-dialog";
 import { EditorNav, type EditorView } from "./editor-nav";
 import { fieldKey, removeListDrafts, type InvalidDraft } from "./field-rules";
@@ -47,9 +52,9 @@ import { runningBuild, startBuild } from "./running-build";
 import { useDraft } from "./use-draft";
 import { AssistantPanel } from "./assistant-panel";
 import { PreviewPane } from "./preview-pane";
-import { TopBar } from "./top-bar";
+import { TopBar, type EditSteps } from "./top-bar";
 
-export type DeviceChoice = "phone" | "desktop";
+export type DeviceChoice = "phone" | "tablet" | "desktop";
 export type PaneChoice = "assistant" | "preview";
 export type LeftTab = "assistant" | "sections" | "design" | "versions";
 // What the last build did. The words are written in the language of the screen when the notice is shown.
@@ -121,6 +126,7 @@ export function EditorWorkspace({
   // Block selection and the invalid fields live here, so they survive a change of tab or block.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Readonly<Record<string, InvalidDraft>>>({});
+  const [history, setHistory] = useState<EditHistory>(NO_HISTORY);
   // A version the user asked to view while there are unsaved changes.
   const [pendingView, setPendingView] = useState<VersionRow | null>(null);
 
@@ -147,9 +153,29 @@ export function EditorWorkspace({
     }
     const result = compute(current.snapshot);
     if (!result.ok) return result;
-    if (current.editor.viewing !== null) dispatch({ type: "view-closed" });
-    dispatch({ type: "edited", snapshot: result.snapshot, saved: { revisionId: current.draftId, snapshot: current.draftSnapshot } });
+    const now = Date.now();
+    setHistory((steps) => record(steps, current.snapshot, result.snapshot, now));
+    show(result.snapshot);
     return result;
+  }
+
+  // Puts an edited store on screen, as unsaved changes on top of the draft.
+  function show(next: StoreSnapshot) {
+    const current = latest.current;
+    if (current.editor.viewing !== null) dispatch({ type: "view-closed" });
+    dispatch({ type: "edited", snapshot: next, saved: { revisionId: current.draftId, snapshot: current.draftSnapshot } });
+  }
+
+  // Goes to another step of the history. Wrong texts are not in the store, so the first undo only clears them.
+  function travel(to: (steps: EditHistory, current: StoreSnapshot) => HistoryMove | null) {
+    if (invalidCount > 0) {
+      setDrafts({});
+      return;
+    }
+    const step = to(history, snapshot);
+    if (step === null) return;
+    setHistory(step.history);
+    show(step.snapshot);
   }
 
   function setDraft(entry: InvalidDraft) {
@@ -410,11 +436,46 @@ export function EditorWorkspace({
     });
   }
 
-  // Opens a block from the preview: its form shows, and on a narrow screen the panel comes up.
-  function pickBlock(id: string) {
+  const layers = useLayerTools({
+    snapshot,
+    sectionId: viewing === null ? selectedId : null,
+    productIds,
+    language,
+    locked,
+    screen: session.device === "phone" ? "phone" : "wide",
+    edit,
+    onRefused: (reason) => showToast({ tone: "info", title: LAYERS_COPY[language].cannotChange, description: reason }),
+    onRemoved: (sectionId, layerId) => dropDrafts(fieldKey(sectionId, `layers.${layerId}.`)),
+    openSettings: () => {
+      setLeftTab("sections");
+      session.onPaneChange("assistant");
+      // The settings are on screen in the next frame.
+      window.requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-layer-settings] :is(textarea, input)")?.focus());
+    },
+  });
+
+  // Opens a block from the preview: its form shows, and on a narrow screen the panel comes up. Layers are edited on the
+  // preview itself, so there it stays.
+  function pickBlock(id: string, layerId: string | null) {
     setSelectedId(id);
+    layers.choose(id, layerId);
     setLeftTab("sections");
-    session.onPaneChange("assistant");
+    if (latest.current.snapshot.sections.find((section) => section.id === id)?.type !== "Composition") session.onPaneChange("assistant");
+  }
+
+  // Turns a banner into layers.
+  function customize(id: string) {
+    const result = edit((current) => customizeSection(current, id, productIds, language));
+    if (!result.ok) {
+      showToast({ tone: "danger", title: MANUAL_EDITS_COPY[language].notAllowed, description: result.reason });
+      return;
+    }
+    dropDrafts(`${id}.`);
+    // On a phone the store is shown as on a phone, where layers only change their order, and the panel covers it.
+    if (window.matchMedia?.(NARROW_QUERY).matches !== true) return;
+    if (session.device === "phone") session.onDeviceChange("tablet");
+    session.onPaneChange("preview");
+    window.requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-layer-bar]")?.focus());
   }
 
   // Store name changed in Store settings: offer to use it in the Navbar, as a normal edit.
@@ -635,6 +696,12 @@ export function EditorWorkspace({
       : session.notice.kind === "fallback"
         ? copy.fallbackNotice
         : copy.builtNotice(summaryText(session.notice.summary, language));
+  const free = !locked && viewing === null;
+  const steps: EditSteps = {
+    undo: free && (invalidCount > 0 || canUndo(history, snapshot)) ? () => travel(undo) : null,
+    redo: free && invalidCount === 0 && canRedo(history, snapshot) ? () => travel(redo) : null,
+  };
+  useUndoKeys(steps);
   // Kept while they do not change, so the preview is not drawn again for them.
   const publicStore = useMemo(() => toPublicStore(store), [store]);
   // Like the public store, the preview leaves out products without a price.
@@ -678,6 +745,7 @@ export function EditorWorkspace({
         device={session.device}
         onDeviceChange={session.onDeviceChange}
         previewShown={session.pane === "preview"}
+        steps={steps}
         publish={publish}
       />
 
@@ -727,6 +795,8 @@ export function EditorWorkspace({
                 selectedId={viewing === null ? selectedId : null}
                 onSelect={setSelectedId}
                 onRemove={removeBlock}
+                layers={layers.tools}
+                onCustomize={customize}
               />
             </TabPanel>
             <TabPanel value="design" flush className="flex min-h-0 flex-1 flex-col">
@@ -755,6 +825,7 @@ export function EditorWorkspace({
           revealKey={viewing !== null ? `view:${viewing.revisionId}` : outcome === null || outcome.sequence === 0 ? undefined : String(outcome.sequence)}
           selectedId={viewing === null ? selectedId : null}
           onPick={viewing === null && !locked ? pickBlock : undefined}
+          layers={layers.tools}
           notice={noticeText}
           onSeeResult={() => showView("assistant")}
           pane={session.pane}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BODY_GLYPHS, HEADING_GLYPHS } from "./glyph-widths";
-import { longestWord } from "./text-fit";
+import { countLines, longestWord } from "./text-fit";
 
 const INTER = BODY_GLYPHS.Inter;
 const widthOf = (...input: Parameters<typeof longestWord>) => longestWord(...input).width;
@@ -36,5 +36,26 @@ describe("longestWord", () => {
     expect(longestWord("illiilli WWWWWW", INTER).letters).toBe(8);
     expect(longestWord("Colección", INTER).letters).toBe(9);
     expect(longestWord("", INTER)).toEqual({ width: 0, letters: 0 });
+  });
+});
+
+describe("countLines", () => {
+  const word = widthOf("Hola", INTER);
+  const space = (INTER[0] ?? 0) / 100;
+
+  it("fills each line with as many words as fit", () => {
+    expect(countLines("Hola Hola Hola", INTER, 3 * word + 2 * space)).toBe(1);
+    expect(countLines("Hola Hola Hola", INTER, 2 * word + space)).toBe(2);
+    expect(countLines("Hola Hola Hola", INTER, word)).toBe(3);
+  });
+
+  it("starts a line where the owner did, also an empty one", () => {
+    expect(countLines("Hola\nHola", INTER, 100)).toBe(2);
+    expect(countLines("Hola\n\nHola", INTER, 100)).toBe(3);
+  });
+
+  it("cuts a word that is wider than the line", () => {
+    expect(countLines("Hola", INTER, word / 2 + 0.01)).toBe(2);
+    expect(countLines("", INTER, 1)).toBe(1);
   });
 });

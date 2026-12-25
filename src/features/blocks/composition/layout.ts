@@ -29,7 +29,7 @@ export interface CompositionLayout {
   readonly phoneRows: readonly string[];
 }
 
-type Area = LayerOf<"image" | "shape">;
+export type Area = LayerOf<"image" | "shape">;
 
 interface Node {
   readonly layer: Layer;
@@ -38,7 +38,7 @@ interface Node {
 
 export function layoutComposition({ layers, background }: CompositionProps): CompositionLayout {
   const wide = layers.filter((layer) => isLayerVisible(layer, "wide"));
-  const phone = placeOnPhone(nest(layers.filter((layer) => isLayerVisible(layer, "phone"))), background);
+  const phone = placeOnPhone(nestOnPhone(layers), background);
   const everywhere = nest(layers.filter((layer) => isLayerVisible(layer, "wide") || isLayerVisible(layer, "phone")));
 
   return {
@@ -53,6 +53,18 @@ export function layoutComposition({ layers, background }: CompositionProps): Com
       }))
       .filter((placed) => placed.wide !== null || placed.phone !== null),
   };
+}
+
+// A layer on phones, with the ones that go inside it, from top to bottom.
+export interface PhoneNode {
+  readonly id: string;
+  readonly children: readonly PhoneNode[];
+}
+
+export function phoneTree({ layers }: CompositionProps): readonly PhoneNode[] {
+  const shown = (nodes: readonly Node[]): readonly PhoneNode[] =>
+    nodes.filter(isShownOnPhone).map(({ layer, children }) => ({ id: layer.id, children: shown(children) }));
+  return shown(nestOnPhone(layers));
 }
 
 // --- What sits on what -------------------------------------------------------------------------------------------
@@ -72,6 +84,10 @@ function nest(layers: readonly Layer[]): readonly Node[] {
   return childrenOf(undefined);
 }
 
+function nestOnPhone(layers: readonly Layer[]): readonly Node[] {
+  return nest(layers.filter((layer) => isLayerVisible(layer, "phone")));
+}
+
 function holds(below: Layer, layer: Layer): boolean {
   if (!isArea(below) || (below.kind === "image" && layer.kind === "image")) return false;
   return overlap(below.at, layer.at) * 2 >= layer.at.w * layer.at.h;
@@ -85,7 +101,7 @@ function flatten(nodes: readonly Node[]): readonly Node[] {
   return nodes.flatMap((node) => [node, ...flatten(node.children)]);
 }
 
-function isArea(layer: Layer): layer is Area {
+export function isArea(layer: Layer): layer is Area {
   return layer.kind === "image" || layer.kind === "shape";
 }
 
@@ -106,9 +122,6 @@ function placeOnPhone(roots: readonly Node[], background: GroundColor) {
   const rows: string[] = [];
   const spots = new Map<Layer, Spot>();
 
-  // A shape with nothing on it is decoration for the wide design. It stays when the owner set it up for phones.
-  const isShown = ({ layer, children }: Node) => layer.kind !== "shape" || children.length > 0 || layer.phone !== undefined;
-
   const put = ({ layer, children }: Node, col: number, w: number, ground: Ground, minimum: number): void => {
     const row = rows.length + 1;
     if (!isArea(layer)) {
@@ -124,7 +137,7 @@ function placeOnPhone(roots: readonly Node[], background: GroundColor) {
       const inside: Ground = layer.kind === "image" ? "mixed" : layer.color;
       const [innerCol, innerWidth] = w > 4 ? [col + 1, w - 2] : [col, w];
       let reached = layer.at.row;
-      children.filter(isShown).forEach((child, index) => {
+      children.filter(isShownOnPhone).forEach((child, index) => {
         const { at } = child.layer;
         rows.push(gap(index === 0 ? EDGE_GAP : INNER_GAP, (at.row - reached) * perRow));
         put(child, innerCol, innerWidth, inside, at.h * perRow);
@@ -135,15 +148,20 @@ function placeOnPhone(roots: readonly Node[], background: GroundColor) {
     spots.set(layer, { at: { col, row, w, h: rows.length - row + 1 }, ground });
   };
 
-  roots.filter(isShown).forEach((node, index) => {
+  roots.filter(isShownOnPhone).forEach((node, index) => {
     if (index > 0) rows.push(ROOT_GAP);
     put(node, 1, GRID_COLUMNS, background, 0);
   });
   return { rows, spots };
 }
 
+// A shape with nothing on it is decoration for the wide design. It stays when the owner set it up for phones.
+function isShownOnPhone({ layer, children }: Node): boolean {
+  return layer.kind !== "shape" || children.length > 0 || layer.phone !== undefined;
+}
+
 // In tenths of the width: the proportions of the design, within what is comfortable on a phone.
-function heightOnPhone({ at, phone }: Area): number {
+export function heightOnPhone({ at, phone }: Area): number {
   const automatic = Math.round((10 * at.h * ROW_TO_COLUMN) / at.w);
   return phone?.height ?? Math.min(AUTOMATIC_HEIGHT.max, Math.max(AUTOMATIC_HEIGHT.min, automatic));
 }

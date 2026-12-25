@@ -25,6 +25,7 @@ Newer features, such as animated dialogs, are extras: an older browser shows the
    - The fonts of the app are not in the root layout, so public stores do not download them.
 5. **No timers that ask the server for ever.** A page asks again when it comes back to the front.
 6. **Typing comes first.** The preview of the editor follows with `useDeferredValue`, and hidden panels wait.
+7. **So does dragging.** What is held follows the finger with a transform. React hears about it when the place where it would land changes, and the store when it is let go.
 
 ## Languages
 
