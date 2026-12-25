@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from "react";
 import { useCopy } from "@/i18n/language-context";
 import { cn } from "./cn";
+import { controlInUse } from "./control-in-use";
 import { UI_COPY } from "./copy";
 import { IconButton } from "./icon-button";
 import { CloseIcon } from "./icons";
@@ -83,7 +84,7 @@ export function Dialog({
     if (!dialog) return;
 
     if (open && !dialog.hasAttribute("open")) {
-      openerRef.current = document.activeElement;
+      openerRef.current = controlInUse();
       ownClicksRef.current = false;
       dialog.showModal();
       const first =
