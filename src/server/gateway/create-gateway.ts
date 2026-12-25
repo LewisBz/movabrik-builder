@@ -4,13 +4,14 @@ import {
   CreateStoreSchema,
   GenerateStoreSchema,
   LIMITS,
+  ProposeEditsSchema,
   UpdateProductPhotoSchema,
   UpdateProductPriceSchema,
   type Result,
   type StorefrontGateway,
 } from "@/contract";
 import { createCatalog } from "@/server/modules/catalog";
-import { generateDraft, type SnapshotGenerator } from "@/server/modules/generation";
+import { generateDraft, proposeEdits, type EditAssistant, type SnapshotGenerator } from "@/server/modules/generation";
 import { createIdentity, type CookieJar, type IdentityProvider } from "@/server/modules/identity";
 import { createOrders } from "@/server/modules/orders";
 import { createOrganizations } from "@/server/modules/organizations";
@@ -21,11 +22,13 @@ import type { OrganizationId } from "@/server/shared/organization";
 import type { OwnedStore } from "@/server/shared/owned-store";
 import { RATE_LIMITS, consume, type RateLimit } from "@/server/shared/rate-limit";
 import { fail, ok } from "@/server/shared/result";
+import { checkEditsOn } from "./check-edits";
 
 export interface GatewayDeps {
   readonly databases: Databases;
   readonly identity: IdentityProvider;
   readonly generator: SnapshotGenerator;
+  readonly assistant: EditAssistant;
   readonly photoStorage: PhotoStorage;
   readonly cookies: CookieJar;
   // Groups the uses of visitors who are not signed in.
@@ -38,7 +41,7 @@ export interface GatewayDeps {
 // The application layer: it joins the modules into the operations of the contract. Modules never call each
 // other. What one needs from another is passed in here, and here is where sessions, organizations and limits apply.
 export function createGateway(deps: GatewayDeps): StorefrontGateway {
-  const { databases, generator, clientAddress, onPublicChange } = deps;
+  const { databases, generator, assistant, clientAddress, onPublicChange } = deps;
   const identity = createIdentity({ provider: deps.identity, cookies: deps.cookies, passwordResetUrl: deps.passwordResetUrl });
   const organizations = createOrganizations({ db: databases.platform });
 
@@ -167,6 +170,23 @@ export function createGateway(deps: GatewayDeps): StorefrontGateway {
             return revision.ok ? ok({ revision: revision.data, usedFallback: draft.usedFallback }) : revision;
           });
         });
+      }),
+
+    proposeEdits: (input) =>
+      asUser(async () => {
+        const parsed = ProposeEditsSchema.safeParse(input);
+        if (!parsed.success) return fail("VALIDATION");
+        const { storeId, ...request } = parsed.data;
+        return withStore(storeId, (store, { organizationId, catalog, photos }) =>
+          limited(RATE_LIMITS.prompt, organizationId, async () => {
+            const [products, own] = await Promise.all([catalog.list(store.id), photos.list(store.id)]);
+            if (!products.ok) return products;
+            if (!own.ok) return own;
+            const idsOf = (items: readonly { readonly id: string }[]) => items.map(({ id }) => id);
+            const check = checkEditsOn(request, idsOf(products.data), idsOf(own.data));
+            return ok(await proposeEdits(assistant, { ...request, products: products.data }, check));
+          }),
+        );
       }),
 
     saveRevision: (input) => asMember(({ stores }) => stores.saveRevision(input)),

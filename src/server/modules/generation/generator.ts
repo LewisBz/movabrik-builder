@@ -1,4 +1,5 @@
-import type { Product, ValidationIssue } from "@/contract";
+import type { Product, ProposeEditsInput, ValidationIssue } from "@/contract";
+import { suggestEdits } from "@/mocks/assistant";
 import { generateSnapshot } from "@/mocks/generation";
 
 export interface GenerationRequest {
@@ -19,5 +20,24 @@ export interface SnapshotGenerator {
 export const keywordGenerator: SnapshotGenerator = {
   async generate({ prompt, storeName, products }) {
     return generateSnapshot({ prompt, storeName, products: [...products] });
+  },
+};
+
+export interface EditRequest extends Omit<ProposeEditsInput, "storeId"> {
+  // Only products with a price, because the others cannot be shown.
+  readonly products: readonly Product[];
+  // What was wrong with the previous attempt. Empty on the first one.
+  readonly issues: readonly ValidationIssue[];
+}
+
+// Turns a request into changes to a store that exists. The answer is untrusted, as above.
+export interface EditAssistant {
+  propose(request: EditRequest): Promise<unknown>;
+}
+
+// Understands a few requests by their words, without a model.
+export const keywordAssistant: EditAssistant = {
+  async propose(request) {
+    return suggestEdits(request);
   },
 };

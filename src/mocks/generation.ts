@@ -204,6 +204,14 @@ export function isDarkRequest(normalised: string): boolean {
   return /\b(oscur[oa]s?|dark|negr[oa]s?|black)\b/.test(normalised);
 }
 
+// The palette of the same kind of store with the other tone, or null when the palette already has it.
+export function oppositePalette(paletteId: Theme["paletteId"], wanted: "dark" | "light"): Theme["paletteId"] | null {
+  const profiles = Object.values(PROFILES);
+  if (profiles.some((profile) => profile[wanted] === paletteId)) return null;
+  const other = wanted === "dark" ? "light" : "dark";
+  return (profiles.find((profile) => profile[other] === paletteId) ?? PROFILES.neutral)[wanted];
+}
+
 export function detectLanguage(normalised: string): Language {
   return SPANISH_MARKERS.some((marker) => new RegExp(`\\b${marker}\\b`).test(normalised)) ? "es" : "en";
 }

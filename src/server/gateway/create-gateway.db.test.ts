@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MAX_PHOTOS_PER_STORE, createDefaultSnapshot, phoneKey, type Result, type StorefrontGateway } from "@/contract";
 import { describeGateway } from "@/mocks/gateway-contract";
 import { samplePhoto } from "@/mocks/sample-photo";
-import { keywordGenerator, type SnapshotGenerator } from "@/server/modules/generation";
+import { keywordAssistant, keywordGenerator, type EditAssistant, type SnapshotGenerator } from "@/server/modules/generation";
 import type { IdentityProvider } from "@/server/modules/identity";
 import { createOrganizations } from "@/server/modules/organizations";
 import { createDatabases } from "@/server/shared/database";
@@ -32,11 +32,18 @@ function useDatabase(options?: Parameters<typeof createTestDatabase>[0]): void {
 }
 
 // Each call is a new browser: its own cookies and address, over the same database.
-function browser(options: { readonly generator?: SnapshotGenerator; readonly clientAddress?: string } = {}): StorefrontGateway {
+interface BrowserOptions {
+  readonly generator?: SnapshotGenerator;
+  readonly assistant?: EditAssistant;
+  readonly clientAddress?: string;
+}
+
+function browser(options: BrowserOptions = {}): StorefrontGateway {
   return createGateway({
     databases: database.databases,
     identity,
     generator: options.generator ?? keywordGenerator,
+    assistant: options.assistant ?? keywordAssistant,
     photoStorage,
     cookies: createCookieJar(),
     clientAddress: options.clientAddress ?? randomUUID(),
@@ -96,6 +103,7 @@ describe.each([
       other.listPhotos(storeId),
       other.saveRevision({ storeId, parentRevId: store.draftRevId, snapshot, message: "Robada" }),
       other.generateStore({ storeId, prompt: "perfumes", baseRevId: store.draftRevId }),
+      other.proposeEdits({ storeId, prompt: "colores oscuros", language: "es", snapshot }),
       other.publishRevision({ storeId, revisionId: store.draftRevId }),
       other.restoreRevision({ storeId, revisionId: store.draftRevId }),
     ]);
@@ -191,14 +199,27 @@ describe.each([
     expect(generate.mock.calls[1]?.[0].issues.length).toBeGreaterThan(0);
   });
 
+  it("lets the assistant use only what belongs to the store, and tells it what was wrong", async () => {
+    const { gateway: other, store: theirs } = await merchant();
+    const photo = data(await other.uploadPhoto({ storeId: theirs.id, image: samplePhoto() }));
+    const edit = { op: "setBanner", section: "hero", props: { assetId: photo.id } };
+    const propose = vi.fn<EditAssistant["propose"]>().mockResolvedValue({ reply: "Done.", edits: [edit] });
+    const { gateway, store } = await merchant({ assistant: { propose } });
+    const ask = { storeId: store.id, prompt: "use a nicer photo", language: "en", snapshot: createDefaultSnapshot("Casa Prueba") } as const;
+    expect(data(await gateway.proposeEdits(ask))).toEqual({ edits: [], reply: "This change is not allowed." });
+    expect(propose.mock.calls.map(([request]) => request.issues.length)).toEqual([0, 1]);
+  });
+
   it("limits prompts per business and says when to try again", async () => {
     const { gateway, store } = await merchant();
     let baseRevId = store.draftRevId;
-    for (let used = 0; used < 15; used += 1) {
+    for (let used = 0; used < 30; used += 1) {
       baseRevId = data(await gateway.generateStore({ storeId: store.id, prompt: "perfumes", baseRevId })).revision.id;
     }
     const refused = await gateway.generateStore({ storeId: store.id, prompt: "perfumes", baseRevId });
     expect(refused).toEqual({ ok: false, error: { code: "RATE_LIMITED", retryAfter: expect.any(Number) } });
+    const snapshot = createDefaultSnapshot("Casa Prueba");
+    expect(await gateway.proposeEdits({ storeId: store.id, prompt: "colores oscuros", language: "es", snapshot })).toEqual(refused);
   });
 
   it("limits sign-in attempts from one address", async () => {

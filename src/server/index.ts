@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { storeCacheTag, type StorefrontGateway } from "@/contract";
 import { siteUrl } from "@/config/site";
 import { createGateway } from "./gateway/create-gateway";
-import { keywordGenerator } from "./modules/generation";
+import { keywordAssistant, keywordGenerator } from "./modules/generation";
 import { createAmplifyProvider, type CookieJar } from "./modules/identity";
 import { createS3Storage, servePhoto } from "./modules/photos";
 import { createDatabases } from "./shared/database";
@@ -43,6 +43,7 @@ function build(cookieJar: CookieJar, clientAddress: string): StorefrontGateway {
       publishableKey: required("AMPLIFY_BACKEND_PUBLISHABLE_KEY"),
     }),
     generator: keywordGenerator,
+    assistant: keywordAssistant,
     photoStorage,
     cookies: cookieJar,
     clientAddress,

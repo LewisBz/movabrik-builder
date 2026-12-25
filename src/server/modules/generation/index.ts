@@ -1,2 +1,10 @@
 export { generateDraft, type GeneratedDraft } from "./service";
-export { keywordGenerator, type GenerationRequest, type SnapshotGenerator } from "./generator";
+export { proposeEdits, type EditCheck } from "./propose-edits";
+export {
+  keywordAssistant,
+  keywordGenerator,
+  type EditAssistant,
+  type EditRequest,
+  type GenerationRequest,
+  type SnapshotGenerator,
+} from "./generator";
