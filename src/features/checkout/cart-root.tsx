@@ -1,9 +1,10 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CartIcon } from "@/components/ui/icons";
 import { type Language, type PublicProduct, type PublicStore, type Theme } from "@/contract";
+import { lateCode, useLateCode } from "@/features/late-code/late-code";
 import { colourSchemeOf, themeToStyle } from "@/features/theme/theme-style";
 import { storeFontClassNames } from "@/features/theme/fonts";
 import { cartCount, reconcileCart } from "./cart-model";
@@ -12,8 +13,9 @@ import { CHECKOUT_COPY } from "./checkout-copy";
 import { openCart, returnFocus, setCartNotice, setCartOpen, swapShownPrices } from "./cart-session";
 import { useCartLines, useCartNotice, useCartOpen, useMounted } from "./use-cart";
 
-// The panel and its form load the first time a cart is opened.
-const CartPanel = lazy(() => import("./cart-panel").then((module) => ({ default: module.CartPanel })));
+// The panel and its form load with the first product in the cart, so they are there when it is opened, even if the
+// signal is lost in between.
+const cartPanel = lateCode(() => import("./cart-panel"));
 
 export interface CartRootProps {
   readonly language: Language;
@@ -76,9 +78,11 @@ export function CartRoot({ language, store, theme, products, navbarCart }: CartR
     wasOpen.current = open;
   }, [open, slug]);
 
+  const count = cartCount(reconciled.lines);
+  const { code: panel, failed } = useLateCode(cartPanel, open || count > 0);
+
   if (!mounted) return null;
 
-  const count = cartCount(reconciled.lines);
   const close = () => {
     if (window.history.state?.movabrikCart) window.history.back();
     setCartOpen(slug, false);
@@ -91,19 +95,24 @@ export function CartRoot({ language, store, theme, products, navbarCart }: CartR
   // Portalled to the body: the store's container has its own containment, which would trap fixed positioning.
   return createPortal(
     <div className={wrapperClass} style={themeStyle as CSSProperties}>
-      {open ? (
-        <Suspense fallback={null}>
-          <CartPanel
-            slug={slug}
-            language={language}
-            store={store}
-            products={current}
-            lines={reconciled.lines}
-            notice={notice}
-            onClose={close}
-            onProductsRefreshed={onProductsRefreshed}
-          />
-        </Suspense>
+      {open && panel !== null ? (
+        <panel.CartPanel
+          slug={slug}
+          language={language}
+          store={store}
+          products={current}
+          lines={reconciled.lines}
+          notice={notice}
+          onClose={close}
+          onProductsRefreshed={onProductsRefreshed}
+        />
+      ) : null}
+      {open && panel === null && !failed ? <Opening text={copy.opening} /> : null}
+      {open && panel === null && failed ? (
+        <Message text={copy.notOpened}>
+          <MessageButton onClick={cartPanel.ask}>{copy.tryAgain}</MessageButton>
+          <MessageButton onClick={close}>{copy.dismiss}</MessageButton>
+        </Message>
       ) : null}
       {showFloating ? (
         <button
@@ -127,28 +136,55 @@ export function CartRoot({ language, store, theme, products, navbarCart }: CartR
         </button>
       ) : null}
       {showNotice ? (
-        <div
-          role="status"
-          className="fixed inset-x-4 bottom-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] z-30 mx-auto flex max-w-md items-start justify-between gap-3 p-4 shadow-lg"
-          style={{
-            backgroundColor: "var(--store-surface)",
-            color: "var(--store-text)",
-            border: "1px solid var(--store-border)",
-            borderRadius: "var(--store-radius-card)",
-            fontSize: "var(--store-size-small)",
-          }}
-        >
-          <span>{notice}</span>
-          <button
-            type="button"
-            onClick={() => setCartNotice(slug, null)}
-            className="shrink-0 font-bold underline underline-offset-4 outline-offset-2 focus-visible:outline-2 focus-visible:outline-(--store-focus)"
-          >
-            {copy.dismiss}
-          </button>
-        </div>
+        <Message text={notice}>
+          <MessageButton onClick={() => setCartNotice(slug, null)}>{copy.dismiss}</MessageButton>
+        </Message>
       ) : null}
     </div>,
     document.body,
   );
+}
+
+// What the cart says while it is closed, above the floating button.
+function Message({ text, children }: { readonly text: string; readonly children?: ReactNode }) {
+  return (
+    <div
+      role="status"
+      className="fixed inset-x-4 bottom-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] z-30 mx-auto flex max-w-md items-start justify-between gap-3 p-4 shadow-lg"
+      style={{
+        backgroundColor: "var(--store-surface)",
+        color: "var(--store-text)",
+        border: "1px solid var(--store-border)",
+        borderRadius: "var(--store-radius-card)",
+        fontSize: "var(--store-size-small)",
+      }}
+    >
+      <span>{text}</span>
+      {children === undefined ? null : <span className="flex shrink-0 gap-4">{children}</span>}
+    </div>
+  );
+}
+
+function MessageButton({ onClick, children }: { readonly onClick: () => void; readonly children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="min-h-6 shrink-0 font-bold underline underline-offset-4 outline-offset-2 focus-visible:outline-2 focus-visible:outline-(--store-focus)"
+    >
+      {children}
+    </button>
+  );
+}
+
+const SLOW_MS = 300;
+
+// Said only when the panel is slow to arrive, so a quick one does not flash a message.
+function Opening({ text }: { readonly text: string }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return slow ? <Message text={text} /> : null;
 }
