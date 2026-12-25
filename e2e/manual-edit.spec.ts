@@ -211,7 +211,7 @@ test.describe("manual editing", () => {
     await expect(blocks).toHaveCount(1);
     await page.getByRole("button", { name: "Remove Trust badges" }).click();
     await expect(blocks).toHaveCount(0);
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: "Undo", exact: true }).click();
     await expect(blocks).toHaveCount(1);
   });
 

@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { act, cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
 // jsdom does not implement the native modal dialog API. This mirrors the browser behaviour
@@ -23,6 +23,30 @@ if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.sho
     top.dispatchEvent(cancel);
     if (!cancel.defaultPrevented) top.close();
   });
+}
+
+// jsdom does no layout, so nothing changes its size. This reports once for each element, as a browser does when it starts
+// to observe it.
+if (typeof window !== "undefined" && typeof globalThis.ResizeObserver === "undefined") {
+  globalThis.ResizeObserver = class {
+    readonly #callback: ResizeObserverCallback;
+    readonly #waiting = new Set<Element>();
+    constructor(callback: ResizeObserverCallback) {
+      this.#callback = callback;
+    }
+    observe(target: Element) {
+      this.#waiting.add(target);
+      queueMicrotask(() => {
+        if (this.#waiting.delete(target)) act(() => this.#callback([], this));
+      });
+    }
+    unobserve(target: Element) {
+      this.#waiting.delete(target);
+    }
+    disconnect() {
+      this.#waiting.clear();
+    }
+  };
 }
 
 afterEach(() => {

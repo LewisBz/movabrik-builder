@@ -10,6 +10,7 @@ import {
   type Language,
   type Section,
   type SectionType,
+  type Theme,
 } from "@/contract";
 import type { BlockContext, BlockProps, PropsOf } from "./block-context";
 import { compositionFromHero } from "./composition/from-hero";
@@ -29,8 +30,8 @@ export interface BlockDefinition<T extends SectionType> {
   readonly placement: "first" | "last" | "any";
   readonly repeatable: boolean;
   readonly propsSchema: z.ZodType<PropsOf<T>>;
-  // Fresh default props for a new block of this type, in the store language.
-  readonly createProps: (language: Language) => PropsOf<T>;
+  // Fresh default props for a new block of this type, in the language and the look of the store.
+  readonly createProps: (language: Language, theme: Theme) => PropsOf<T>;
   // A plain function without hooks: the renderer calls it directly, so that a failure stays in its section.
   readonly Component: (props: BlockProps<PropsOf<T>>) => ReactNode;
 }
@@ -113,7 +114,7 @@ export const BLOCK_REGISTRY: { readonly [K in SectionType]: BlockDefinition<K> }
     placement: "any",
     repeatable: true,
     propsSchema: CompositionPropsSchema,
-    createProps: (language) => compositionFromHero(DEFAULT_PROPS[language].HeroBanner),
+    createProps: (language, theme) => compositionFromHero(DEFAULT_PROPS[language].HeroBanner, theme),
     Component: Composition,
   },
   ProductGrid: {

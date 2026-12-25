@@ -45,6 +45,8 @@ async function open(locked = false) {
         selectedId={null}
         onSelect={() => undefined}
         onRemove={() => undefined}
+        layers={null}
+        onCustomize={() => undefined}
       />
     </ToastProvider>
   );

@@ -148,7 +148,7 @@ describe("property: any sequence of manual edits keeps the snapshot valid", () =
           result = removed.ok ? { ok: true, snapshot: removed.snapshot } : removed;
         } else if (action === 3) {
           const section = random.pick(snapshot.sections);
-          const defaults = BLOCK_REGISTRY[section.type].createProps(snapshot.language);
+          const defaults = BLOCK_REGISTRY[section.type].createProps(snapshot.language, snapshot.theme);
           const props = editedProps(section.type, defaults, random, PRODUCTS);
           result = setSectionProps(snapshot, section.id, section.type, props, PRODUCTS);
         } else if (action === 4) {

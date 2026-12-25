@@ -1,6 +1,6 @@
 # Layers on a grid: design
 
-Date: 2026-12-24. Status: **approach A chosen by LewisG on 2026-12-24. Step 1 is built.**
+Date: 2026-12-24. Status: **approach A chosen by LewisG on 2026-12-24. Steps 1 and 2 are built.**
 
 Lines marked **(call)** are choices made while writing this design. They are open to change. A working sample is in the page [Cómo funciona Movabrik](https://claude.ai/artifact/MedzcQzujoTnpaE7kencge) (private).
 
@@ -31,7 +31,7 @@ Chosen: **A**, by LewisG on 2026-12-24.
 
 ## The document
 
-A new section type, `Composition`, holds the layers. The five blocks of today stay as they are. **(call)** An owner turns a hero into a composition with "Customize this block", which copies its texts, picture and button into layers.
+A new section type, `Composition`, holds the layers. The five blocks of today stay as they are. **(call)** An owner turns a hero into a composition with "Customize this section", which copies its texts, picture and button into layers.
 
 ```ts
 { id: "hero", type: "Composition", props: {
@@ -73,10 +73,10 @@ Every change is an operation of a closed list, applied by a pure function that r
 
 A place outside the block is not an error: the layer stops at the edge, and the block grows when a layer goes below its last row.
 
-- **By hand:** dragging, the arrow keys and the side panel produce operations.
+- **By hand:** dragging, the arrow keys and the side panel produce operations. The height of a text comes from its words, so only its width is dragged.
 - **By asking:** the assistant receives the current snapshot and answers with a list of operations. The server applies them in order and refuses the whole list if one is not valid. It never returns a new store for a small change, which is what the keyword generator does today.
 
-Undo and redo keep the snapshots of the session in the browser. "Save version" stores one, as today: versions are immutable, and publishing moves a pointer.
+Undo and redo keep the snapshots of the visit in the browser: the last 100, and what is typed in one field within a second counts as one step. "Save version" stores one, as today: versions are immutable, and publishing moves a pointer.
 
 ## The assistant
 
@@ -90,19 +90,27 @@ Separate from the editor and possible at any time. The colours of the platform a
 
 | Step | Work | Done when | Area |
 |---|---|---|---|
-| 1 (built) | `Composition` in the contract, its renderer and the operations. The editor does not offer it yet | `/dev/blocks?case=layers`, `layers-collage` and `layers-longest` pass at 320, 390, 768 and 1200 px, and old stores are unchanged | Data, agreed with Viaña |
-| 2 | The button "Customize this block", drag, resize, keyboard, layer list, undo, tablet preview | An owner rebuilds the sample hero without a form | Screens |
+| 1 (built) | `Composition` in the contract, its renderer and the operations | `/dev/blocks?case=layers`, `layers-collage` and `layers-longest` pass at 320, 390, 768 and 1200 px, and old stores are unchanged | Data, agreed with Viaña |
+| 2 (built) | The button "Customize this section", the section "Free design", drag, resize, keyboard, layer list, undo, tablet preview | An owner rebuilds the sample hero without a form | Screens |
 | 3 | Phone changes | A layer is reordered and hidden on phones only | Screens and data |
 | 4 | Bedrock answers with operations | "Make the title bigger" changes one layer and nothing else | Data |
 | 5 | Own pictures in S3, then a product cut out from its background as its own layer | An owner moves their product over a different background | Data |
 
 The rules of [`docs/frontend.md`](../../frontend.md) apply to every step: screens from 320 px, touch and keyboard for everything that can be dragged, handles of at least 44 px on touch screens, every text of the editor in English and Spanish, and a preview that never makes typing or dragging wait.
 
-Dragging uses pointer events, with no new dependency **(call)**: the sample needed about 40 lines for it.
+Dragging uses pointer events, with no new dependency **(call)**. The code is in `src/features/builder/layers`:
+
+- The frames, handles and guides are drawn over the preview, never inside the store. The public store has none of it.
+- Each frame is a button. Arrow keys move the layer, Shift with the arrow keys changes its size, Delete removes it and Enter opens its settings. The panel has a button for every one of these moves, for a person who cannot drag.
+- While a layer is held, it follows the pointer without drawing the store again. The operation runs when it is let go. Escape puts it back.
+- On a touch screen the first tap chooses a layer and the next one drags it. A finger on any other layer scrolls the preview.
+- Two texts that touch on a wide screen get a red dashed frame, and the chosen one says which text it is on. Nothing is blocked: the owner decides. Phones never have the problem.
+- A frame lower than 24 px answers to a finger in the 24 px around it.
+- The phone design is calculated, so there the layers can be chosen but not dragged until step 3. On a phone, "Customize this section" opens the preview in tablet size.
 
 ## Tests
 
 - Contract: limits of each field, the edges of the grid, a composition with nothing visible, every stored fixture still valid.
 - Operations: each one, plus random lists of operations that must always end in a valid composition.
 - Renderer: no horizontal overflow, no text under 13 px, no cut word and no text over another at 320, 390, 768 and 1200 px. Contrast in the eight palettes. The table of letter widths against the fonts that the browser loads.
-- Browser, from step 2: drag, resize, keyboard, undo, save, restore, publish, and accessibility checks.
+- Browser (`e2e/layer-editor.spec.ts`): drag, resize, keyboard, a real finger at 320 and 390 px, undo, save, publish, and accessibility checks.

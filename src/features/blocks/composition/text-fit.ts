@@ -21,6 +21,28 @@ export function longestWord(text: string, glyphs: GlyphWidths): LongestWord {
   };
 }
 
+// How many lines a text takes in a width given as a multiple of the font size. It fills the lines like the browser does.
+export function countLines(text: string, glyphs: GlyphWidths, width: number): number {
+  const space = widthOf(" ", glyphs);
+  let lines = 0;
+  for (const paragraph of text.normalize("NFD").replace(ACCENTS, "").split("\n")) {
+    lines += 1;
+    let used = 0;
+    for (const word of paragraph.split(/ +/u)) {
+      const needed = widthOf(word, glyphs);
+      if (used > 0 && used + space + needed <= width) {
+        used += space + needed;
+        continue;
+      }
+      if (used > 0) lines += 1;
+      const cuts = Math.max(0, Math.ceil(needed / width) - 1);
+      lines += cuts;
+      used = needed - cuts * width;
+    }
+  }
+  return lines;
+}
+
 function widthOf(word: string, glyphs: GlyphWidths): number {
   let width = 0;
   for (const character of word) width += glyphs[(character.codePointAt(0) ?? 0) - FIRST_CHARACTER] ?? UNKNOWN_WIDTH;

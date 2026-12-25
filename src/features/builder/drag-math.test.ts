@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeOf, shiftOf, withFriction } from "./drag-math";
+import { placeOf, scrollStep, shiftOf, withFriction } from "./drag-math";
 
 // A header, three sections of different heights and a footer, 8 px apart.
 const rows = [
@@ -43,5 +43,16 @@ describe("withFriction", () => {
     expect(withFriction(20, -50, 100)).toBe(20);
     expect(withFriction(200, -50, 100)).toBe(120);
     expect(withFriction(-150, -50, 100)).toBe(-70);
+  });
+});
+
+describe("scrollStep", () => {
+  it("scrolls near the edges, faster the nearer it is, and never in the middle", () => {
+    const area = { top: 100, bottom: 500 };
+    expect(scrollStep(300, area)).toBe(0);
+    expect(scrollStep(480, area)).toBeGreaterThan(0);
+    expect(scrollStep(120, area)).toBeLessThan(0);
+    expect(scrollStep(495, area)).toBeGreaterThan(scrollStep(470, area));
+    expect(scrollStep(5000, area)).toBe(12);
   });
 });

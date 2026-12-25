@@ -16,9 +16,9 @@ export const SECTION_FORM_COPY = defineCopy({
     linkGoesTo: (number: number) => `Link ${number} goes to`,
     badgeIcon: (number: number) => `Badge ${number} icon`,
     badgeText: (number: number) => `Badge ${number} text`,
+    layerText: "Text",
     storeNameHint: "Shown at the start of the Header.",
     contactHint: "For example a WhatsApp invitation.",
-    layersSoon: "You can move or remove this section. Its layers cannot be edited here yet.",
     showCart: "Show the cart",
     links: "Links",
     noLinks: "No links yet. Add one to point visitors to a section.",
@@ -79,9 +79,9 @@ export const SECTION_FORM_COPY = defineCopy({
     linkGoesTo: (number) => `El enlace ${number} lleva a`,
     badgeIcon: (number) => `Ícono del sello ${number}`,
     badgeText: (number) => `Texto del sello ${number}`,
+    layerText: "Texto",
     storeNameHint: "Se muestra al inicio del encabezado.",
     contactHint: "Por ejemplo, una invitación de WhatsApp.",
-    layersSoon: "Puedes mover o quitar esta sección. Sus capas todavía no se pueden editar aquí.",
     showCart: "Mostrar el carrito",
     links: "Enlaces",
     noLinks: "Aún no hay enlaces. Agrega uno para llevar a los visitantes a una sección.",
@@ -142,6 +142,7 @@ export function fieldLabel(field: string, language: Language = "en"): string {
   if (isNamedField(field)) return copy.fields[field];
   const link = /^links\.(\d+)\.label$/.exec(field);
   if (link?.[1] !== undefined) return copy.linkText(Number(link[1]) + 1);
+  if (/^layers\..+\.text$/.test(field)) return copy.layerText;
   const badge = /^badges\.(\d+)\.text$/.exec(field);
   if (badge?.[1] !== undefined) return copy.badgeText(Number(badge[1]) + 1);
   return field;

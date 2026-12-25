@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { LANGUAGES, SECTION_TYPES, SectionSchema, type Section } from "@/contract";
+import { LANGUAGES, SECTION_TYPES, SectionSchema, createDefaultSnapshot, type Section } from "@/contract";
 import { BLOCK_REGISTRY } from "./block-registry";
+
+const { theme } = createDefaultSnapshot("Casa Prueba");
 
 describe("BLOCK_REGISTRY", () => {
   it("has an entry for every section type", () => {
@@ -34,7 +36,7 @@ describe("BLOCK_REGISTRY", () => {
   it.each(LANGUAGES.flatMap((language) => SECTION_TYPES.map((type) => [language, type] as const)))(
     "creates props that pass the schema for %s %s",
     (language, type) => {
-      const props = BLOCK_REGISTRY[type].createProps(language);
+      const props = BLOCK_REGISTRY[type].createProps(language, theme);
       const parsed = BLOCK_REGISTRY[type].propsSchema.safeParse(props);
       expect(parsed.success).toBe(true);
       const section: Section = { id: `${type.toLowerCase()}-1`, type, props } as Section;
@@ -43,15 +45,15 @@ describe("BLOCK_REGISTRY", () => {
   );
 
   it("creates Spanish default texts for Spanish stores", () => {
-    const hero = BLOCK_REGISTRY.HeroBanner.createProps("es");
-    const english = BLOCK_REGISTRY.HeroBanner.createProps("en");
+    const hero = BLOCK_REGISTRY.HeroBanner.createProps("es", theme);
+    const english = BLOCK_REGISTRY.HeroBanner.createProps("en", theme);
     expect(hero.ctaText).not.toBe(english.ctaText);
     expect(hero.headline).not.toBe(english.headline);
   });
 
   it("returns a fresh object from every factory call", () => {
-    const first = BLOCK_REGISTRY.TrustBadges.createProps("en");
+    const first = BLOCK_REGISTRY.TrustBadges.createProps("en", theme);
     first.badges.length = 0;
-    expect(BLOCK_REGISTRY.TrustBadges.createProps("en").badges.length).toBeGreaterThan(0);
+    expect(BLOCK_REGISTRY.TrustBadges.createProps("en", theme).badges.length).toBeGreaterThan(0);
   });
 });

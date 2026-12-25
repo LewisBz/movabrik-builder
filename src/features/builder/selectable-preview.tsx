@@ -1,16 +1,24 @@
 "use client";
 
-import { memo, useDeferredValue, useEffect, useMemo, useRef, type MouseEvent } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import type { StoreSnapshot } from "@/contract";
 import { StorePreview, type StorePreviewProps } from "@/features/store-preview/store-preview";
+import { LayerCanvas } from "./layers/layer-canvas";
+import type { LayerTools } from "./layers/layer-tools";
+import { areaInFrame, contains, pointInFrame } from "./layers/store-area";
 
 // Drawing the store is the heaviest work of the editor, so it is only done again when something it shows changes.
 const Store = memo(StorePreview);
 
 export interface SelectablePreviewProps extends StorePreviewProps {
+  readonly snapshot: StoreSnapshot;
   // The block the editor is on. It is outlined and brought into view.
   readonly selectedId: string | null;
-  // Reports a click on a block. Undefined when the preview is only shown, for an earlier version.
-  readonly onPick: ((sectionId: string) => void) | undefined;
+  // Reports a click on a block, and on which of its layers when it has them. Undefined when the preview is only shown,
+  // for an earlier version.
+  readonly onPick: ((sectionId: string, layerId: string | null) => void) | undefined;
+  // The tools of the selected block when it is made of layers.
+  readonly layers: LayerTools | null;
   // Changes when the preview comes on screen, so the selection is brought into view then.
   readonly pane: string;
   // Names the version on show. A change of it is drawn at once, together with the lists that name it.
@@ -19,8 +27,15 @@ export interface SelectablePreviewProps extends StorePreviewProps {
 
 // The editor's preview: the public preview plus block selection. It lives in the builder only, so the public store
 // renders without any of this code. The wrapper has no box of its own, so the layout is the preview's.
-export function SelectablePreview({ selectedId, onPick, pane, version, className, ...preview }: SelectablePreviewProps) {
+export function SelectablePreview({ selectedId, onPick, layers, pane, version, className, ...preview }: SelectablePreviewProps) {
   const wrapper = useRef<HTMLDivElement>(null);
+  const [frame, setFrame] = useState<HTMLElement | null>(null);
+  const attach = useCallback((element: HTMLDivElement | null) => {
+    wrapper.current = element;
+    setFrame(element?.querySelector<HTMLElement>("[data-store-frame]") ?? null);
+  }, []);
+  // A layer that was picked here gets the focus, so the arrow keys move it right away.
+  const focusOnRef = useRef<string | null>(null);
   // While the merchant types, the letter comes first and the store follows when the device has time for it.
   const { snapshot, store, products, revealKey } = preview;
   const newest = useMemo(() => ({ version, drawn: { snapshot, store, products, revealKey } }), [version, snapshot, store, products, revealKey]);
@@ -50,21 +65,30 @@ export function SelectablePreview({ selectedId, onPick, pane, version, className
   }, [selectedId, pane, shown]);
 
   function pick(event: MouseEvent<HTMLDivElement>) {
-    if (onPick === undefined || wrapper.current === null) return;
-    const { clientX: x, clientY: y } = event;
-    for (const block of wrapper.current.querySelectorAll<HTMLElement>("[data-store-canvas] [data-block][id]")) {
-      const area = block.getBoundingClientRect();
-      if (x >= area.left && x <= area.right && y >= area.top && y <= area.bottom) {
-        onPick(block.id);
-        return;
-      }
-    }
+    if (onPick === undefined || frame === null) return;
+    const point = pointInFrame(frame, event);
+    const under = (selector: string, within: Element) =>
+      Array.from(within.querySelectorAll<HTMLElement>(selector)).filter((element) => contains(areaInFrame(frame, element), point));
+    const [block] = under("[data-store-canvas] [data-block][id]", frame);
+    if (block === undefined) return;
+    // The one in front.
+    const layer = under("[data-layer]", block).reduce<HTMLElement | null>(
+      (front, element) => (front === null || Number(element.style.zIndex) >= Number(front.style.zIndex) ? element : front),
+      null,
+    );
+    focusOnRef.current = layer?.dataset.layer ?? null;
+    onPick(block.id, layer?.dataset.layer ?? null);
   }
 
+  const drawn = layers === null ? undefined : shown.snapshot.sections.find(({ id }) => id === layers.sectionId);
+
   return (
-    <div ref={wrapper} className={`contents ${onPick === undefined ? "" : "*:cursor-pointer"}`} onClick={onPick === undefined ? undefined : pick}>
+    <div ref={attach} className={`contents ${onPick === undefined ? "" : "*:cursor-pointer"}`} onClick={onPick === undefined ? undefined : pick}>
       {selectedId === null ? null : <style>{selectionCss(selectedId)}</style>}
       <Store {...preview} {...shown} className={className} />
+      {frame === null || layers === null || drawn?.type !== "Composition" ? null : (
+        <LayerCanvas frame={frame} shown={drawn.props} tools={layers} focusOnRef={focusOnRef} version={shown} />
+      )}
     </div>
   );
 }
