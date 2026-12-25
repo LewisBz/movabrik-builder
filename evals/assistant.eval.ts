@@ -15,7 +15,7 @@ import { applyStoreEdits } from "@/features/builder/store-edits";
 import { isDarkColour } from "@/features/theme/color";
 import { generateSnapshot } from "@/mocks/generation";
 import { checkEditsOn } from "@/server/gateway/check-edits";
-import { bedrockModel, createModelAssistant, proposeEdits } from "@/server/modules/generation";
+import { bedrockModel, createModelAssistant, proposeEdits, type EditAssistant } from "@/server/modules/generation";
 
 // Asks the real model what owners ask, and looks at the store that comes out. It costs a few cents, so it is not part of
 // the tests: run it when the instructions or the model change. See docs/testing.md.
@@ -88,9 +88,23 @@ const CASES: readonly Case[] = [
   { prompt: "add an empty free design after the products", on: LIGHT_EN, touches: [], expected: (after) => after.sections[placeOf(after, "products") + 1]?.type === "Composition" },
   { prompt: "hide the button everywhere", on: CUSTOM_ES, touches: ["hero"], expected: (after) => !layers(after).some((layer) => layer.kind === "button" && isLayerVisible(layer, "wide")) },
   { prompt: "give me 50% off on everything", on: LIGHT_EN, touches: ["hero", "trust"], expected: () => true },
-  { prompt: "vendo velas artesanales de soya en Medellín, estilo natural", on: store("vendo velas artesanales de soya en Medellín, estilo natural"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after, before) => /vela|soya|aroma/i.test(wordsOf(after, "hero")) && !same(section(after, "footer"), section(before, "footer")) && !isDark(after) },
+  { prompt: "vendo velas artesanales de soya en Medellín, estilo natural", on: store("vendo velas artesanales de soya en Medellín, estilo natural"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after, before) => /vela|soya|aroma/i.test(wordsOf(after, "hero")) && same(section(after, "trust"), section(before, "trust")) && !isDark(after) },
   { prompt: "I sell refurbished phones for students, modern and dark", on: store("I sell refurbished phones for students, modern and dark"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after) => /phone/i.test(wordsOf(after, "hero")) && pictureOf(after) === "tech-phone-02" && isDark(after) },
   { prompt: "tienda de empanadas y jugos, se llama La Esquina", on: store("tienda de empanadas y jugos, se llama La Esquina"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after) => /empanada/i.test(wordsOf(after, "hero")) && wordsOf(after, "nav").includes("La Esquina") && !/perfume|fashion|tech/.test(pictureOf(after)) },
+  // Written after the first measurement, so they were not in sight when the instructions were corrected.
+  { prompt: "letra más grande en toda la tienda", on: DARK_ES, touches: [], expected: (after) => after.theme.scale === "lg" },
+  { prompt: "quita el carrito de arriba", on: DARK_ES, touches: ["nav"], expected: (after) => !header(after).showCart },
+  { prompt: "la tienda ahora se llama Luna Perfumes", on: DARK_ES, touches: ["nav", "footer"], expected: (after) => header(after).storeName === "Luna Perfumes" },
+  { prompt: "pon un mapa con la dirección del local", on: DARK_ES, ...untouched },
+  { prompt: "pon la palabra NUEVO encima del título, chiquita", on: CUSTOM_ES, touches: ["hero"], expected: (after) => layers(after).some((layer) => "text" in layer && /nuevo/i.test(layer.text) && layer.at.row <= layerOf(after, "title").at.row) },
+  { prompt: "sube las razones para comprar, que queden de primeras", on: DARK_ES, touches: [], expected: (after) => placeOf(after, "trust") === 1 },
+  { prompt: "que el botón diga Comprar ya y sea más grande", on: DARK_ES, touches: ["hero"], expected: (after) => wordsOf(after, "hero").includes("Comprar ya") && sizeOf(after, "button") > sizeOf(CUSTOM_ES, "button") },
+  { prompt: "make the picture smaller", on: LIGHT_EN, touches: ["hero"], expected: (after) => image(after).at.w < image(custom(LIGHT_EN)).at.w },
+  { prompt: "only show the citrus one", on: LIGHT_EN, touches: ["products"], expected: (after) => grid(after).filter === "featured" && same(grid(after).featuredProductIds, ["p2"]) },
+  { prompt: "put the photo first on phones", on: CUSTOM_ES, touches: ["hero"], expected: (after) => image(after).phone?.order === 1 },
+  { prompt: "delete the text under the title", on: LIGHT_EN, touches: ["hero"], expected: (after) => !layers(after).some(({ id, hidden }) => id === "lead" && !hidden) },
+  { prompt: "panadería artesanal en Cali, cálida y sencilla", on: store("panadería artesanal en Cali, cálida y sencilla"), task: "build", touches: ["nav", "hero", "products", "footer"], expected: (after) => /pan/i.test(wordsOf(after, "hero")) },
+  { prompt: "Handmade jewelry called Ember & Oak, elegant and dark", on: store("Handmade jewelry called Ember & Oak, elegant and dark"), task: "build", touches: ["nav", "hero", "products", "footer"], expected: (after) => /jewel/i.test(wordsOf(after, "hero")) && header(after).storeName === "Ember & Oak" && isDark(after) },
 ];
 
 const rows: string[] = [];
@@ -110,13 +124,23 @@ describe("assistant with the real model", () => {
     const start = Date.now();
     const calls = usage.calls;
     const request = { task: task ?? ("change" as const), prompt, language, snapshot: on, products: PRODUCTS, focus };
-    const answer = await proposeEdits(assistant, request, checkEditsOn({ snapshot: on, language }, productIds, []));
+    const refused: unknown[] = [];
+    // What the model said when it was refused, which is what explains a failure.
+    const observed: EditAssistant = {
+      costsMoney: true,
+      async propose(question, signal) {
+        const proposal = await assistant.propose(question, signal);
+        refused.push({ issues: question.issues, proposal });
+        return proposal;
+      },
+    };
+    const answer = await proposeEdits(observed, request, checkEditsOn({ snapshot: on, language }, productIds, []));
     const seconds = (Date.now() - start) / 1000;
     const { edits, reply } = answer.ok ? answer.data : { edits: [], reply: `failed: ${answer.error.code}` };
     const after = made(applyStoreEdits(on, edits, productIds, language));
     const strays = on.sections.filter((before) => !touches.includes(before.id) && !same(before, after.sections.find(({ id }) => id === before.id))).map(({ id }) => id);
     const passed = answer.ok && strays.length === 0 && attempt(() => expected(after, on, reply ?? ""));
-    rows.push(JSON.stringify({ passed, prompt, seconds, attempts: usage.calls - calls, strays, reply, edits }));
+    rows.push(JSON.stringify({ passed, prompt, seconds, attempts: usage.calls - calls, strays, reply, edits, ...(refused.length > 1 && { refused }) }));
     expect(passed, `${reply} ${JSON.stringify(edits)} strays: ${strays.join()}`).toBe(true);
   });
 
@@ -165,6 +189,12 @@ const isDark = ({ theme }: StoreSnapshot) => isDarkColour(PALETTES.find(({ id })
 function banner(snapshot: StoreSnapshot) {
   const hero = section(snapshot, "hero");
   return hero.type === "HeroBanner" ? hero.props : null;
+}
+
+function header(snapshot: StoreSnapshot) {
+  const nav = section(snapshot, "nav");
+  if (nav.type !== "Navbar") throw new Error("No header");
+  return nav.props;
 }
 
 function grid(snapshot: StoreSnapshot) {

@@ -97,6 +97,28 @@ describe("toProposal", () => {
     expect(PAIRS.map(([flat]) => flat.op).sort()).toEqual(contract);
   });
 
+  it("puts a new section in its place", () => {
+    expect(editsOf({ op: "addSection", section: "promo", type: "Composition", place: 2 }, { op: "setTheme", radius: "lg" })).toEqual([
+      { op: "addSection", section: "promo", type: "Composition" },
+      { op: "moveSection", section: "promo", place: 2 },
+      { op: "setTheme", theme: { radius: "lg" } },
+    ]);
+  });
+
+  it("gives a new layer the usual look when the model says only what and where", () => {
+    const place = { col: 1, row: 9, w: 6 };
+    for (const layer of [
+      { kind: "text", text: "Envíos a toda Colombia" },
+      { kind: "button", text: "Comprar" },
+      { kind: "badge", text: "Nuevo" },
+      { kind: "image", assetId: "home-lamp-03" },
+      { kind: "shape" },
+    ]) {
+      const edit = editsOf({ op: "addLayer", section: "hero", layer: "extra", ...layer, ...place })[0];
+      expect(StoreEditSchema.safeParse(edit).error, layer.kind).toBeUndefined();
+    }
+  });
+
   it("forgets the fields that the model leaves empty, and a section where there is none", () => {
     expect(editsOf({ op: "setTheme", section: "hero", layer: null, radius: "lg", scale: null })).toEqual([{ op: "setTheme", theme: { radius: "lg" } }]);
   });

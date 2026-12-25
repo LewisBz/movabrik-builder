@@ -35,6 +35,7 @@ describe("describeRequest", () => {
     expect(text).toContain(JSON.stringify(snapshot));
     expect(text).toContain('{"id":"p1","title":"Vela de lavanda","category":"Hogar"}');
     expect(text).toContain("the layer title of the section hero");
+    expect(text).toContain("0 nav, 1 hero, 2 products, 3 trust, 4 footer");
     expect(text).toContain(JSON.stringify(request.prompt));
     expect(text).toContain("Write the reply in Spanish");
   });
@@ -54,6 +55,9 @@ describe("describeRequest", () => {
     const again = describeRequest({ ...request, issues: [{ path: "edits.1", message: "Ya está en su tamaño más grande." }] });
     expect(again).toContain("refused");
     expect(again).toContain("- edits.1: Ya está en su tamaño más grande.");
+    // Where the model wrote it, which is not where the contract has it.
+    const nested = describeRequest({ ...request, issues: [{ path: "edits.0.edit.layer.at.col", message: "Invalid input" }] });
+    expect(nested).toContain("- edits.0.col: Invalid input");
   });
 
   it("asks for a whole store only when there is none yet", () => {

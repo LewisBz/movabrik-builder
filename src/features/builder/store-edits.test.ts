@@ -70,6 +70,13 @@ describe("make the title bigger", () => {
     expect(others(after)).toEqual(others(base()));
   });
 
+  it("turns a plain banner into layers by itself when only one of its parts changes", () => {
+    const explicit = applyStoreEdits(base(), [customize, scale("title", 1)], PRODUCTS);
+    expect(applyStoreEdits(base(), [scale("title", 1)], PRODUCTS)).toEqual(explicit);
+    // Asking for it twice is not a mistake.
+    expect(applyStoreEdits(base(), [customize, customize, scale("title", 1)], PRODUCTS)).toEqual(explicit);
+  });
+
   it("moves down what is below, so no text ends on another", () => {
     let store = apply(base(), customize);
     for (let step = sizeOf(store, "title"); step < TEXT_SIZES.max; step += 1) {
@@ -151,6 +158,13 @@ describe("the other sections", () => {
     expect(section(apply(base(), { op: "setProducts", section: "products", props: { columns: 2 } }), "products", "ProductGrid").props.columns).toBe(2);
   });
 
+  it("moves a section next to the header or the footer when the place is beyond them", () => {
+    const order = (place: number) => apply(base(), { op: "moveSection", section: "products", place }).sections.map(({ id }) => id);
+    expect(order(0)).toEqual(["nav", "products", "hero", "trust", "footer"]);
+    expect(order(9)).toEqual(["nav", "hero", "trust", "products", "footer"]);
+    expect(applyStoreEdits(base(), [{ op: "moveSection", section: "nav", place: 2 }], PRODUCTS)).toMatchObject({ ok: false });
+  });
+
   it("adds a section with a name that the next changes can use", () => {
     const after = apply(
       base(),
@@ -172,7 +186,11 @@ describe("a list with something wrong", () => {
       index: 1,
       reason: "This section is no longer in the store.",
     });
-    expect(refused(scale("title", 1))).toEqual({ ok: false, index: 0, reason: "This section has no layers. Customize it first." });
+    expect(refused({ op: "scaleLayer", section: "products", layer: "title", by: 1 })).toEqual({
+      ok: false,
+      index: 0,
+      reason: "This section has no layers. Customize it first.",
+    });
     expect(refused({ op: "setFooter", section: "hero", props: { text: "Hi" } })).toMatchObject({ ok: false, index: 0 });
     expect(refused({ op: "addSection", section: "hero", type: "ProductGrid" })).toMatchObject({ ok: false, index: 0 });
     expect(refused(customize, scale("ghost", 1))).toMatchObject({ ok: false, index: 1, reason: "This layer is no longer in the section." });
@@ -180,7 +198,8 @@ describe("a list with something wrong", () => {
   });
 
   it("gives the reasons in the language of the screen", () => {
-    expect(applyStoreEdits(base(), [scale("title", 1)], PRODUCTS, "es")).toMatchObject({ reason: "Esta sección no tiene capas. Personalízala primero." });
+    const edit: StoreEdit = { op: "scaleLayer", section: "products", layer: "title", by: 1 };
+    expect(applyStoreEdits(base(), [edit], PRODUCTS, "es")).toMatchObject({ reason: "Esta sección no tiene capas. Personalízala primero." });
   });
 });
 

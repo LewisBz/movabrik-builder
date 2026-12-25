@@ -14,7 +14,7 @@ import { makeRoom } from "@/features/blocks/composition/make-room";
 import { resizeOnPhone, showOnPhone, sizeOnPhone, sizesOnPhone } from "@/features/blocks/composition/phone-order";
 import type { Language } from "@/i18n/language";
 import { applyEdits, customizeSection, editLayers } from "./layer-edits";
-import { addSection, moveSectionTo, removeSection, setLanguage, setSectionProps, setTheme, type EditResult } from "./manual-edits";
+import { addSection, movableRange, moveSectionTo, removeSection, setLanguage, setSectionProps, setTheme, type EditResult } from "./manual-edits";
 import { MANUAL_EDITS_COPY } from "./manual-edits-copy";
 
 // Makes the changes that the assistant asked for, in order, all of them or none. The server uses it to check a list before
@@ -64,25 +64,48 @@ function applyStoreEdit(snapshot: StoreSnapshot, edit: StoreEdit, productIds: re
       return setSectionProps(snapshot, edit.section, SECTION_OF[edit.op], props, productIds, language);
     }
     case "customizeSection":
-      return customizeSection(snapshot, edit.section, productIds, language);
+      // Already done is as good as done.
+      return layersOf(snapshot, edit.section) ? { ok: true, snapshot } : customizeSection(snapshot, edit.section, productIds, language);
     case "editLayer":
-      return changeLayer(snapshot, edit.section, edit.edit, productIds, language);
     case "scaleLayer":
-      return scaleLayer(snapshot, edit, productIds, language);
     case "showOnPhone": {
-      const props = layersOf(snapshot, edit.section);
-      const known = props?.layers.some(({ id }) => id === edit.layer) ?? false;
-      // An unknown layer is refused by the edit itself, with its reason.
-      const changes = props && known ? showOnPhone(props, edit.layer, edit.shown) : [{ op: "setHidden" as const, id: edit.layer, hidden: false }];
-      return editLayers(snapshot, edit.section, changes, productIds, language);
+      const layered = withLayers(snapshot, edit.section, productIds, language);
+      return layered.ok ? applyLayerEdit(layered.snapshot, edit, productIds, language) : layered;
     }
     case "addSection":
       return addSection(snapshot, edit.type, productIds, language, edit.section);
     case "moveSection":
-      return moveSectionTo(snapshot, edit.section, edit.place, productIds, language);
+      // A place beyond the header or the footer is the one next to it, like a layer that leaves its block.
+      return moveSectionTo(snapshot, edit.section, clamp(edit.place, rangeOf(snapshot)), productIds, language);
     case "removeSection":
       return removeSection(snapshot, edit.section, productIds, language);
   }
+}
+
+// The parts of a banner are layers as soon as one of them changes.
+function withLayers(snapshot: StoreSnapshot, sectionId: string, productIds: readonly string[], language: Language): EditResult {
+  const isBanner = snapshot.sections.some(({ id, type }) => id === sectionId && type === "HeroBanner");
+  return isBanner ? customizeSection(snapshot, sectionId, productIds, language) : { ok: true, snapshot };
+}
+
+function applyLayerEdit(
+  snapshot: StoreSnapshot,
+  edit: Extract<StoreEdit, { op: "editLayer" | "scaleLayer" | "showOnPhone" }>,
+  productIds: readonly string[],
+  language: Language,
+): EditResult {
+  if (edit.op === "editLayer") return changeLayer(snapshot, edit.section, edit.edit, productIds, language);
+  if (edit.op === "scaleLayer") return scaleLayer(snapshot, edit, productIds, language);
+  const props = layersOf(snapshot, edit.section);
+  const known = props?.layers.some(({ id }) => id === edit.layer) ?? false;
+  // An unknown layer is refused by the edit itself, with its reason.
+  const changes = props && known ? showOnPhone(props, edit.layer, edit.shown) : [{ op: "setHidden" as const, id: edit.layer, hidden: false }];
+  return editLayers(snapshot, edit.section, changes, productIds, language);
+}
+
+function rangeOf(snapshot: StoreSnapshot): { readonly min: number; readonly max: number } {
+  const { first, last } = movableRange(snapshot);
+  return { min: first, max: Math.max(first, last) };
 }
 
 function layersOf(snapshot: StoreSnapshot, sectionId: string): CompositionProps | undefined {

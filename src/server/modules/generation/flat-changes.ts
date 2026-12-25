@@ -134,7 +134,14 @@ export const FLAT_CHANGES_SCHEMA = {
 // and the contract refuses it.
 export function toProposal(answer: unknown): unknown {
   if (!isRecord(answer) || !Array.isArray(answer.edits)) return answer;
-  return { ...answer, edits: answer.edits.map((change) => (isRecord(change) ? toStoreEdit(change) : change)) };
+  return { ...answer, edits: answer.edits.flatMap((change) => (isRecord(change) ? toStoreEdits(change) : [change])) };
+}
+
+// A new section always goes before the footer, so giving it a place is a second change.
+function toStoreEdits(change: Readonly<Record<string, unknown>>): unknown[] {
+  if (change.op !== "addSection" || typeof change.place !== "number") return [toStoreEdit(change)];
+  const { place, ...added } = change;
+  return [toStoreEdit(added), { op: "moveSection", section: change.section, place }];
 }
 
 function toStoreEdit(change: Readonly<Record<string, unknown>>): unknown {
@@ -148,12 +155,22 @@ function toStoreEdit(change: Readonly<Record<string, unknown>>): unknown {
   return { op, section, ...(layer === undefined ? {} : { layer }), ...values };
 }
 
+// What a new layer looks like when the model does not say.
+const TEXT_LOOK = { size: 3, align: "start", h: 1 };
+const LOOKS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  text: { ...TEXT_LOOK, style: "body", color: "text" },
+  button: { ...TEXT_LOOK, color: "primary" },
+  badge: { ...TEXT_LOOK, color: "primary" },
+  image: { h: 6 },
+  shape: { h: 4, form: "box", color: "surface" },
+};
+
 function toLayerEdit(op: string, id: unknown, values: Readonly<Record<string, unknown>>): unknown {
   switch (op) {
     case "setBlock":
       return { op, ...values };
     case "addLayer": {
-      const { col, row, w, h, ...rest } = values;
+      const { col, row, w, h, ...rest } = { ...LOOKS[String(values.kind)], ...values };
       return { op, layer: { id, ...rest, at: { col, row, w, h } } };
     }
     case "resizeLayer":
