@@ -80,8 +80,9 @@ export function AssistantPanel(props: AssistantPanelProps) {
     }
     if (!wasWorking.current) return;
     wasWorking.current = false;
+    // Safari does not focus a button that is clicked: it focuses what is around it, and that is not going elsewhere.
     const active = document.activeElement;
-    if (active !== document.body && !panel.current?.contains(active)) return;
+    if (active !== null && !active.contains(panel.current) && !panel.current?.contains(active)) return;
     const result = failure === null ? panel.current?.querySelector<HTMLElement>("#result-title") : null;
     (result ?? field.current)?.focus();
   }, [working, failure]);
@@ -178,7 +179,8 @@ export function AssistantPanel(props: AssistantPanelProps) {
 
   const send = (
     // While working it is loading, not disabled: a disabled button loses the focus.
-    <Button size={fresh ? "lg" : "md"} loading={working} disabled={!working && (waiting || props.blocked)} onClick={() => submit(prompt, main)}>
+    // Beside "Rebuild store" and the counter it has to fit in the 360 px of the panel, also in Spanish.
+    <Button size={fresh ? "lg" : "md"} className={fresh ? undefined : "px-3! text-sm!"} loading={working} disabled={!working && (waiting || props.blocked)} onClick={() => submit(prompt, main)}>
       {fresh ? copy.build : copy.apply}
     </Button>
   );
@@ -238,7 +240,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
               <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
                 {send}
                 {timer ?? (
-                  <Button variant="ghost" size="sm" disabled={waiting || props.blocked} onClick={() => submit(prompt, "build")}>
+                  <Button variant="ghost" size="sm" className="px-2!" disabled={waiting || props.blocked} onClick={() => submit(prompt, "build")}>
                     {copy.rebuild}
                   </Button>
                 )}

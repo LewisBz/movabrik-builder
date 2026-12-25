@@ -1,3 +1,4 @@
+import { controlInUse } from "@/components/ui/control-in-use";
 import { emptyCustomerDraft, type CustomerDraft } from "./customer-form";
 
 // Memory of this page only: whether a cart panel is open and what was typed in its form. Nothing here is stored
@@ -85,8 +86,8 @@ export function setCartNotice(slug: string, notice: string | null): void {
 const openerBySlug = new Map<string, HTMLElement>();
 
 export function openCart(slug: string): void {
-  const active = typeof document === "undefined" ? null : document.activeElement;
-  if (active instanceof HTMLElement) openerBySlug.set(slug, active);
+  const opener = typeof document === "undefined" ? null : controlInUse();
+  if (opener !== null) openerBySlug.set(slug, opener);
   setCartOpen(slug, true);
 }
 
