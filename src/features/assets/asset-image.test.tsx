@@ -19,6 +19,14 @@ describe("AssetImage", () => {
     expect(screen.getByRole("img", { name: "Imagen no disponible" })).toBeInTheDocument();
   });
 
+  it("asks for a photo of the store directly, because the optimizer of Amplify refuses it", () => {
+    const photo = `photo-${"0123456789abcdef".repeat(2)}`;
+    render(<AssetImage assetId={photo} sizes="100vw" />);
+    const picture = screen.getByAltText("Photo of the store");
+    expect(picture).toHaveAttribute("src", expect.stringMatching(new RegExp(`^(http://localhost:3000)?/media/${photo}$`)));
+    expect(picture).not.toHaveAttribute("srcset");
+  });
+
   it("shows a labelled fallback for an unknown id, never a broken image", () => {
     const { container } = render(<AssetImage assetId="missing-id" sizes="100vw" />);
     expect(screen.getByRole("img", { name: "Image unavailable" })).toBeInTheDocument();
