@@ -19,7 +19,7 @@ Movabrik is one Next.js app and one database: a **modular monolith** on AWS Ampl
 | Hosting and server rendering | Next.js on Amplify Hosting | Deployed to `preview` |
 | Organizations, stores, versions, products, orders | Managed PostgreSQL 17 with SQL migrations | Built |
 | Sign-in | Sign-in of the Amplify backend | Built and deployed, still to be tried by hand |
-| Prompt to store | Amazon Bedrock through the `bedrock` integration | A keyword generator stands in for it |
+| Prompt to store, and changes by asking | Amazon Bedrock through the `bedrock` integration | Connected to `preview`. A keyword reader still stands in for the model |
 | Photos of each business | A private Amazon S3 bucket through the `s3` integration | Built. The bucket is connected to `preview` |
 | Image bank | 16 pictures that ship with the app | To be replaced by licensed photos |
 
@@ -44,16 +44,34 @@ A build uses the server when it has an Amplify backend, and simulated data other
 | `catalog` | Products and the supplier catalogue | `products` |
 | `photos` | The pictures that merchants upload | `media_assets` |
 | `orders` | Prices, totals, order numbers and who bought | `orders`, `order_items`, `order_counters`, `customers` |
-| `generation` | Turning a prompt into a valid store | None |
+| `generation` | Turning a prompt into a valid store, or into changes to one | None |
 
 Four rules keep them apart. ESLint checks the first two:
 
 1. A module is imported through its `index.ts` only.
 2. Modules do not import each other. `src/server/gateway` joins them.
 3. Only a module's repository touches its tables.
-4. Whatever may be replaced sits behind an interface: the sign-in service (`IdentityProvider`) the prompt model (`SnapshotGenerator`) and the files (`PhotoStorage`).
+4. Whatever may be replaced sits behind an interface: the sign-in service (`IdentityProvider`) the prompt model (`SnapshotGenerator` and `EditAssistant`) and the files (`PhotoStorage`).
 
 To add an operation: add it to the contract with its schema, to the module that owns the data, to `create-gateway.ts` and to the simulated gateway. TypeScript fails until all of them have it.
+
+## Asking for a change
+
+"Make the title bigger" must change the title and nothing else. So the assistant never answers with a store: it answers with a short sentence and a list of at most 20 changes from a closed list, `StoreEditSchema` in `src/contract/store-edits.ts`. There is no operation that writes HTML, CSS, prices or products.
+
+```text
+ request + the store on screen ──> EditAssistant ──> { reply, edits }
+                                        ^                   │
+                                        │ the reason        v
+                                        └── refused ── dry run on a copy ── valid ──> browser: applies the
+                                           (once)                                     changes, Undo, Save
+```
+
+1. `proposeEdits` receives the store as it is on the screen, with changes that are not saved yet, and what is chosen there.
+2. The server applies the changes to a copy with `applyStoreEdits`, the same function that the browser uses. One change that cannot be done refuses the whole list, and the assistant gets the reason and one more attempt. After a second refusal the store stays as it was and the answer says why.
+3. Nothing is saved. The browser applies the list as one step of the history, so "Undo" takes it back, and "Save version" keeps it.
+
+To let the assistant do something new, add an operation to `StoreEditSchema` and its case to `applyStoreEdits`. A person and the assistant then share the same rules.
 
 ## Many businesses, one database
 
