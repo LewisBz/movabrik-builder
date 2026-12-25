@@ -11,6 +11,7 @@ import {
   type Section,
   type StoreSnapshot,
 } from "@/contract";
+import { sizeOnPhone } from "@/features/blocks/composition/phone-order";
 import { applyStoreEdits } from "@/features/builder/store-edits";
 import { isDarkColour } from "@/features/theme/color";
 import { generateSnapshot } from "@/mocks/generation";
@@ -120,17 +121,21 @@ const CASES: readonly Case[] = [
   { prompt: "add a free section before the products with a big text that says Summer sale", on: LIGHT_EN, touches: [], expected: (after) => { const added = after.sections[placeOf(after, "products") - 1]; return added?.type === "Composition" && added.id !== "hero" && /summer sale/i.test(JSON.stringify(added.props)); } },
   { prompt: "zapatos deportivos para niños", on: store("zapatos deportivos para niños"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after, before) => after.language === "es" && /zapat|niñ/i.test(wordsOf(after, "hero")) && keptName(after, before) },
   // Written after the third one.
-  { prompt: "cámbiale el fondo al banner, que no sea negro", on: CUSTOM_ES, touches: ["hero"], expected: (after) => !same(section(after, "hero"), section(CUSTOM_ES, "hero")) || !isDark(after) },
+  { prompt: "cámbiale el fondo al banner, que no sea negro", on: CUSTOM_ES, touches: ["hero"], expected: (after) => groundOf(after) === "primary" || !isDark(after) },
   { prompt: "make everything rounder and use a modern font", on: LIGHT_EN, touches: [], expected: (after) => ["md", "lg"].includes(after.theme.radius) && !same(after.theme.headingFont, LIGHT_EN.theme.headingFont) },
   { prompt: "pon los precios en dólares", on: DARK_ES, ...untouched },
   { prompt: "cambia el título de los productos por Lo más vendido", on: DARK_ES, touches: ["products"], expected: (after) => wordsOf(after, "products").includes("Lo más vendido") },
   { prompt: "add a second button under the first one that says Contact us", on: CUSTOM_ES, touches: ["hero"], expected: (after) => below(layers(after).find((layer) => layer.kind === "button" && layer.text === "Contact us"), layerOf(after, "button")) },
-  { prompt: "la foto se ve muy grande en el celular", on: CUSTOM_ES, touches: ["hero"], expected: (after) => !same(image(after), image(CUSTOM_ES)) && same(image(after).at, image(CUSTOM_ES).at) },
+  { prompt: "la foto se ve muy grande en el celular", on: CUSTOM_ES, touches: ["hero"], expected: (after) => sizeOnPhone(image(after)) < sizeOnPhone(image(CUSTOM_ES)) && same(image(after).at, image(CUSTOM_ES).at) },
   { prompt: "Moda Luna: ropa cómoda para mamás", on: store("Moda Luna: ropa cómoda para mamás"), task: "build", touches: ["nav", "hero", "products", "trust", "footer"], expected: (after) => after.language === "es" && header(after).storeName === "Moda Luna" && pictureOf(after).startsWith("fashion-") },
 ];
 
 const rows: string[] = [];
 const usage = { calls: 0, input: 0, output: 0 };
+
+// Only the requests with one of these words, separated by commas. To repeat the ones that failed.
+const only = (process.env.EVAL_ONLY ?? "").split(",").filter((words) => words !== "");
+const chosen = only.length === 0 ? CASES : CASES.filter(({ prompt }) => only.some((words) => prompt.includes(words)));
 
 describe("assistant with the real model", () => {
   const info = vi.spyOn(console, "info").mockImplementation((_, call: { inputTokens?: number; outputTokens?: number }) => {
@@ -140,7 +145,7 @@ describe("assistant with the real model", () => {
   });
   const assistant = createModelAssistant(bedrockModel({ region, modelId }));
 
-  it.each(CASES.map((example) => [example.prompt, example] as const))("%s", async (prompt, { on, task, focus, touches, mayRefuse = false, expected }) => {
+  it.each(chosen.map((example) => [example.prompt, example] as const))("%s", async (prompt, { on, task, focus, touches, mayRefuse = false, expected }) => {
     const language: Language = on.language;
     const productIds = PRODUCTS.map(({ id }) => id);
     const start = Date.now();
@@ -223,6 +228,11 @@ function grid(snapshot: StoreSnapshot) {
   const products = section(snapshot, "products");
   if (products.type !== "ProductGrid") throw new Error("No products");
   return products.props;
+}
+
+function groundOf(snapshot: StoreSnapshot) {
+  const hero = section(snapshot, "hero");
+  return hero.type === "Composition" ? hero.props.background : null;
 }
 
 function layers(snapshot: StoreSnapshot): readonly Layer[] {

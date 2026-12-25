@@ -94,9 +94,14 @@ function applyLayerEdit(
   productIds: readonly string[],
   language: Language,
 ): EditResult {
-  if (edit.op === "editLayer") return changeLayer(snapshot, edit.section, edit.edit, productIds, language);
-  if (edit.op === "scaleLayer") return scaleLayer(snapshot, edit, productIds, language);
   const props = layersOf(snapshot, edit.section);
+  if (edit.op === "editLayer") {
+    const change = edit.edit;
+    const isTaken = change.op === "addLayer" && props?.layers.some(({ id }) => id === change.layer.id);
+    if (isTaken) return { ok: false, reason: MANUAL_EDITS_COPY[language].layerTaken };
+    return changeLayer(snapshot, edit.section, change, productIds, language);
+  }
+  if (edit.op === "scaleLayer") return scaleLayer(snapshot, edit, productIds, language);
   const known = props?.layers.some(({ id }) => id === edit.layer) ?? false;
   // An unknown layer is refused by the edit itself, with its reason.
   const changes = props && known ? showOnPhone(props, edit.layer, edit.shown) : [{ op: "setHidden" as const, id: edit.layer, hidden: false }];

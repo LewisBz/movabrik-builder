@@ -193,6 +193,12 @@ describe("a list with something wrong", () => {
     });
     expect(refused({ op: "setFooter", section: "hero", props: { text: "Hi" } })).toMatchObject({ ok: false, index: 0 });
     expect(refused({ op: "addSection", section: "hero", type: "ProductGrid" })).toMatchObject({ ok: false, index: 0 });
+    const taken: StoreEdit = {
+      op: "editLayer",
+      section: "hero",
+      edit: { op: "addLayer", layer: { id: "title", kind: "shape", form: "box", color: "surface", at: { col: 1, row: 1, w: 2, h: 2 } } },
+    };
+    expect(refused(taken)).toEqual({ ok: false, index: 0, reason: "Another layer already has this name." });
     expect(refused(customize, scale("ghost", 1))).toMatchObject({ ok: false, index: 1, reason: "This layer is no longer in the section." });
     expect(refused({ op: "setProducts", section: "products", props: { filter: "featured", featuredProductIds: ["not-mine"] } })).toMatchObject({ ok: false, index: 0 });
   });

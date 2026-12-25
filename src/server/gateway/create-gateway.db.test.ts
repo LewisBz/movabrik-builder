@@ -210,6 +210,15 @@ describe.each([
     expect(propose.mock.calls.map(([request]) => request.issues.length)).toEqual([0, 1]);
   });
 
+  it("does not let the assistant say that it changed something when the store stays the same", async () => {
+    const edit = { op: "setProducts", section: "products", props: { showPrice: true } };
+    const propose = vi.fn<EditAssistant["propose"]>().mockResolvedValue({ reply: "Puse los precios en dólares.", edits: [edit] });
+    const { gateway, store } = await merchant({ assistant: { costsMoney: false, propose } });
+    const ask = { storeId: store.id, prompt: "precios en dólares", language: "es", snapshot: createDefaultSnapshot("Casa Prueba") } as const;
+    expect(data(await gateway.proposeEdits(ask))).toEqual({ edits: [], reply: "Así ya está la tienda, no hay nada que cambiar." });
+    expect(propose).toHaveBeenCalledTimes(2);
+  });
+
   it("limits prompts per business and says when to try again", async () => {
     const { gateway, store } = await merchant();
     let baseRevId = store.draftRevId;
