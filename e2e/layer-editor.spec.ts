@@ -150,6 +150,22 @@ test("a text that ends up on another one is marked, and the other one is named",
   await expect(page.locator("[data-crossed]")).toHaveCount(0);
 });
 
+test("layers that could not be downloaded say so, and come when the connection is back", async ({ context, page }) => {
+  await page.goto("/");
+  await page.getByRole("main").getByRole("button", { name: "Try the demo" }).first().click();
+  await expect(page.getByLabel("Describe your store")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await context.setOffline(true);
+  await page.getByRole("tab", { name: "Sections" }).click();
+  await page.getByRole("button", { name: /^Main banner/ }).click();
+  await page.getByRole("button", { name: "Customize this section" }).click();
+  await expect(page.getByText("You appear to be offline")).toBeVisible();
+
+  await context.setOffline(false);
+  await expect(frame(page, "Title")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Title: / }).first()).toBeVisible();
+});
+
 test("Escape puts a dragged layer back", async ({ page }) => {
   await openLayers(page);
   const before = await boxOf(frame(page, "Picture"));
