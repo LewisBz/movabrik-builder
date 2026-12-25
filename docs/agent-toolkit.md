@@ -98,6 +98,8 @@ Add a row, with a screenshot or commit, each time the skill guides a build step.
 
 The integration `assistant_ai` gives the server two variables in `preview`: `BEDROCK_REGION` (`us-east-2`) and `BEDROCK_MODEL_ID` (`us.amazon.nova-2-lite-v1:0`, the inference profile of Amazon Nova 2 Lite). Production has neither. A test call from the AWS CLI answered in 392 ms and used 54 tokens.
 
+On 25 December 2026 the app on `preview` answered with its own role: it made a store from a description in 2.7 seconds and changed a title in 1.5, and the log had three "assistant answered" lines, of 640 to 2,004 ms in the model.
+
 The model is part of the connection. To use another one, make a new integration and disconnect this one.
 
 ### Screenshots

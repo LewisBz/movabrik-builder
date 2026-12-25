@@ -1,6 +1,6 @@
 # Layers on a grid: design
 
-Date: 2026-12-24. Status: **approach A chosen by LewisG on 2026-12-24. Steps 1 and 2 are built.**
+Date: 2026-12-24. Status: **approach A chosen by LewisG on 2026-12-24. Steps 1 to 4 are built.**
 
 Lines marked **(call)** are choices made while writing this design. They are open to change. A working sample is in the page [Cómo funciona Movabrik](https://claude.ai/artifact/MedzcQzujoTnpaE7kencge) (private).
 
@@ -93,7 +93,7 @@ Separate from the editor and possible at any time. The colours of the platform a
 | 1 (built) | `Composition` in the contract, its renderer and the operations | `/dev/blocks?case=layers`, `layers-collage` and `layers-longest` pass at 320, 390, 768 and 1200 px, and old stores are unchanged | Data, agreed with Viaña |
 | 2 (built) | The button "Customize this section", the section "Free design", drag, resize, keyboard, layer list, undo, tablet preview | An owner rebuilds the sample hero without a form | Screens |
 | 3 (built) | Phone changes | A layer is reordered and hidden on phones only | Screens and data |
-| 4 (the operations are built, a keyword reader stands in for Bedrock) | Bedrock answers with operations | "Make the title bigger" changes one layer and nothing else | Data |
+| 4 (built, Bedrock on `preview`) | Bedrock answers with operations | "Make the title bigger" changes one layer and nothing else | Data |
 | 5 | Own pictures in S3, then a product cut out from its background as its own layer | An owner moves their product over a different background | Data |
 
 The rules of [`docs/frontend.md`](../../frontend.md) apply to every step: screens from 320 px, touch and keyboard for everything that can be dragged, handles of at least 44 px on touch screens, every text of the editor in English and Spanish, and a preview that never makes typing or dragging wait.
