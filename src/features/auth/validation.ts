@@ -47,6 +47,10 @@ export function validateEmailOnly(raw: string, language: Language = "en"): { ok:
   return email === null ? { ok: false, message: VALIDATION_COPY[language].email } : { ok: true, email };
 }
 
+export function validateNewPassword(password: string, language: Language = "en"): string | undefined {
+  return lengthProblem(password, LIMITS.password, language);
+}
+
 export function validateStoreName(raw: string, language: Language = "en"): { ok: true; name: string } | { ok: false; message: string } {
   const name = raw.trim();
   const message = lengthProblem(name, LIMITS.storeName, language);

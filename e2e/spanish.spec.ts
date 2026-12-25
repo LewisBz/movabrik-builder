@@ -69,7 +69,7 @@ test("a private page without a session goes to the Spanish sign-in page when Spa
 
 test("no Spanish page scrolls sideways at 320 pixels wide, and the header fits", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  for (const path of ["/es", "/es/login", "/es/signup", "/es/forgot-password"]) {
+  for (const path of ["/es", "/es/login", "/es/signup", "/es/forgot-password", "/es/reset-password?token=x"]) {
     await page.goto(path);
     const widths = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,

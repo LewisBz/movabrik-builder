@@ -89,6 +89,7 @@ Add a row, with a screenshot or commit, each time the skill guides a build step.
 | 2026-12-24 | Frontend: read `SKILL.md`, `getting-started.md`, `backend-start.md`, `backend-sdk-auth.md` and `isr-cache.md` before planning the screens, the sign-in flow and the data layer | `src/contract`, `src/features/gateway` |
 | 2026-12-24 | Frontend: took the public address of the site from the variable Amplify provides, after `core-env.md`, `core-var.md` and `domains.md` | `src/config/site.ts` |
 | 2026-12-24 | Frontend: loaded the skill to fix links that reloaded the whole page on Amplify Hosting, following `isr-cache.md` and `core-routes.md` | [Page navigation](#page-navigation-on-amplify-hosting) |
+| 2026-12-24 | Added the page where a reset link ends, in both languages, following `backend-auth-signup-email.md` and `backend-sdk-auth.md` | `src/features/auth/reset-password-form.tsx`, `src/server/modules/identity` |
 
 ### Screenshots
 

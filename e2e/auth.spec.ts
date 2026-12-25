@@ -81,6 +81,15 @@ test("the reset page gives the same answer for any email it accepts", async ({ p
   await expect(page.getByText("If an account exists for that email, we have sent a link to reset the password.")).toBeVisible();
 });
 
+test("a reset link that no longer works leads to a new one", async ({ page }) => {
+  await page.goto("/reset-password?token=used-before");
+  await page.locator("input[name=password]").fill("a-new-password");
+  await page.getByRole("button", { name: "Save password" }).click();
+  await page.getByRole("link", { name: "Send a new link" }).click();
+
+  await expect(page).toHaveURL("/forgot-password");
+});
+
 test("a wrong email format is named in the field and focus moves to it", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -90,7 +99,7 @@ test("a wrong email format is named in the field and focus moves to it", async (
 });
 
 test("the sign-in, sign-up, reset and builder screens have no serious or critical violations", async ({ page }) => {
-  for (const path of ["/login", "/signup", "/forgot-password"]) {
+  for (const path of ["/login", "/signup", "/forgot-password", "/reset-password?token=x"]) {
     await page.goto(path);
     const results = await new AxeBuilder({ page }).analyze();
     const blocking = results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical");

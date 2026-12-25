@@ -1,9 +1,11 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   CredentialsSchema,
+  NewPasswordSchema,
   PasswordResetSchema,
   SignUpSchema,
   type Credentials,
+  type Language,
   type Result,
   type Session,
   type SignUpInput,
@@ -22,7 +24,8 @@ export interface Identity {
   signUp(input: SignUpInput): Promise<Result<Session>>;
   signIn(input: Credentials): Promise<Result<Session>>;
   signOut(): Promise<Result<null>>;
-  requestPasswordReset(input: { readonly email: string }): Promise<Result<null>>;
+  requestPasswordReset(input: { readonly email: string; readonly language?: Language }): Promise<Result<null>>;
+  resetPassword(input: { readonly token: string; readonly newPassword: string }): Promise<Result<null>>;
   // Creates the demo account without signing in, so the caller can prepare its store first.
   createDemoUser(): Promise<Result<DemoUser>>;
 }
@@ -36,7 +39,7 @@ export interface IdentityOptions {
   readonly provider: IdentityProvider;
   readonly cookies: CookieJar;
   // The page of this site where a password reset link ends.
-  readonly passwordResetUrl: string;
+  readonly passwordResetUrl: (language: Language) => string;
 }
 
 export function createIdentity({ provider, cookies, passwordResetUrl }: IdentityOptions): Identity {
@@ -82,7 +85,13 @@ export function createIdentity({ provider, cookies, passwordResetUrl }: Identity
     async requestPasswordReset(input) {
       const parsed = PasswordResetSchema.safeParse(input);
       if (!parsed.success) return fail("VALIDATION");
-      return provider.requestPasswordReset({ email: parsed.data.email, redirectTo: passwordResetUrl });
+      const { email, language } = parsed.data;
+      return provider.requestPasswordReset({ email, language, redirectTo: passwordResetUrl(language) });
+    },
+
+    async resetPassword(input) {
+      const parsed = NewPasswordSchema.safeParse(input);
+      return parsed.success ? provider.resetPassword(parsed.data) : fail("VALIDATION");
     },
 
     async createDemoUser() {

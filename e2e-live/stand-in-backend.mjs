@@ -60,6 +60,10 @@ createServer(async (request, response) => {
     case "/auth/sign-out":
       sessions.delete(token);
       return send(200, { success: true });
+    case "/auth/request-password-reset":
+      return URL.canParse(input.redirectTo) ? send(200, { status: true }) : send(403, { code: "INVALID_REDIRECT_URL" });
+    case "/auth/reset-password":
+      return send(400, { code: "INVALID_TOKEN" });
     default:
       return send(404, { code: "NOT_FOUND" });
   }

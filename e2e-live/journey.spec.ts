@@ -120,6 +120,12 @@ test("a merchant opens a store and a customer buys in it", async ({ page, browse
     }).toPass({ timeout: 10_000 });
   });
 
+  await test.step("ask for a new password", async () => {
+    // Fails on a deployment that does not know its own address, because the link would lead to another site.
+    expect((await ask(visitor, "requestPasswordReset", { email: EMAIL })).ok).toBe(true);
+    expect((await ask(visitor, "resetPassword", { token: "made-up", newPassword: PASSWORD })).error?.code).toBe("NOT_FOUND");
+  });
+
   await test.step("sign out and back in", async () => {
     await ask(page, "signOut");
     expect((await ask(page, "getMyStore")).error?.code).toBe("UNAUTHENTICATED");

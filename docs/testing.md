@@ -12,6 +12,8 @@ Open the [preview](https://preview-3mbt--movabrik-builder.amplify.app). It runs 
 6. **Check the order.** It shows up under Orders in the first window.
 7. **Check the separation.** In the private window, create a second account and store. Neither account sees the products or orders of the other.
 
+8. **Change a forgotten password.** With an account at a real email address, sign out, press "Forgot your password?" and follow the link of the email. It works once, for one hour.
+
 If something fails, note the step and the time: the server logs of that minute have the cause.
 
 ## Automatic

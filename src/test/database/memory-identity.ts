@@ -49,5 +49,7 @@ export function createMemoryIdentity(db: Queryable): IdentityProvider {
       return ok(null);
     },
     requestPasswordReset: async () => ok(null),
+    // It sends no email, so no token exists.
+    resetPassword: async () => fail("NOT_FOUND"),
   };
 }

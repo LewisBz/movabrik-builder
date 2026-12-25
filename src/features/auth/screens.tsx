@@ -4,6 +4,7 @@ import { CreateStoreForm } from "./create-store-form";
 import { ForgotPasswordForm } from "./forgot-password-form";
 import { LoginForm } from "./login-form";
 import { RequireSession } from "./require-session";
+import { ResetPasswordForm } from "./reset-password-form";
 import { SignUpForm } from "./signup-form";
 import { StartDemoButton } from "./start-demo-button";
 
@@ -45,6 +46,19 @@ export function ForgotPasswordScreen({ language }: { readonly language: Language
         <p className="text-fg-muted">{copy.lead}</p>
       </div>
       <ForgotPasswordForm />
+    </>
+  );
+}
+
+export function ResetPasswordScreen({ language, token }: { readonly language: Language; readonly token: string }) {
+  const copy = AUTH_COPY[language].resetPassword;
+  return (
+    <>
+      <div className="flex flex-col gap-3">
+        <h1 className="font-display text-3xl font-semibold text-fg">{copy.title}</h1>
+        <p className="text-fg-muted">{copy.lead}</p>
+      </div>
+      <ResetPasswordForm token={token} />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import type { Result } from "@/contract";
+import type { Language, Result } from "@/contract";
 
 export interface AuthUser {
   readonly id: string;
@@ -37,5 +37,7 @@ export interface IdentityProvider {
   // The user of the request, or null when it carries no live session.
   currentUser(cookies: CookieJar): Promise<Result<AuthUser | null>>;
   signOut(cookies: CookieJar): Promise<Result<null>>;
-  requestPasswordReset(input: { readonly email: string; readonly redirectTo: string }): Promise<Result<null>>;
+  requestPasswordReset(input: { readonly email: string; readonly redirectTo: string; readonly language: Language }): Promise<Result<null>>;
+  // A token that no longer works, or never did, is NOT_FOUND.
+  resetPassword(input: { readonly token: string; readonly newPassword: string }): Promise<Result<null>>;
 }

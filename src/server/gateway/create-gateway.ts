@@ -6,6 +6,7 @@ import {
   LIMITS,
   UpdateProductPhotoSchema,
   UpdateProductPriceSchema,
+  type Language,
   type Result,
   type StorefrontGateway,
 } from "@/contract";
@@ -30,7 +31,7 @@ export interface GatewayDeps {
   readonly cookies: CookieJar;
   // Groups the uses of visitors who are not signed in.
   readonly clientAddress: string;
-  readonly passwordResetUrl: string;
+  readonly passwordResetUrl: (language: Language) => string;
   // Called with the slug of a store whose public page may have changed.
   readonly onPublicChange: (slug: string) => void;
 }
@@ -112,6 +113,7 @@ export function createGateway(deps: GatewayDeps): StorefrontGateway {
     signOut: () => identity.signOut(),
     requestPasswordReset: (input) =>
       limited(RATE_LIMITS.passwordReset, clientAddress, () => identity.requestPasswordReset(input)),
+    resetPassword: (input) => limited(RATE_LIMITS.newPassword, clientAddress, () => identity.resetPassword(input)),
 
     startDemo: () =>
       limited(RATE_LIMITS.demo, clientAddress, async () => {

@@ -48,6 +48,25 @@ describe("Amplify sign-in", () => {
     expect(await amplify.signUp({ email: "a@example.test", password: "x", name: "a" })).toEqual({ ok: false, error: { code: expected } });
   });
 
+  it("asks for the reset email in the language of the page", async () => {
+    const { provider: amplify, send } = provider(Response.json({ status: true }));
+    const redirectTo = "https://site.example/es/reset-password";
+    expect(await amplify.requestPasswordReset({ email: "a@example.test", language: "es", redirectTo })).toEqual({ ok: true, data: null });
+    const [url, init] = send.mock.calls[0]!;
+    expect(url).toBe("https://backend.example/auth/request-password-reset");
+    expect(init?.headers).toMatchObject({ "x-amplifygen3-locale": "es" });
+    expect(JSON.parse(String(init?.body))).toEqual({ email: "a@example.test", redirectTo });
+  });
+
+  it("sets a new password, and says when the link no longer works", async () => {
+    const input = { token: "t", newPassword: "secret-password" };
+    const { provider: amplify, send } = provider(Response.json({ status: true }));
+    expect(await amplify.resetPassword(input)).toEqual({ ok: true, data: null });
+    expect(send.mock.calls[0]![0]).toBe("https://backend.example/auth/reset-password");
+    const { provider: refusing } = provider(Response.json({ code: "INVALID_TOKEN" }, { status: 400 }));
+    expect(await refusing.resetPassword(input)).toEqual({ ok: false, error: { code: "NOT_FOUND" } });
+  });
+
   it("passes on how long to wait after too many attempts", async () => {
     const { provider: amplify } = provider(Response.json({}, { status: 429, headers: { "retry-after": "30" } }));
     expect(await amplify.signIn({ email: "a@example.test", password: "x" })).toEqual({

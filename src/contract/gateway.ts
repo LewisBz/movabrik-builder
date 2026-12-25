@@ -1,3 +1,4 @@
+import type { Language } from "./catalogs";
 import type {
   Order,
   PublicProduct,
@@ -73,7 +74,9 @@ export interface StorefrontGateway {
   signUp(input: SignUpInput): Promise<Result<Session>>;
   signIn(input: Credentials): Promise<Result<Session>>;
   signOut(): Promise<Result<null>>;
-  requestPasswordReset(input: { readonly email: string }): Promise<Result<null>>;
+  requestPasswordReset(input: { readonly email: string; readonly language?: Language }): Promise<Result<null>>;
+  // The token comes in the link of the email. One that expired, was used or never existed is NOT_FOUND.
+  resetPassword(input: { readonly token: string; readonly newPassword: string }): Promise<Result<null>>;
   startDemo(): Promise<Result<DemoStart>>;
 
   getMyStore(): Promise<Result<Store | null>>;

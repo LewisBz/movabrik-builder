@@ -15,6 +15,7 @@ export const RATE_LIMITS = {
   signIn: { name: "sign-in", max: 30, windowSeconds: 15 * 60 },
   signUp: { name: "sign-up", max: 20, windowSeconds: 60 * 60 },
   passwordReset: { name: "password-reset", max: 10, windowSeconds: 60 * 60 },
+  newPassword: { name: "new-password", max: 20, windowSeconds: 60 * 60 },
   demo: { name: "demo", max: 20, windowSeconds: 60 * 60 },
   photo: { name: "photo", max: 60, windowSeconds: 60 * 60 },
   product: { name: "product", max: 200, windowSeconds: 60 * 60 },

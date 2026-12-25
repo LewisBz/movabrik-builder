@@ -40,7 +40,7 @@ function browser(options: { readonly generator?: SnapshotGenerator; readonly cli
     photoStorage,
     cookies: createCookieJar(),
     clientAddress: options.clientAddress ?? randomUUID(),
-    passwordResetUrl: "http://localhost:3000/reset-password",
+    passwordResetUrl: () => "http://localhost:3000/reset-password",
     onPublicChange,
   });
 }

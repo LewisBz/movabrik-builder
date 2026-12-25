@@ -2,7 +2,9 @@ import "server-only";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { storeCacheTag, type StorefrontGateway } from "@/contract";
+import { ROUTES } from "@/config/routes";
 import { siteUrl } from "@/config/site";
+import { localPath } from "@/i18n/paths";
 import { createGateway } from "./gateway/create-gateway";
 import { keywordGenerator } from "./modules/generation";
 import { createAmplifyProvider, type CookieJar } from "./modules/identity";
@@ -46,7 +48,7 @@ function build(cookieJar: CookieJar, clientAddress: string): StorefrontGateway {
     photoStorage,
     cookies: cookieJar,
     clientAddress,
-    passwordResetUrl: `${siteUrl()}/reset-password`,
+    passwordResetUrl: (language) => new URL(localPath(ROUTES.resetPassword, language), siteUrl()).toString(),
     onPublicChange: refreshStorePage,
   });
 }
