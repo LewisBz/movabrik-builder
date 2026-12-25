@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createDefaultSnapshot, phoneKey, type Result, type StorefrontGateway } from "@/contract";
+import { MAX_PHOTOS_PER_STORE, createDefaultSnapshot, phoneKey, type Result, type StorefrontGateway } from "@/contract";
 import { describeGateway } from "@/mocks/gateway-contract";
+import { samplePhoto } from "@/mocks/sample-photo";
 import { keywordGenerator, type SnapshotGenerator } from "@/server/modules/generation";
 import type { IdentityProvider } from "@/server/modules/identity";
 import { createOrganizations } from "@/server/modules/organizations";
 import { createDatabases } from "@/server/shared/database";
 import type { OrganizationId } from "@/server/shared/organization";
 import { createCookieJar, createMemoryIdentity } from "@/test/database/memory-identity";
+import { createMemoryPhotos } from "@/test/database/memory-photos";
 import { createDatabase } from "@/test/database/setup.mjs";
 import { createTestDatabase, type TestDatabase } from "@/test/database/test-database";
 import { createGateway } from "./create-gateway";
@@ -17,6 +19,7 @@ const CUSTOMER = { name: "Ana Pérez", phone: "3001234567", address: "Calle 10 #
 
 let database: TestDatabase;
 let identity: IdentityProvider;
+const photoStorage = createMemoryPhotos();
 const onPublicChange = vi.fn<(slug: string) => void>();
 
 beforeAll(async () => {
@@ -31,6 +34,7 @@ function browser(options: { readonly generator?: SnapshotGenerator; readonly cli
     databases: database.databases,
     identity,
     generator: options.generator ?? keywordGenerator,
+    photoStorage,
     cookies: createCookieJar(),
     clientAddress: options.clientAddress ?? randomUUID(),
     passwordResetUrl: "http://localhost:3000/reset-password",
@@ -67,6 +71,10 @@ describe("server gateway", () => {
       other.importCatalog(storeId),
       other.updateStoreSettings({ storeId, name: "Robada" }),
       other.updateProductPrice({ storeId, productId: product!.id, price: 1 }),
+      other.updateProductPhoto({ storeId, productId: product!.id, assetId: "neutral-texture-01" }),
+      other.createProduct({ storeId, title: "Robado", category: "x", price: 1, cost: 1, assetId: "neutral-texture-01" }),
+      other.uploadPhoto({ storeId, image: samplePhoto() }),
+      other.listPhotos(storeId),
       other.saveRevision({ storeId, parentRevId: store.draftRevId, snapshot, message: "Robada" }),
       other.generateStore({ storeId, prompt: "perfumes", baseRevId: store.draftRevId }),
       other.publishRevision({ storeId, revisionId: store.draftRevId }),
@@ -168,6 +176,39 @@ describe("server gateway", () => {
     expect(attempts.map(code).filter((value) => value === "RATE_LIMITED")).toHaveLength(1);
   });
 
+  it("leaves no file behind when a photo cannot be recorded", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { gateway, store } = await merchant();
+    const before = photoStorage.size();
+    await database.pool.query("alter table media_assets add constraint refuse_all check (false) not valid");
+    try {
+      expect(code(await gateway.uploadPhoto({ storeId: store.id, image: samplePhoto() }))).toBe("UNKNOWN");
+    } finally {
+      await database.pool.query("alter table media_assets drop constraint refuse_all");
+      log.mockRestore();
+    }
+    expect(photoStorage.size()).toBe(before);
+  });
+
+  it("gives photos ids that follow the order of creation, and a random address", async () => {
+    const { gateway, store, rows } = await merchant();
+    data(await gateway.uploadPhoto({ storeId: store.id, image: samplePhoto() }));
+    const [row] = await rows.query<{ id: string; public_id: string }>("select id, public_id from media_assets where store_id = $1", [store.id]);
+    expect(row?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(Math.abs(parseInt(row!.id.replaceAll("-", "").slice(0, 12), 16) - Date.now())).toBeLessThan(60_000);
+    expect(row?.public_id).not.toContain(row!.id.replaceAll("-", "").slice(0, 12));
+  });
+
+  it("stops at the maximum of photos of a store", async () => {
+    const { gateway, store, rows } = await merchant();
+    await rows.query(
+      `insert into media_assets (store_id, public_id, content_type, bytes, width, height)
+       select $1, 'photo-' || replace(gen_random_uuid()::text, '-', ''), 'image/webp', 1, 1, 1 from generate_series(1, $2)`,
+      [store.id, MAX_PHOTOS_PER_STORE],
+    );
+    expect(code(await gateway.uploadPhoto({ storeId: store.id, image: samplePhoto() }))).toBe("CONFLICT");
+  });
+
   it("refreshes the public page only for a published store", async () => {
     const { gateway, store } = await merchant();
     onPublicChange.mockClear();
@@ -189,11 +230,12 @@ describe("server gateway", () => {
 
 // These ask the database directly, without the checks of the code: what is left when a query forgets its filter.
 describe("separation between businesses in the database", () => {
-  const TABLES = ["stores", "store_revisions", "products", "order_counters", "customers", "orders", "order_items"];
+  const TABLES = ["stores", "store_revisions", "products", "order_counters", "customers", "orders", "order_items", "media_assets"];
 
   async function sellingMerchant() {
     const seller = await merchant();
     const [product] = data(await seller.gateway.importCatalog(seller.store.id));
+    data(await seller.gateway.uploadPhoto({ storeId: seller.store.id, image: samplePhoto() }));
     data(await seller.gateway.publishRevision({ storeId: seller.store.id, revisionId: seller.store.draftRevId }));
     const items = [{ productId: product!.id, quantity: 1 }];
     data(await browser().createOrder({ requestId: randomUUID(), slug: seller.store.slug, items, customer: CUSTOMER }));
@@ -233,6 +275,10 @@ describe("separation between businesses in the database", () => {
     await expect(rows.query(add, [victim.organizationId, victim.store.id])).rejects.toThrow(/row-level security/);
     // Its own organization, but the store of the other one.
     await expect(rows.query(add, [organizationId, victim.store.id])).rejects.toThrow(/order_counters_store_fkey|_pkey/);
+    // A product of its own, with a photo of the other one.
+    const [photo] = await victim.rows.query<{ public_id: string }>("select public_id from media_assets");
+    const show = `insert into products (store_id, title, category, price, cost, asset_id, supplier_ref) values ($1, 'x', 'x', 1, 1, $2, 'x')`;
+    await expect(rows.query(show, [store.id, photo!.public_id])).rejects.toThrow(/products_photo_fkey/);
     await expect(rows.query("update stores set organization_id = $1 where id = $2", [victim.organizationId, store.id])).rejects.toThrow(
       /row-level security/,
     );

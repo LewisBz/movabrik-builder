@@ -121,7 +121,7 @@ describe("a store without products", () => {
     );
     await userEvent.click(await screen.findByRole("tab", { name: "Sections" }));
     await userEvent.click(screen.getByRole("button", { name: /^Product grid/ }));
-    expect(screen.getByText("No products yet. Import the supplier catalogue first.")).toBeInTheDocument();
+    expect(screen.getByText("No products yet. Add them on the Products page first.")).toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText("Title"));
     await userEvent.type(screen.getByLabelText("Title"), "Coming soon");
     expect(document.querySelector("[data-store-canvas] [data-block=ProductGrid]")).toHaveTextContent("Coming soon");

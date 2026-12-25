@@ -1,8 +1,11 @@
-import type { ErrorCode, GatewayOperation, Result, StorefrontGateway } from "@/contract";
+import { PHOTO_MAX_BYTES, type ErrorCode, type GatewayOperation, type Result, type StorefrontGateway } from "@/contract";
 import { fail } from "@/server/shared/result";
 
-// Every operation of the contract. The type makes this list fail to compile when one is missing.
-const OPERATIONS: Readonly<Record<GatewayOperation, true>> = {
+// A photo is not JSON, so it has an address of its own: see handlePhotoUpload.
+type JsonOperation = Exclude<GatewayOperation, "uploadPhoto">;
+
+// Every other operation of the contract. The type makes this list fail to compile when one is missing.
+const OPERATIONS: Readonly<Record<JsonOperation, true>> = {
   getSession: true,
   signUp: true,
   signIn: true,
@@ -20,6 +23,9 @@ const OPERATIONS: Readonly<Record<GatewayOperation, true>> = {
   listProducts: true,
   importCatalog: true,
   updateProductPrice: true,
+  createProduct: true,
+  updateProductPhoto: true,
+  listPhotos: true,
   getPublishedStore: true,
   createOrder: true,
   listOrders: true,
@@ -40,7 +46,7 @@ const STATUS: Readonly<Record<ErrorCode, number>> = {
 // A snapshot with every text at its limit is far smaller than this.
 const MAX_BODY_BYTES = 128 * 1024;
 
-export function isOperation(name: string): name is GatewayOperation {
+export function isOperation(name: string): name is JsonOperation {
   return Object.hasOwn(OPERATIONS, name);
 }
 
@@ -58,6 +64,19 @@ export async function handleGatewayRequest(
   // Each operation checks its own input, so whatever the browser sent can be passed on.
   const run = gateway[operation] as (input: unknown) => Promise<Result<unknown>>;
   return answer(await run(input.data));
+}
+
+// Runs uploadPhoto: the body is the picture, and the address names the store.
+export async function handlePhotoUpload(request: Request, createGateway: () => Promise<StorefrontGateway>): Promise<Response> {
+  if (!isSameSite(request)) return answer(fail("UNAUTHENTICATED"));
+  // A form of another site cannot send this type, just as it cannot send JSON.
+  if (!request.headers.get("content-type")?.startsWith("image/")) return answer(fail("VALIDATION"));
+  // Refused before reading it. The platform also refuses bodies over 6 MB.
+  if (Number(request.headers.get("content-length") ?? 0) > PHOTO_MAX_BYTES) return answer(fail("VALIDATION"));
+  const storeId = new URL(request.url).searchParams.get("store") ?? "";
+  const image = await request.blob();
+  const gateway = await createGateway();
+  return answer(await gateway.uploadPhoto({ storeId, image }));
 }
 
 // Together with the SameSite cookie and the JSON content type, this keeps other sites from acting for a user.

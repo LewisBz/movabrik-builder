@@ -18,7 +18,7 @@ export function buildStoreMetadata(slug: string, lookup: StoreLookup, origin: st
   const description = heroProps ? heroProps.subheadline || heroProps.headline : undefined;
   const image = heroProps ? resolveAsset(heroProps.assetId, snapshot.language) : null;
   const images = image
-    ? [{ url: new URL(image.src, origin).toString(), width: image.width, height: image.height, alt: image.alt }]
+    ? [{ url: new URL(image.src, origin).toString(), ...(image.width && image.height ? { width: image.width, height: image.height } : {}), alt: image.alt }]
     : undefined;
 
   return {

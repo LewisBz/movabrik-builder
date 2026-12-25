@@ -1,8 +1,10 @@
 import {
   CreateOrderInputSchema,
+  CreateProductSchema,
   CreateStoreSchema,
   GenerateStoreSchema,
   LIMITS,
+  UpdateProductPhotoSchema,
   UpdateProductPriceSchema,
   type Result,
   type StorefrontGateway,
@@ -12,6 +14,7 @@ import { generateDraft, type SnapshotGenerator } from "@/server/modules/generati
 import { createIdentity, type CookieJar, type IdentityProvider } from "@/server/modules/identity";
 import { createOrders } from "@/server/modules/orders";
 import { createOrganizations } from "@/server/modules/organizations";
+import { createPhotos, type PhotoStorage } from "@/server/modules/photos";
 import { createStores, findOrganizationAt, type PublishedRevision } from "@/server/modules/stores";
 import type { Databases } from "@/server/shared/database";
 import type { OrganizationId } from "@/server/shared/organization";
@@ -23,6 +26,7 @@ export interface GatewayDeps {
   readonly databases: Databases;
   readonly identity: IdentityProvider;
   readonly generator: SnapshotGenerator;
+  readonly photoStorage: PhotoStorage;
   readonly cookies: CookieJar;
   // Groups the uses of visitors who are not signed in.
   readonly clientAddress: string;
@@ -41,11 +45,13 @@ export function createGateway(deps: GatewayDeps): StorefrontGateway {
   // The modules of one organization. Their database shows them that organization only.
   function workspaceOf(organizationId: OrganizationId) {
     const db = databases.forOrganization(organizationId);
-    const catalog = createCatalog({ db });
+    const photos = createPhotos({ db, storage: deps.photoStorage });
+    const catalog = createCatalog({ db, hasPhoto: photos.has });
     return {
       organizationId,
       catalog,
-      stores: createStores({ db, listProductIds: catalog.listIds }),
+      photos,
+      stores: createStores({ db, listProductIds: catalog.listIds, listPhotoIds: photos.listIds }),
       orders: createOrders({ db, findSellable: catalog.findSellable }),
     };
   }
@@ -191,6 +197,37 @@ export function createGateway(deps: GatewayDeps): StorefrontGateway {
           return updated;
         });
       }),
+
+    createProduct: (input) =>
+      asUser(async () => {
+        const parsed = CreateProductSchema.safeParse(input);
+        if (!parsed.success) return fail("VALIDATION");
+        const { storeId, ...product } = parsed.data;
+        return withStore(storeId, (store, { organizationId, catalog }) =>
+          limited(RATE_LIMITS.product, organizationId, async () => {
+            const created = await catalog.create(store.id, product);
+            if (created.ok) announce(store);
+            return created;
+          }),
+        );
+      }),
+    updateProductPhoto: (input) =>
+      asUser(async () => {
+        const parsed = UpdateProductPhotoSchema.safeParse(input);
+        if (!parsed.success) return fail("VALIDATION");
+        const { storeId, productId, assetId } = parsed.data;
+        return withStore(storeId, async (store, { catalog }) => {
+          const updated = await catalog.updatePhoto(store.id, productId, assetId);
+          if (updated.ok) announce(store);
+          return updated;
+        });
+      }),
+
+    uploadPhoto: ({ storeId, image }) =>
+      withStore(storeId, (store, { organizationId, photos }) =>
+        limited(RATE_LIMITS.photo, organizationId, async () => photos.upload(store.id, new Uint8Array(await image.arrayBuffer()))),
+      ),
+    listPhotos: (storeId) => withStore(storeId, (store, { photos }) => photos.list(store.id)),
 
     getPublishedStore: (slug) =>
       atAddress(slug, async ({ storeId, snapshot, ...shop }, { catalog }) =>

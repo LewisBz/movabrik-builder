@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LANGUAGES } from "./catalogs";
 import { MAX_SECTIONS, MIN_SECTIONS } from "./limits";
+import { isPhotoId } from "./photos";
 import { SectionSchema, type Section } from "./sections";
 import { ThemeSchema } from "./theme";
 
@@ -69,7 +70,14 @@ export type ValidationResult =
   | { readonly ok: true; readonly data: StoreSnapshot }
   | { readonly ok: false; readonly issues: readonly ValidationIssue[] };
 
-export function validateSnapshot(input: unknown, productIds: Iterable<string>): ValidationResult {
+// The photos a snapshot shows, each once.
+export function photoIdsOf(snapshot: StoreSnapshot): string[] {
+  const used = snapshot.sections.flatMap((section) => (section.type === "HeroBanner" ? [section.props.assetId] : []));
+  return [...new Set(used.filter(isPhotoId))];
+}
+
+// With photoIds, the snapshot may only show those photos. The browser leaves it out: the server checks them on saving.
+export function validateSnapshot(input: unknown, productIds: Iterable<string>, photoIds?: Iterable<string>): ValidationResult {
   const parsed = StoreSnapshotSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -94,6 +102,13 @@ export function validateSnapshot(input: unknown, productIds: Iterable<string>): 
       }
     });
   });
+
+  if (photoIds !== undefined) {
+    const owned = new Set(photoIds);
+    for (const photoId of photoIdsOf(parsed.data)) {
+      if (!owned.has(photoId)) issues.push({ path: "sections", message: `Photo ${photoId} does not belong to the store` });
+    }
+  }
 
   if (issues.length > 0) return { ok: false, issues };
   return { ok: true, data: parsed.data };

@@ -6,10 +6,11 @@ Open the [preview](https://preview-3mbt--movabrik-builder.amplify.app). It runs 
 
 1. **Try the demo.** "Try the demo" on the landing page opens a store with products, without an account.
 2. **Open a store of your own.** Create an account with any email and a new password, and name the store.
-3. **Build it.** Describe what you sell in the builder, for example "quiero vender perfumes elegantes, estilo oscuro", then change a text by hand and save.
-4. **Publish and buy.** Publish, open the public link in a private window, and place an order without signing in.
-5. **Check the order.** It shows up under Orders in the first window.
-6. **Check the separation.** In the private window, create a second account and store. Neither account sees the products or orders of the other.
+3. **Add a product of your own.** In Products, press "Add product" and upload a photo from the computer or the phone. Then use it in the main banner of the builder.
+4. **Build it.** Describe what you sell in the builder, for example "quiero vender perfumes elegantes, estilo oscuro", then change a text by hand and save.
+5. **Publish and buy.** Publish, open the public link in a private window, and place an order without signing in.
+6. **Check the order.** It shows up under Orders in the first window.
+7. **Check the separation.** In the private window, create a second account and store. Neither account sees the products or orders of the other.
 
 If something fails, note the step and the time: the server logs of that minute have the cause.
 
@@ -31,6 +32,6 @@ TEST_DATABASE_URL=postgres://postgres@localhost:5433/postgres npm run test:db
 
 In PowerShell, set the variable first: `$env:TEST_DATABASE_URL = "postgres://postgres@localhost:5433/postgres"`.
 
-The tests create a database of their own there and drop it at the end. Sign-in is the one part they replace, because only Amplify has it. To try the real one, run the live test against a deployment instead, with `LIVE_URL` set to its address. It leaves a test account with one store and one order there, so never point it at production.
+The tests create a database of their own there and drop it at the end. They replace two parts: sign-in, because only Amplify has it, and the S3 bucket. To try the real one, run the live test against a deployment instead, with `LIVE_URL` set to its address. It leaves a test account with one store and one order there, so never point it at production.
 
 Every pull request runs all four, see [CI/CD](ci-cd.md).

@@ -26,6 +26,8 @@ export interface StoresDeps {
   readonly db: Database;
   // Which products a snapshot may feature. The catalog module answers it.
   readonly listProductIds: (db: Queryable, storeId: OwnedStoreId) => Promise<string[]>;
+  // Which photos it may show. The photos module answers it.
+  readonly listPhotoIds: (db: Queryable, storeId: OwnedStoreId) => Promise<string[]>;
 }
 
 export interface RevisionRef {
@@ -35,7 +37,7 @@ export interface RevisionRef {
 
 export type Stores = ReturnType<typeof createStores>;
 
-export function createStores({ db, listProductIds }: StoresDeps) {
+export function createStores({ db, listProductIds, listPhotoIds }: StoresDeps) {
   // Adds a revision and makes it the draft. The caller holds the lock on the store.
   async function commitRevision(
     tx: Queryable,
@@ -131,7 +133,7 @@ export function createStores({ db, listProductIds }: StoresDeps) {
         // The lock makes a second save wait, and then see that the draft has moved.
         const store = await repository.findOwnedStore(tx, storeId, { lock: true });
         if (!store) return fail("NOT_FOUND");
-        const checked = validateSnapshot(snapshot, await listProductIds(tx, store.id));
+        const checked = validateSnapshot(snapshot, await listProductIds(tx, store.id), await listPhotoIds(tx, store.id));
         if (!checked.ok) return fail("VALIDATION");
         if (store.draftRevId !== parentRevId) return fail("CONFLICT");
         return ok(await commitRevision(tx, store, { authorType, message, snapshot: checked.data }));

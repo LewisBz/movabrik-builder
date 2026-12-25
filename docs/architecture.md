@@ -20,7 +20,8 @@ Movabrik is one Next.js app and one database: a **modular monolith** on AWS Ampl
 | Organizations, stores, versions, products, orders | Managed PostgreSQL 17 with SQL migrations | Built |
 | Sign-in | Sign-in of the Amplify backend | Built and deployed, still to be tried by hand |
 | Prompt to store | Amazon Bedrock through the `bedrock` integration | A keyword generator stands in for it |
-| Image bank | Amazon S3 through the `s3` integration | The app ships a fixed set of images |
+| Photos of each business | A private Amazon S3 bucket through the `s3` integration | Built. The bucket is connected to `preview` |
+| Image bank | 16 pictures that ship with the app | To be replaced by licensed photos |
 
 ## The contract
 
@@ -41,6 +42,7 @@ A build uses the server when it has an Amplify backend, and simulated data other
 | `organizations` | Businesses and who belongs to each | `organizations`, `memberships` |
 | `stores` | Stores, versions, publishing | `stores`, `store_revisions` |
 | `catalog` | Products and the supplier catalogue | `products` |
+| `photos` | The pictures that merchants upload | `media_assets` |
 | `orders` | Prices, totals, order numbers and who bought | `orders`, `order_items`, `order_counters`, `customers` |
 | `generation` | Turning a prompt into a valid store | None |
 
@@ -49,7 +51,7 @@ Four rules keep them apart. ESLint checks the first two:
 1. A module is imported through its `index.ts` only.
 2. Modules do not import each other. `src/server/gateway` joins them.
 3. Only a module's repository touches its tables.
-4. Whatever may be replaced sits behind an interface: the sign-in service (`IdentityProvider`) and the prompt model (`SnapshotGenerator`).
+4. Whatever may be replaced sits behind an interface: the sign-in service (`IdentityProvider`) the prompt model (`SnapshotGenerator`) and the files (`PhotoStorage`).
 
 To add an operation: add it to the contract with its schema, to the module that owns the data, to `create-gateway.ts` and to the simulated gateway. TypeScript fails until all of them have it.
 
@@ -72,6 +74,22 @@ The queries check the organization or the store as well, because a database role
 
 For now a person has one organization, and an organization has one store. Both limits are a unique constraint, to be lifted when the app can switch between them. Inviting staff is not built yet.
 
+## Photos
+
+```text
+ browser: reduces to 1600 px, WebP ─ POST /api/photos ─> server: session, store, limits, real type ─> S3 bucket
+ visitor: <img> ─ GET /media/photo-… ──────────────────> server ───────────────────────────────────> S3 bucket
+```
+
+- **A picture is named by an id, never by an address.** `assetId` is one of the image bank or `photo-` and 32 random characters. The AI and the editor cannot point a store at another site.
+- **The bucket is private.** Only the server reads and writes it, with the role of the deployment. A photo is public once someone has its address, which cannot be guessed.
+- **The server reads what the file is from its own bytes.** It takes WebP and JPEG, up to 2 MB and 4096 px a side. The browser draws the photo again before sending it, which also removes the place where it was taken.
+- **A store can only show its own photos.** The server checks it when a version is saved, and a foreign key does for products.
+- **A photo never changes,** so the browser and the edge keep it for a year. Another picture gets another id.
+- **Limits:** 60 uploads an hour and 100 photos per store. Deleting a photo is not built yet.
+
+An environment without a bucket works, except for uploading. Connect one with `aws amplifygen3 integration connect s3 --name <name> --id <bucket> --env <environment>`, and deploy again.
+
 ## Data rules
 
 - **Browsers never reach the database.** They have no grant on any table, so Amplify's Data API refuses every request.
@@ -82,7 +100,7 @@ For now a person has one organization, and an organization has one store. Both l
 - **An order is recorded once.** The page gives each order an id before sending it. When a double click or a lost connection sends it again, the server answers the receipt of the first one.
 - **A customer is a phone number in a store,** however it was written. The name and address stay on each order, so ordering with someone else's number changes nothing about them.
 - **Cost is private.** Visitors can read product prices, never supplier cost or margin.
-- **Everything that costs money or can be abused has a limit:** prompts, sign-in, sign-up, password resets, demos and orders.
+- **Everything that costs money or can be abused has a limit:** prompts, sign-in, sign-up, password resets, demos, orders, products and photos.
 - **The AI returns data, not code.** Its JSON is validated with Zod and may only use known blocks, theme values, images and products. After one failed retry the store gets a default template.
 - **Public stores live at `/s/[slug]`,** cached and refreshed at once when something visible changes.
 

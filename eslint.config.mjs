@@ -15,7 +15,7 @@ const eslintConfig = defineConfig([
   ...nextTs,
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/server/**", "src/test/**", "src/app/api/**", "src/features/gateway/server-gateway.ts"],
+    ignores: ["src/server/**", "src/test/**", "src/app/api/**", "src/app/media/**", "src/features/gateway/server-gateway.ts"],
     rules: boundary([{ group: ["@/server", "@/server/**"], message: "Screens reach the server through the StorefrontGateway." }]),
   },
   { files: ["src/server/**/*.ts"], rules: boundary([MODULE_INTERNALS]) },

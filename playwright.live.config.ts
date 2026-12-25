@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // The journey on the real server. With LIVE_URL it runs against that deployment. Without it, the app is built and
-// started here against TEST_DATABASE_URL, with a stand-in for the sign-in of Amplify.
+// started here against TEST_DATABASE_URL, with a stand-in for the sign-in of Amplify and for S3.
 const liveUrl = process.env.LIVE_URL;
 const port = 3300;
 const backendUrl = "http://127.0.0.1:3301";
@@ -28,7 +28,16 @@ export default defineConfig({
           command: `npm run build && npm run start -- --port ${port}`,
           url: `http://localhost:${port}`,
           timeout: 240_000,
-          env: { AMPLIFY_BACKEND_URL: backendUrl, AMPLIFY_BACKEND_PUBLISHABLE_KEY: "stand-in" },
+          env: {
+            AMPLIFY_BACKEND_URL: backendUrl,
+            AMPLIFY_BACKEND_PUBLISHABLE_KEY: "stand-in",
+            BUCKET_NAME: "media-bucket",
+            BUCKET_REGION: "us-east-2",
+            // Read by the AWS SDK itself.
+            AWS_ENDPOINT_URL_S3: backendUrl,
+            AWS_ACCESS_KEY_ID: "stand-in",
+            AWS_SECRET_ACCESS_KEY: "stand-in",
+          },
         },
       ],
 });

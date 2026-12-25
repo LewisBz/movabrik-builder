@@ -5,19 +5,21 @@ import type { GatewayOperation, Result, StorefrontGateway } from "@/contract";
 export const HTTP_TIMEOUT_MS = 65_000;
 
 // The operations that send words someone typed. Only there can the firewall object to a text.
-const SENDS_TEXT: ReadonlySet<GatewayOperation> = new Set(["signUp", "createStore", "updateStoreSettings", "generateStore", "saveRevision", "createOrder"]);
+const SENDS_TEXT: ReadonlySet<GatewayOperation> = new Set(["signUp", "createStore", "updateStoreSettings", "generateStore", "saveRevision", "createProduct", "createOrder"]);
 
 export type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
 // Browser code: the real source. Each operation is one POST to this app's server, which holds the session cookie.
 export function createHttpGateway(send: Fetcher = (url, init) => fetch(url, init)): StorefrontGateway {
-  async function call<T>(operation: GatewayOperation, input?: unknown): Promise<Result<T>> {
+  const call = <T>(operation: GatewayOperation, input?: unknown): Promise<Result<T>> =>
+    post(operation, `/api/gateway/${operation}`, { headers: { "content-type": "application/json" }, body: JSON.stringify({ input }) });
+
+  async function post<T>(operation: GatewayOperation, url: string, init: Pick<RequestInit, "headers" | "body">): Promise<Result<T>> {
     let response: Response;
     try {
-      response = await send(`/api/gateway/${operation}`, {
+      response = await send(url, {
+        ...init,
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ input }),
         credentials: "same-origin",
         cache: "no-store",
         signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
@@ -48,6 +50,12 @@ export function createHttpGateway(send: Fetcher = (url, init) => fetch(url, init
     listProducts: (storeId) => call("listProducts", storeId),
     importCatalog: (storeId) => call("importCatalog", storeId),
     updateProductPrice: (input) => call("updateProductPrice", input),
+    createProduct: (input) => call("createProduct", input),
+    updateProductPhoto: (input) => call("updateProductPhoto", input),
+    // The bytes travel as they are: as JSON they would be a third larger.
+    uploadPhoto: ({ storeId, image }) =>
+      post("uploadPhoto", `/api/photos?store=${encodeURIComponent(storeId)}`, { headers: { "content-type": image.type }, body: image }),
+    listPhotos: (storeId) => call("listPhotos", storeId),
     getPublishedStore: (slug) => call("getPublishedStore", slug),
     createOrder: (input) => call("createOrder", input),
     listCustomers: (storeId) => call("listCustomers", storeId),

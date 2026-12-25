@@ -10,6 +10,7 @@ export const PRODUCT_TABLE_COPY = defineCopy({
     costPrefix: "Cost ",
     setPrice: "Set price",
     notPriced: "Not priced",
+    changePhoto: (title: string) => `Change photo of ${title}`,
     priceButton: (price: string | null, title: string) =>
       price === null ? `No price. Edit price of ${title}` : `Price ${price}. Edit price of ${title}`,
   },
@@ -22,6 +23,7 @@ export const PRODUCT_TABLE_COPY = defineCopy({
     costPrefix: "Costo ",
     setPrice: "Definir precio",
     notPriced: "Sin precio",
+    changePhoto: (title) => `Cambiar foto de ${title}`,
     priceButton: (price, title) =>
       price === null ? `Sin precio. Editar precio de ${title}` : `Precio ${price}. Editar precio de ${title}`,
   },

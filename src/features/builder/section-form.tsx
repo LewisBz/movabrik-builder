@@ -18,7 +18,7 @@ import {
 import { AssetImage } from "@/features/assets";
 import {
   ASSET_MANIFEST,
-  type AssetId,
+  type AssetRef,
   LIMITS,
   MAX_FEATURED_PRODUCTS,
   MAX_NAV_LINKS,
@@ -31,6 +31,8 @@ import {
   type StoreSnapshot,
   type TrustBadge,
 } from "@/contract";
+import { PhotoLibrary } from "@/features/photos";
+import { useCurrentStore } from "@/features/shell/current-store";
 import type { PropsOf } from "@/features/blocks/block-context";
 import { LOCALES } from "@/i18n/language";
 import { useLanguage } from "@/i18n/language-context";
@@ -365,7 +367,7 @@ function HeroForm({ ctx, section }: { readonly ctx: FormContext; readonly sectio
   );
 }
 
-// The approved pictures by niche. Only ids from the manifest can be chosen: there is no address field.
+// The photos of the store, then the image bank by niche. Only ids can be chosen: there is no address field.
 export function ImagePicker({
   ctx,
   label,
@@ -374,10 +376,11 @@ export function ImagePicker({
 }: {
   readonly ctx: FormContext;
   readonly label: string;
-  readonly value: AssetId;
-  readonly onChange: (assetId: AssetId) => EditResult;
+  readonly value: AssetRef;
+  readonly onChange: (assetId: AssetRef) => EditResult;
 }) {
   const { copy } = useFormText();
+  const { store } = useCurrentStore();
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const matches = ASSET_MANIFEST.filter((asset) => {
@@ -389,7 +392,7 @@ export function ImagePicker({
     );
   });
   const options = matches.map((asset) => ({
-    value: asset.assetId,
+    value: asset.assetId as AssetRef,
     label: <span className="text-xs">{copy.niches[asset.niches[0]]}</span>,
     sample: (
       <span className="flex w-full flex-col gap-1">
@@ -402,6 +405,7 @@ export function ImagePicker({
 
   return (
     <Group label={label}>
+      {store ? <PhotoLibrary storeId={store.id} value={value} onChange={onChange} disabled={ctx.locked} /> : null}
       <Field label={copy.searchPictures}>
         <Input type="search" value={search} placeholder={copy.searchPlaceholder} onChange={(event) => setSearch(event.target.value)} />
       </Field>

@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { CURRENCIES, ASSET_IDS } from "./catalogs";
+import { CURRENCIES } from "./catalogs";
 import { LIMITS, MAX_ORDER_LINES, QUANTITY_RANGE } from "./limits";
+import { assetRefSchema } from "./photo-schemas";
 import { idSchema, moneySchema, signedMoneySchema, SLUG_PATTERN, textSchema, whatsappPhoneSchema } from "./primitives";
 import { StoreSnapshotSchema } from "./snapshot";
 
@@ -41,7 +42,7 @@ export const ProductSchema = z.strictObject({
   category: textSchema(LIMITS.category),
   price: moneySchema,
   cost: moneySchema,
-  assetId: z.enum(ASSET_IDS),
+  assetId: assetRefSchema,
   supplierRef: textSchema(LIMITS.supplierRef),
 });
 

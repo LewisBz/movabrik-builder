@@ -1,5 +1,5 @@
 // Stands in for the local Amplify stack where Docker cannot run it: the route that hands out the database
-// connection and the sign-in endpoints the app calls. Accounts live in memory. For tests only.
+// connection, the sign-in endpoints the app calls and an S3 bucket. Accounts and files live in memory. For tests only.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { createDatabase } from "../src/test/database/setup.mjs";
@@ -12,10 +12,14 @@ const url = new URL(connectionString);
 
 const accounts = new Map();
 const sessions = new Map();
+const files = new Map();
 
 createServer(async (request, response) => {
-  let body = "";
-  for await (const chunk of request) body += chunk;
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  const bytes = Buffer.concat(chunks);
+  if (request.url.startsWith("/media-bucket/")) return answerAsBucket(request, response, bytes);
+  const body = bytes.toString();
   const input = body ? JSON.parse(body) : {};
   const path = new URL(request.url, "http://stand-in").pathname;
   const token = readToken(request.headers.cookie);
@@ -60,6 +64,19 @@ createServer(async (request, response) => {
       return send(404, { code: "NOT_FOUND" });
   }
 }).listen(Number(process.env.PORT), "127.0.0.1");
+
+// The two requests the app makes to its bucket: PutObject and GetObject.
+function answerAsBucket(request, response, bytes) {
+  const key = new URL(request.url, "http://stand-in").pathname;
+  if (request.method === "PUT") {
+    files.set(key, { bytes, type: request.headers["content-type"] });
+    return response.writeHead(200).end();
+  }
+  const file = files.get(key);
+  if (file) return response.writeHead(200, { "content-type": file.type }).end(file.bytes);
+  response.writeHead(404, { "content-type": "application/xml" });
+  response.end("<Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message></Error>");
+}
 
 function readToken(header = "") {
   const pair = header.split("; ").find((item) => item.startsWith(`${COOKIE}=`));

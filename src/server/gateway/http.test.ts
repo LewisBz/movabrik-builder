@@ -3,7 +3,7 @@ import type { StorefrontGateway } from "@/contract";
 import { createMockGateway } from "@/mocks/gateway-mock";
 import { createHttpGateway } from "@/features/gateway/http-gateway";
 import { describeGateway } from "@/mocks/gateway-contract";
-import { handleGatewayRequest } from "./http";
+import { handleGatewayRequest, handlePhotoUpload } from "./http";
 
 const ORIGIN = "http://localhost:3000";
 
@@ -18,7 +18,11 @@ function send(gateway: StorefrontGateway, operation: string, request: Request): 
 // The browser adapter and the endpoint together: nothing of the contract is lost on the way through HTTP.
 describeGateway("http gateway", () => {
   const behind = createMockGateway();
-  return createHttpGateway((url, init) => send(behind, url.slice("/api/gateway/".length), new Request(`${ORIGIN}${url}`, init)));
+  return createHttpGateway((url, init) => {
+    const request = new Request(`${ORIGIN}${url}`, init);
+    if (url.startsWith("/api/photos")) return handlePhotoUpload(request, async () => behind);
+    return send(behind, url.slice("/api/gateway/".length), request);
+  });
 });
 
 describe("gateway endpoint", () => {
@@ -47,6 +51,24 @@ describe("gateway endpoint", () => {
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("42");
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+});
+
+describe("photo endpoint", () => {
+  const upload = (headers: Record<string, string>) =>
+    new Request(`${ORIGIN}/api/photos?store=s1`, { method: "POST", body: "x", headers: { "content-type": "image/webp", ...headers } });
+
+  it("refuses another site, a body that is not a picture and one that is too large, without creating a gateway", async () => {
+    const create = vi.fn<() => Promise<StorefrontGateway>>();
+    const status = async (headers: Record<string, string>) => (await handlePhotoUpload(upload(headers), create)).status;
+    expect(await status({ "sec-fetch-site": "cross-site" })).toBe(401);
+    expect(await status({ "content-type": "text/plain" })).toBe(400);
+    expect(await status({ "content-length": "5000000" })).toBe(400);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("is the only way to upload", async () => {
+    expect((await send(createMockGateway(), "uploadPhoto", post("{}"))).status).toBe(404);
   });
 });
 
