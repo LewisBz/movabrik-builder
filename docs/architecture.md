@@ -68,7 +68,7 @@ To add an operation: add it to the contract with its schema, to the module that 
 ```
 
 1. `proposeEdits` receives the store as it is on the screen, with changes that are not saved yet, and what is chosen there.
-2. The server applies the changes to a copy with `applyStoreEdits`, the same function that the browser uses. One change that cannot be done refuses the whole list, and the assistant gets the reason and one more attempt. After a second refusal the store stays as it was and the answer says why.
+2. The server applies the changes to a copy with `applyStoreEdits`, the same function that the browser uses. One change that cannot be done refuses the whole list, and the assistant gets the reason and one more attempt. So does a list that leaves the store as it was, because its reply would say that something changed. After a second refusal the store stays as it was and the answer says why.
 3. Nothing is saved. The browser applies the list as one step of the history, so "Undo" takes it back, and "Save version" keeps it.
 
 To let the assistant do something new, add an operation to `StoreEditSchema`, its case to `applyStoreEdits`, and its line to `instructions.ts`. The tests fail until the model knows it.
@@ -80,7 +80,7 @@ To let the assistant do something new, add an operation to `StoreEditSchema`, it
 | Which one | The one in `BEDROCK_MODEL_ID`, which Amplify sets where the integration is connected. Without it, `keywordAssistant` answers and nothing is spent |
 | How it answers | It fills in a form (a tool that it must call) with flat changes. `flat-changes.ts` moves their values to where the contract has them, and checks nothing |
 | What it sees | The instructions, the store, the name and category of up to 60 products, and the request. Never costs, prices, suppliers, customers or orders |
-| A new store | The keyword generator picks a template for the kind of business, and the model rewrites it with the same changes. If it cannot, the owner gets the template |
+| A new store | The keyword generator picks a template for the kind of business, and the model rewrites it with the same changes. It keeps the name that the owner chose, unless the request gives another one. If it cannot, the owner gets the template |
 | Time | 45 seconds for both attempts, because Amplify ends a request after 60 |
 | Limits | 20 requests a day for each business and 200 for the whole platform, besides the 30 an hour of every request. They are counted before asking |
 | What is recorded | Model, time and tokens of each call, in the server log. Never the words of the owner |

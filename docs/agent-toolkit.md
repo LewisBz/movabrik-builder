@@ -74,6 +74,7 @@ Add a row, with a screenshot or commit, each time the skill guides a build step.
 | Date | Step | Evidence |
 |---|---|---|
 | 2026-12-24 | Connected Amazon Bedrock to `preview` only with `integration connect bedrock`, pinned to one model, following `integration-overview.md` and `integration-aws.md`. The app gets no key: its role can call that model and no other | [Amazon Bedrock](#amazon-bedrock) |
+| 2026-12-24 | Called the model from the server with the packages and the credential chain of `integration-aws.md`, with a limit for each day, and measured its answers to 62 requests | `src/server/modules/generation/model-assistant.ts`, `evals/assistant.eval.ts`, [Results](testing.md#the-assistant) |
 | 2026-12-24 | Created a private bucket and connected it to `preview` with `integration connect s3`, and stored the photos of the merchants in it, following `integration-overview.md`, `integration-aws.md` and `firewall.md` (body limit) | `src/server/modules/photos`, `migrations/20261224235500_add_photos.sql`, [Photos](architecture.md#photos) |
 | 2026-12-23 | Mapped the planned architecture to Gen 3 building blocks | `docs/architecture.md` |
 | 2026-12-24 | Chose a Next.js version the Gen 3 adapter supports and left Cache Components off, following `getting-started.md` | `package.json`, `next.config.ts` |

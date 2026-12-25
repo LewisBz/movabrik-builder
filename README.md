@@ -16,7 +16,7 @@ Describe what you want to sell and get a complete online store. The AI never wri
 
 ## Status
 
-The landing page, sign-up, demo, builder, versions, publishing, public stores and cash-on-delivery orders work, in English and Spanish, on any screen from 320 px. Each business has its data apart from the others, in one database. There is a [preview](https://preview-3mbt--movabrik-builder.amplify.app) and no production yet, and prompts are answered by a keyword generator until Amazon Bedrock is connected.
+The landing page, sign-up, demo, builder, versions, publishing, public stores and cash-on-delivery orders work, in English and Spanish, on any screen from 320 px. Each business has its data apart from the others, in one database. There is no production yet, only a [preview](https://preview-3mbt--movabrik-builder.amplify.app), where the assistant uses Amazon Bedrock. Without Bedrock, as on a computer, it understands a few requests by their words.
 
 ## Run locally
 
