@@ -16,6 +16,8 @@ export const RATE_LIMITS = {
   signUp: { name: "sign-up", max: 20, windowSeconds: 60 * 60 },
   passwordReset: { name: "password-reset", max: 10, windowSeconds: 60 * 60 },
   demo: { name: "demo", max: 20, windowSeconds: 60 * 60 },
+  photo: { name: "photo", max: 60, windowSeconds: 60 * 60 },
+  product: { name: "product", max: 200, windowSeconds: 60 * 60 },
   order: { name: "order", max: 20, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, RateLimit>;
 

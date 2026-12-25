@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { ASSET_IDS } from "./catalogs";
 import { LIMITS, type Range } from "./limits";
+import { assetRefSchema } from "./photo-schemas";
 import { idSchema, textSchema } from "./primitives";
 
 // A composition is a block made of layers on a grid. Everything in it is a small whole number or a value of a closed
@@ -71,7 +71,7 @@ export const LayerSchema = z.discriminatedUnion("kind", [
   // Leads to the products, like the button of the main banner.
   z.strictObject({ ...textFields, kind: z.literal("button"), text: textSchema(LIMITS.ctaText), color: z.enum(FILL_COLORS) }),
   z.strictObject({ ...textFields, kind: z.literal("badge"), text: textSchema(LIMITS.trustText), color: z.enum(FILL_COLORS) }),
-  z.strictObject({ ...areaFields, kind: z.literal("image"), assetId: z.enum(ASSET_IDS) }),
+  z.strictObject({ ...areaFields, kind: z.literal("image"), assetId: assetRefSchema }),
   z.strictObject({ ...areaFields, kind: z.literal("shape"), form: z.enum(SHAPE_FORMS), color: z.enum(FILL_COLORS) }),
 ]);
 

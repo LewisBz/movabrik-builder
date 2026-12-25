@@ -34,7 +34,8 @@ const CARD_ALONE = "mb-12 grid min-w-0 gap-x-10 @min-[40rem]:grid-cols-2 @min-[4
 // A square frame shows only part of a wide picture, so the browser must fetch a file wider than the card.
 function cardSizes(assetId: string, columns: Columns): string {
   const asset = resolveAsset(assetId);
-  const cover = asset ? Math.max(1, asset.width / asset.height) : 1;
+  // A photo of the store can have any shape. Most cameras take 4 to 3.
+  const cover = asset?.width && asset.height ? Math.max(1, asset.width / asset.height) : 4 / 3;
   const share = { 1: 90, 2: 45, 3: 30, 4: 23 }[columns];
   const largest = { 1: 560, 2: 564, 3: 368, 4: 270 }[columns];
   const narrow = columns === 1 ? 90 : 45;

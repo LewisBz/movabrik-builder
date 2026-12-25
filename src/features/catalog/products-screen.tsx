@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Button, ConfirmDialog, EmptyState, ErrorState, Notice, TableSkeleton, useToast } from "@/components/ui";
+import { Button, ConfirmDialog, EmptyState, ErrorState, Notice, PlusIcon, TableSkeleton, useToast } from "@/components/ui";
 import type { Product, Store, StorefrontGateway } from "@/contract";
 import { describeError } from "@/config/errors";
 import { useCurrentStore } from "@/features/shell/current-store";
@@ -11,6 +11,8 @@ import { useGatewayAction, useGatewayQuery } from "@/features/gateway/hooks";
 import { useOutsideChanges } from "@/features/gateway/outside-changes";
 import { useCopy, useLanguage } from "@/i18n/language-context";
 import { CatalogueImport, ImportButton, ImportStatus, NoProducts, ProductFilters, ProductSummary, type ImportNotice } from "./product-controls";
+import { AddProductDialog, ProductPhotoDialog } from "./product-dialogs";
+import { PRODUCT_DIALOGS_COPY } from "./product-dialogs-copy";
 import { ProductTable } from "./product-table";
 import { PRODUCTS_COPY } from "./products-copy";
 import {
@@ -37,6 +39,7 @@ export function ProductsScreen() {
 function ProductsWorkspace({ store }: { readonly store: Store }) {
   const language = useLanguage();
   const copy = useCopy(PRODUCTS_COPY);
+  const dialogCopy = useCopy(PRODUCT_DIALOGS_COPY);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const toast = useToast();
@@ -153,6 +156,18 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
     });
   }
 
+  // What opens over the list: the form of a new product, or the photo of the one with this id. It stays mounted
+  // after closing, so the focus goes back to where it was, and each opening has its own number.
+  const [dialog, setDialog] = useState<{ readonly number: number; readonly open: boolean; readonly productId: string | null } | null>(null);
+  const pictured = dialog && dialog.productId !== null ? base.find((product) => product.id === dialog.productId) : undefined;
+  const openDialog = (productId: string | null) => setDialog((last) => ({ number: (last?.number ?? 0) + 1, open: true, productId }));
+  const closeDialog = () => setDialog((last) => last && { ...last, open: false });
+  function finish(title: string, description: string) {
+    closeDialog();
+    query.retry();
+    toast.show({ tone: "success", title, description });
+  }
+
   function addressFor(next: ListQuery): string {
     const params = listQueryParams(next);
     const text = params.toString();
@@ -199,6 +214,12 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
 
   const importProps = { pending: importer.pending, notice: importNotice, onImport: runImport };
 
+  const addButton = (
+    <Button icon={<PlusIcon />} onClick={() => openDialog(null)}>
+      {dialogCopy.add}
+    </Button>
+  );
+
   return (
     <section aria-labelledby="products-title" className="flex flex-col gap-3 max-sm:-mt-4 md:gap-4">
       {/* On a wide screen the title, the figures and the import share one line, so the list starts high. */}
@@ -213,8 +234,9 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
           />
         ) : null}
         {rows.length > 0 && !narrow ? (
-          <div className="ml-auto">
+          <div className="ml-auto flex flex-wrap gap-2">
             <ImportButton {...importProps} />
+            {addButton}
           </div>
         ) : null}
       </div>
@@ -235,7 +257,10 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
 
       {rows.length === 0 ? (
         <NoProducts>
-          <CatalogueImport {...importProps} variant="primary" />
+          <div className="flex flex-col items-center gap-3">
+            {addButton}
+            <CatalogueImport {...importProps} />
+          </div>
         </NoProducts>
       ) : (
         <>
@@ -269,12 +294,39 @@ function ProductsWorkspace({ store }: { readonly store: Store }) {
               saveOf={saves.saveOf}
               onSave={(productId, price, text) => void saves.save(productId, price, text, reportAway)}
               onDismiss={saves.dismiss}
+              onChangePhoto={openDialog}
             />
           )}
 
-          {narrow ? <CatalogueImport {...importProps} /> : null}
+          {narrow ? (
+            <div className="flex flex-col gap-3">
+              {addButton}
+              <CatalogueImport {...importProps} />
+            </div>
+          ) : null}
         </>
       )}
+
+      {dialog?.productId === null ? (
+        <AddProductDialog
+          key={dialog.number}
+          open={dialog.open}
+          store={store}
+          categories={categories}
+          onClose={closeDialog}
+          onAdded={(product) => finish(dialogCopy.added, dialogCopy.addedText(product.title))}
+        />
+      ) : null}
+      {dialog && pictured ? (
+        <ProductPhotoDialog
+          key={dialog.number}
+          open={dialog.open}
+          storeId={store.id}
+          product={pictured}
+          onClose={closeDialog}
+          onSaved={(product) => finish(dialogCopy.photoSaved, dialogCopy.photoSavedText(product.title))}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={leaving !== null}

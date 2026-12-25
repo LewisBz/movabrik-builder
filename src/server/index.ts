@@ -6,12 +6,18 @@ import { siteUrl } from "@/config/site";
 import { createGateway } from "./gateway/create-gateway";
 import { keywordGenerator } from "./modules/generation";
 import { createAmplifyProvider, type CookieJar } from "./modules/identity";
+import { createS3Storage, servePhoto } from "./modules/photos";
 import { createDatabases } from "./shared/database";
 import { sharedPool } from "./shared/pool";
 
-export { handleGatewayRequest } from "./gateway/http";
+export { handleGatewayRequest, handlePhotoUpload } from "./gateway/http";
 
 const databases = createDatabases(sharedPool);
+
+const photoStorage = createS3Storage();
+
+// A photo by its public id. Its address is random and never changes, so nothing has to be looked up.
+export const handlePhotoRequest = (photoId: string): Promise<Response> => servePhoto(photoStorage, photoId);
 
 const NO_COOKIES: CookieJar = { getAll: () => [], set: () => undefined };
 
@@ -37,6 +43,7 @@ function build(cookieJar: CookieJar, clientAddress: string): StorefrontGateway {
       publishableKey: required("AMPLIFY_BACKEND_PUBLISHABLE_KEY"),
     }),
     generator: keywordGenerator,
+    photoStorage,
     cookies: cookieJar,
     clientAddress,
     passwordResetUrl: `${siteUrl()}/reset-password`,

@@ -1,4 +1,4 @@
-import type { AssetId, Product, PublicProduct } from "@/contract";
+import type { AssetRef, Product, PublicProduct } from "@/contract";
 import type { SupplierItem } from "@/contract/supplier-catalog";
 import type { Queryable } from "@/server/shared/database";
 import type { OwnedStoreId } from "@/server/shared/owned-store";
@@ -9,7 +9,7 @@ interface PublicProductRow {
   readonly title: string;
   readonly category: string;
   readonly price: number;
-  readonly asset_id: AssetId;
+  readonly asset_id: AssetRef;
 }
 
 interface ProductRow extends PublicProductRow {
@@ -80,6 +80,27 @@ export async function insertProducts(db: Queryable, storeId: OwnedStoreId, produ
      on conflict (store_id, supplier_ref) do nothing`,
     [storeId, JSON.stringify(products)],
   );
+}
+
+export async function insertProduct(
+  db: Queryable,
+  storeId: OwnedStoreId,
+  product: Pick<Product, "id" | "title" | "category" | "price" | "cost" | "assetId" | "supplierRef">,
+): Promise<Product | null> {
+  const [row] = await db.query<ProductRow>(
+    `insert into products (id, store_id, title, category, price, cost, asset_id, supplier_ref)
+     values ($1, $2, $3, $4, $5, $6, $7, $8) returning ${COLUMNS}`,
+    [product.id, storeId, product.title, product.category, product.price, product.cost, product.assetId, product.supplierRef],
+  );
+  return row ? toProduct(row) : null;
+}
+
+export async function updatePhoto(db: Queryable, storeId: OwnedStoreId, productId: string, assetId: AssetRef): Promise<Product | null> {
+  const [row] = await db.query<ProductRow>(
+    `update products set asset_id = $3, updated_at = now() where store_id = $1 and id = $2 returning ${COLUMNS}`,
+    [storeId, productId, assetId],
+  );
+  return row ? toProduct(row) : null;
 }
 
 export async function updatePrice(db: Queryable, storeId: OwnedStoreId, productId: string, price: number): Promise<Product | null> {

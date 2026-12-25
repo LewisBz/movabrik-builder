@@ -1,12 +1,14 @@
 import { z } from "zod";
 import {
   OrderSchema,
+  PhotoSchema,
   ProductSchema,
   SessionSchema,
   StoreRevisionSchema,
   StoreSchema,
   idSchema,
   type Order,
+  type Photo,
   type Product,
   type Session,
   type Store,
@@ -34,6 +36,8 @@ export const MockStateSchema = z.strictObject({
   stores: z.array(StoreRecordSchema),
   revisions: z.array(StoreRevisionSchema),
   products: z.array(ProductSchema),
+  // What is known of each photo. The simulation does not keep the pictures. Data saved before photos has none.
+  photos: z.array(PhotoSchema).default([]),
   orders: z.array(OrderSchema),
   orderSequence: z.number().int().min(0),
   // Which order each requestId created. Data saved before it existed has none.
@@ -59,6 +63,7 @@ export interface MockState {
   stores: StoreRecord[];
   revisions: StoreRevision[];
   products: Product[];
+  photos: Photo[];
   orders: Order[];
   orderSequence: number;
   orderRequests: { requestId: string; orderId: string }[];
@@ -85,6 +90,7 @@ export function createFixtureState(): MockState {
     stores: FIXTURES.stores.map((entry) => ({ store: { ...entry.store }, ownerId: entry.ownerId })),
     revisions: FIXTURES.revisions.map((revision) => ({ ...revision, snapshot: structuredClone(revision.snapshot) })),
     products: FIXTURES.products.map((product) => ({ ...product })),
+    photos: [],
     orders: structuredClone(FIXTURES.orders),
     orderSequence: FIXTURES.orders.length,
     orderRequests: [],

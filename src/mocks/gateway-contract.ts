@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   createDefaultSnapshot,
+  isPhotoId,
   MONEY_MAX_MINOR,
   StoreCustomerSchema,
   validateSnapshot,
   type CreateOrderInput,
+  type Layer,
   type Result,
   type StorefrontGateway,
 } from "@/contract";
+import { samplePhoto } from "./sample-photo";
 
 // Behaviour every StorefrontGateway adapter must show. Written against the interface only,
 // so the same suite runs against the simulated adapter and the real one.
@@ -54,6 +57,8 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
       expectError(await gateway.listProducts("store-x"), "UNAUTHENTICATED");
       expectError(await gateway.listOrders("store-x"), "UNAUTHENTICATED");
       expectError(await gateway.listCustomers("store-x"), "UNAUTHENTICATED");
+      expectError(await gateway.listPhotos("store-x"), "UNAUTHENTICATED");
+      expectError(await gateway.uploadPhoto({ storeId: "store-x", image: samplePhoto() }), "UNAUTHENTICATED");
     });
 
     it("starts a demo with its own store for each visitor", async () => {
@@ -355,6 +360,64 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
       const generated = expectOk(await gateway.generateStore({ storeId: store.id, prompt, baseRevId: store.draftRevId }));
       const [latest] = expectOk(await gateway.listRevisions(store.id));
       expect(latest).toEqual(generated.revision);
+    });
+
+    it("sells a product of the merchant's own with a photo they uploaded", async () => {
+      const gateway = await signedIn(factory());
+      const store = expectOk(await gateway.createStore({ name: "Casa Propia" }));
+      const photo = expectOk(await gateway.uploadPhoto({ storeId: store.id, image: samplePhoto() }));
+      expect(photo).toMatchObject({ storeId: store.id, width: 1200, height: 900 });
+      expect(isPhotoId(photo.id)).toBe(true);
+      expect(expectOk(await gateway.listPhotos(store.id))).toEqual([photo]);
+
+      const own = { storeId: store.id, title: "Vela de soya", category: "Hogar", price: 30000, cost: 12000, assetId: photo.id };
+      const product = expectOk(await gateway.createProduct(own));
+      expect(product).toMatchObject(own);
+      expectOk(await gateway.publishRevision({ storeId: store.id, revisionId: store.draftRevId }));
+      const page = expectOk(await gateway.getPublishedStore(store.slug));
+      expect(page.products).toEqual([{ id: product.id, storeId: store.id, title: own.title, category: own.category, price: own.price, assetId: photo.id }]);
+      const items = [{ productId: product.id, quantity: 2 }];
+      expect(expectOk(await gateway.createOrder({ requestId: crypto.randomUUID(), slug: store.slug, items, customer: CUSTOMER })).total).toBe(60000);
+
+      // The supplier catalogue does not touch it.
+      expect(expectOk(await gateway.importCatalog(store.id))).toContainEqual(product);
+    });
+
+    it("shows a photo of the store in a product, in the banner and in a layer, and refuses the photo of another store", async () => {
+      const other = await signedIn(factory());
+      const foreignStore = expectOk(await other.createStore({ name: "Casa Ajena" }));
+      const foreign = expectOk(await other.uploadPhoto({ storeId: foreignStore.id, image: samplePhoto() }));
+
+      const { gateway, store, product } = await selling(factory());
+      const photo = expectOk(await gateway.uploadPhoto({ storeId: store.id, image: samplePhoto() }));
+      const change = (assetId: typeof photo.id) => gateway.updateProductPhoto({ storeId: store.id, productId: product.id, assetId });
+      const save = (assetId: typeof photo.id) => {
+        const snapshot = createDefaultSnapshot("Casa Prueba");
+        for (const section of snapshot.sections) if (section.type === "HeroBanner") section.props.assetId = assetId;
+        return gateway.saveRevision({ storeId: store.id, parentRevId: store.draftRevId, snapshot, message: "Photo" });
+      };
+      const saveLayer = (assetId: typeof photo.id, parentRevId = store.draftRevId) => {
+        const snapshot = createDefaultSnapshot("Casa Prueba");
+        const layer: Layer = { id: "photo", kind: "image", assetId, at: { col: 1, row: 1, w: 6, h: 8 } };
+        snapshot.sections.splice(1, 0, { id: "layers", type: "Composition", props: { rows: 8, background: "background", layers: [layer] } });
+        return gateway.saveRevision({ storeId: store.id, parentRevId, snapshot, message: "Photo" });
+      };
+      expectError(await change(foreign.id), "VALIDATION");
+      expectError(await save(foreign.id), "VALIDATION");
+      expectError(await saveLayer(foreign.id), "VALIDATION");
+      const { title, category, price, cost } = product;
+      expectError(await gateway.createProduct({ storeId: store.id, title, category, price, cost, assetId: foreign.id }), "VALIDATION");
+      expect(expectOk(await change(photo.id)).assetId).toBe(photo.id);
+      const banner = expectOk(await save(photo.id));
+      expectOk(await saveLayer(photo.id, banner.id));
+    });
+
+    it("refuses a file that is not a picture, whatever its type says", async () => {
+      const gateway = await signedIn(factory());
+      const store = expectOk(await gateway.createStore({ name: "Casa Propia" }));
+      const image = new Blob(["<svg xmlns='http://www.w3.org/2000/svg' onload='alert(1)'/>"], { type: "image/webp" });
+      expectError(await gateway.uploadPhoto({ storeId: store.id, image }), "VALIDATION");
+      expect(expectOk(await gateway.listPhotos(store.id))).toEqual([]);
     });
 
     it("accepts a password reset request for any well-formed email", async () => {

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { ASSET_IDS } from "./catalogs";
 import {
   ALIGNMENTS,
   COMPOSITION_ROWS,
@@ -19,6 +18,7 @@ import {
   type LayerKind,
   type Place,
 } from "./composition";
+import { assetRefSchema } from "./photo-schemas";
 import type { Range } from "./limits";
 import { idSchema } from "./primitives";
 
@@ -50,7 +50,7 @@ export const CompositionEditSchema = z.discriminatedUnion("op", [
     style: z.enum(TEXT_STYLES).optional(),
     form: z.enum(SHAPE_FORMS).optional(),
   }),
-  z.strictObject({ op: z.literal("setLayerImage"), id: idSchema, assetId: z.enum(ASSET_IDS) }),
+  z.strictObject({ op: z.literal("setLayerImage"), id: idSchema, assetId: assetRefSchema }),
   z.strictObject({ op: z.literal("setHidden"), id: idSchema, hidden: z.boolean() }),
   // Replaces everything that the layer changes on phones. Empty goes back to automatic.
   z.strictObject({

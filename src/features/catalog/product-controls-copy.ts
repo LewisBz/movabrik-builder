@@ -43,7 +43,7 @@ export const PRODUCT_CONTROLS_COPY = defineCopy({
     importFailed: "The supplier catalogue did not import",
     tryAgain: "Try again",
     noProducts: "No products in this store yet",
-    noProductsText: "Import the supplier catalogue to add products. Each one gets a suggested price.",
+    noProductsText: "Add a product of your own with its photo, or import the supplier catalogue with suggested prices.",
   },
   es: {
     sortLabels: {
@@ -87,6 +87,6 @@ export const PRODUCT_CONTROLS_COPY = defineCopy({
     importFailed: "El catálogo del proveedor no se importó",
     tryAgain: "Intentar de nuevo",
     noProducts: "Esta tienda aún no tiene productos",
-    noProductsText: "Importa el catálogo del proveedor para agregar productos. Cada uno recibe un precio sugerido.",
+    noProductsText: "Agrega un producto tuyo con su foto, o importa el catálogo del proveedor con precios sugeridos.",
   },
 });

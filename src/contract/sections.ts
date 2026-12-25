@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ASSET_IDS, TRUST_ICONS } from "./catalogs";
+import { TRUST_ICONS } from "./catalogs";
 import { CompositionPropsSchema } from "./composition";
 import {
   LIMITS,
@@ -7,6 +7,7 @@ import {
   MAX_NAV_LINKS,
   TRUST_BADGES_RANGE,
 } from "./limits";
+import { assetRefSchema } from "./photo-schemas";
 import { idSchema, textSchema } from "./primitives";
 
 export const SECTION_TYPES = ["Navbar", "HeroBanner", "Composition", "ProductGrid", "TrustBadges", "Footer"] as const;
@@ -29,7 +30,7 @@ export const HeroPropsSchema = z.strictObject({
   headline: textSchema(LIMITS.headline),
   subheadline: textSchema(LIMITS.subheadline),
   ctaText: textSchema(LIMITS.ctaText),
-  assetId: z.enum(ASSET_IDS),
+  assetId: assetRefSchema,
   alignment: z.enum(["left", "center"]),
 });
 

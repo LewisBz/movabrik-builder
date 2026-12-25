@@ -1,6 +1,8 @@
 import {
   ASSET_MANIFEST,
+  isPhotoId,
   type AssetId,
+  type AssetRef,
   type Niche,
   type Product,
   type StoreSnapshot,
@@ -206,7 +208,7 @@ export function detectLanguage(normalised: string): Language {
   return SPANISH_MARKERS.some((marker) => new RegExp(`\\b${marker}\\b`).test(normalised)) ? "es" : "en";
 }
 
-function nicheOfAsset(assetId: AssetId): readonly Niche[] {
+function nicheOfAsset(assetId: AssetRef): readonly Niche[] {
   return ASSET_MANIFEST.find((asset) => asset.assetId === assetId)?.niches ?? [];
 }
 
@@ -225,7 +227,8 @@ export function generateSnapshot(input: GenerationInput): StoreSnapshot {
   const copy = COPY[niche][language];
   const heroAsset = ASSET_MANIFEST.find((asset) => nicheOfAsset(asset.assetId).includes(niche));
   const featured = input.products
-    .filter((product) => nicheOfAsset(product.assetId).includes(niche))
+    // A photo says nothing about the niche, and a product with one is a product the merchant cares about.
+    .filter((product) => isPhotoId(product.assetId) || nicheOfAsset(product.assetId).includes(niche))
     .slice(0, 12)
     .map((product) => product.id);
 
