@@ -111,10 +111,13 @@ test("a merchant opens a store and a customer buys in it", async ({ page, browse
     }
   });
 
-  await test.step("a change reaches the public page at once", async () => {
+  await test.step("a change reaches the public page within seconds", async () => {
     await ask(page, "updateStoreSettings", { storeId: store.id, name: "Casa Renombrada" });
-    await visitor.reload();
-    await expect(visitor).toHaveTitle(/Casa Renombrada/);
+    // The edge of Amplify takes up to two seconds to drop its copy.
+    await expect(async () => {
+      await visitor.reload();
+      await expect(visitor).toHaveTitle(/Casa Renombrada/, { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
   });
 
   await test.step("sign out and back in", async () => {
