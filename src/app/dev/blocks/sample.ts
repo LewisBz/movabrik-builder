@@ -1,6 +1,9 @@
 import {
+  BODY_FONTS,
+  HEADING_FONTS,
   LANGUAGES,
   PALETTE_IDS,
+  SCALES,
   toPublicProduct,
   type Language,
   type PublicProduct,
@@ -11,11 +14,13 @@ import {
 import { createElement, type ReactElement } from "react";
 import { FIXTURES } from "@/mocks/fixtures";
 import type { RenderMode } from "@/features/blocks";
+import { LAYER_CASES, layerSample } from "./layer-sample";
 import { ThrowsOnServer } from "./throws-on-server";
 
 // "throws": the add to cart and cart slots throw while rendering. "empty": no products.
 // "nohero": no hero. "bare": no hero and no navbar. "server-client" and "server-only": an element nested in the product
-// grid throws while the server renders, in a client component or in a server one.
+// grid throws while the server renders, in a client component or in a server one. The "layers" cases put blocks made of
+// layers in the place of the hero.
 export const SAMPLE_CASES = [
   "default",
   "max",
@@ -27,6 +32,7 @@ export const SAMPLE_CASES = [
   "empty",
   "nohero",
   "bare",
+  ...LAYER_CASES,
 ] as const;
 export type SampleCase = (typeof SAMPLE_CASES)[number];
 
@@ -133,6 +139,9 @@ function maxCase(snapshot: StoreSnapshot, products: readonly PublicProduct[]) {
           ...section,
           props: { ...section.props, headline: textOf(80), subheadline: textOf(160), ctaText: textOf(30) },
         };
+      // The layers have their own longest case.
+      case "Composition":
+        return section;
       case "ProductGrid":
         return { ...section, props: { ...section.props, title: textOf(60) } };
       case "TrustBadges":
@@ -161,6 +170,8 @@ function minimalCase(snapshot: StoreSnapshot, products: readonly PublicProduct[]
         return { ...section, props: { ...section.props, storeName: "Ab", links: [] } };
       case "HeroBanner":
         return { ...section, props: { ...section.props, headline: "A", subheadline: "B", ctaText: "C" } };
+      case "Composition":
+        return section;
       case "ProductGrid":
         return { ...section, props: { ...section.props, title: "P", filter: "all", featuredProductIds: [] } };
       case "TrustBadges":
@@ -202,6 +213,10 @@ function variantOf(sampleCase: SampleCase, base: StoreSnapshot, products: readon
       return { snapshot: base, products: withNestedElement(products, createElement(ThrowsOnServer)) };
     case "server-only":
       return { snapshot: base, products: withNestedElement(products, createElement(ThrowsInServerComponent)) };
+    case "layers":
+    case "layers-collage":
+    case "layers-longest":
+      return { snapshot: { ...base, sections: layerSample(sampleCase, base.sections) }, products };
     case "default":
     case "throws":
       return { snapshot: base, products };
@@ -224,7 +239,13 @@ export function buildSample(params: Params): BlockSample {
   const base: StoreSnapshot = {
     ...structuredClone(entry.draftSnapshot),
     language,
-    theme: { ...entry.draftSnapshot.theme, paletteId: palette },
+    theme: {
+      ...entry.draftSnapshot.theme,
+      paletteId: palette,
+      headingFont: choose(params.heading, HEADING_FONTS, entry.draftSnapshot.theme.headingFont),
+      bodyFont: choose(params.body, BODY_FONTS, entry.draftSnapshot.theme.bodyFont),
+      scale: choose(params.scale, SCALES, entry.draftSnapshot.theme.scale),
+    },
     sections: entry.draftSnapshot.sections.map((section) =>
       section.type === "HeroBanner" ? { ...section, props: { ...section.props, alignment } } : section,
     ),

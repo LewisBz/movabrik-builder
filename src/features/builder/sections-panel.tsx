@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon, Button, ChevronDownIcon, GripIcon, IconButton, Notice, PlusIcon, TrashIcon } from "@/components/ui";
 import { BLOCK_REGISTRY } from "@/features/blocks/block-registry";
 import { SECTION_LABELS } from "@/features/blocks/section-labels";
-import { MAX_SECTIONS, SECTION_TYPES, type Product, type Section, type SectionType, type StoreSnapshot } from "@/contract";
+import { MAX_SECTIONS, type Product, type Section, type SectionType, type StoreSnapshot } from "@/contract";
 import { useLanguage } from "@/i18n/language-context";
 import type { Language } from "@/i18n/language";
 import { SectionForm, type FormContext } from "./section-form";
@@ -19,6 +19,7 @@ import {
   moveSection,
   moveSectionTo,
   nextSectionId,
+  OFFERED_SECTION_TYPES,
   sectionHint,
   type Direction,
 } from "./manual-edits";
@@ -293,7 +294,7 @@ export function SectionsPanel(props: SectionsPanelProps) {
             {snapshot.sections.length >= MAX_SECTIONS ? <p className="text-sm text-fg-muted">{copy.maxSections(MAX_SECTIONS)}</p> : null}
             {adding ? (
               <ul className="flex flex-col gap-2">
-                {SECTION_TYPES.map((type) => {
+                {OFFERED_SECTION_TYPES.map((type) => {
                   const blocked = addBlockedReason(snapshot, type, language);
                   return (
                     <li key={type}>
