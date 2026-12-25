@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { LIMITS, type Niche } from "@/contract";
+import { createDefaultSnapshot, LANGUAGES, LIMITS, type Niche } from "@/contract";
+import { suggestEdits } from "@/mocks/assistant";
 import { detectLanguage, isDarkRequest, matchNiche, normalisePrompt } from "@/mocks/generation";
-import { addToHistory, HISTORY_LIMIT, promptProblem, REQUEST_EXAMPLES } from "./prompt-rules";
+import { addToHistory, changeExamples, HISTORY_LIMIT, promptProblem, REQUEST_EXAMPLES } from "./prompt-rules";
+import { applyStoreEdits } from "./store-edits";
 
 describe("promptProblem", () => {
   it("accepts a request between the contract's limits, ignoring surrounding spaces", () => {
@@ -46,6 +48,21 @@ describe("REQUEST_EXAMPLES", () => {
         expect(matchNiche(normalised), example.text).toBe(lead?.niche);
         expect(isDarkRequest(normalised), example.text).toBe(lead?.dark);
         expect(detectLanguage(normalised), example.text).toBe(language);
+      }
+    }
+  });
+});
+
+describe("changeExamples", () => {
+  it.each(LANGUAGES)("only suggests what changes the store, light or dark (%s)", (language) => {
+    const light = createDefaultSnapshot("Casa Luna", language);
+    for (const paletteId of ["ivory-ink", "midnight-gold"] as const) {
+      const snapshot = { ...light, theme: { ...light.theme, paletteId } };
+      for (const prompt of changeExamples(language, paletteId)) {
+        const { edits } = suggestEdits({ prompt, language, snapshot });
+        const result = applyStoreEdits(snapshot, edits, []);
+        expect(result.ok && result.snapshot, prompt).not.toEqual(snapshot);
+        expect(result.ok, prompt).toBe(true);
       }
     }
   });

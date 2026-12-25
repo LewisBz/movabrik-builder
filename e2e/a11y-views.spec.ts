@@ -8,7 +8,7 @@ const PROMPT = "quiero vender perfumes elegantes, estilo oscuro";
 async function build(page: Page) {
   await page.goto("/");
   await page.getByRole("main").getByRole("button", { name: "Try the demo" }).click();
-  await page.getByLabel("Describe your store").fill(PROMPT);
+  await page.getByLabel(/^Describe (your store|the change you want)$/).fill(PROMPT);
   await page.getByRole("button", { name: "Build my store" }).click();
   await expect(page.getByText(/New store ready in the preview/).first()).toBeAttached();
 }
@@ -22,8 +22,8 @@ test.describe("at 200% zoom", () => {
     await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Assistant", exact: true }).click();
 
     await expect(page.getByText(`“${PROMPT}”`)).toBeInViewport({ ratio: 1 });
-    await page.getByRole("button", { name: "Apply changes" }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole("button", { name: "Apply changes" })).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "Apply change" }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("button", { name: "Apply change" })).toBeInViewport({ ratio: 1 });
   });
 });
 
@@ -67,7 +67,7 @@ test.describe("with forced colours", () => {
   test("filled buttons keep an edge and the current choice still shows", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("main").getByRole("button", { name: "Try the demo" }).click();
-    await page.getByLabel("Describe your store").fill(PROMPT);
+    await page.getByLabel(/^Describe (your store|the change you want)$/).fill(PROMPT);
     const build = page.getByRole("button", { name: "Build my store" });
     expect(await build.evaluate(edged)).toBe(true);
     await build.click();

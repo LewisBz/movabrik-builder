@@ -136,6 +136,7 @@ describe("builds", () => {
     });
     expect(failed.operation).toEqual({
       kind: "failed",
+      task: "build",
       prompt: "perfumes",
       failure: { kind: "gateway", error: { code: "AI_UNAVAILABLE" } },
       retryUntil: null,
@@ -370,5 +371,46 @@ describe("edits and a draft that moves elsewhere", () => {
   it("asks before building over work the snapshot does not hold", () => {
     const state = createEditorState({ revisionId: "rev-1", snapshot: createDefaultSnapshot("Shop", "en") });
     expect(editorReducer(state, { type: "build-requested", prompt: "shoes", unsaved: true }).confirming?.kind).toBe("build");
+  });
+});
+
+describe("one change of the assistant", () => {
+  const asked = () => editorReducer(start(), { type: "change-requested", prompt: "título más grande" });
+
+  it("does not ask about unsaved work, because it is made on top of it", () => {
+    const edited = editorReducer(start(), { type: "edited", snapshot: next, saved: loaded });
+    const state = editorReducer(edited, { type: "change-requested", prompt: "título más grande" });
+    expect(state.operation).toEqual({ kind: "changing", prompt: "título más grande" });
+    expect(state.confirming).toBeNull();
+    expect(state.edit).toEqual(edited.edit);
+  });
+
+  it("keeps what the assistant answered, with the store before and after", () => {
+    const state = editorReducer(asked(), { type: "change-finished", prompt: "título más grande", reply: "Listo.", change: { before: base, after: next } });
+    expect(state.operation).toEqual({ kind: "idle" });
+    expect(state.answer).toEqual({ prompt: "título más grande", reply: "Listo.", change: { before: base, after: next }, sequence: 1 });
+  });
+
+  it("waits for its turn: nothing else moves the draft meanwhile, and nothing starts it twice", () => {
+    const busy = asked();
+    const request = { revisionId: "rev-0", previousId: "rev-1", undoable: true };
+    expect(editorReducer(busy, { type: "change-requested", prompt: "otra cosa" })).toBe(busy);
+    expect(editorReducer(busy, { type: "build-requested", prompt: "otra tienda" })).toBe(busy);
+    expect(editorReducer(busy, { type: "restore-requested", request })).toBe(busy);
+    expect(editorReducer(busy, { type: "publish-started" })).toBe(busy);
+    const building = editorReducer(start(), { type: "build-requested", prompt: "perfumes" });
+    expect(editorReducer(building, { type: "change-requested", prompt: "título" })).toBe(building);
+  });
+
+  it("says that a change failed, not a build, so that trying again asks for the same", () => {
+    const state = editorReducer(asked(), { type: "change-failed", prompt: "título más grande", error: { code: "RATE_LIMITED", retryAfter: 60 }, now: 1000 });
+    expect(state.operation).toMatchObject({ kind: "failed", task: "change", prompt: "título más grande", retryUntil: 61_000 });
+  });
+
+  it("forgets the answer when another store takes its place", () => {
+    const answered = editorReducer(asked(), { type: "change-finished", prompt: "x", reply: "Listo.", change: null });
+    const built = { type: "build-succeeded", prompt: "p", revisionId: "rev-2", summary: "s", usedFallback: false } as const;
+    expect(editorReducer(answered, built).answer).toBeNull();
+    expect(editorReducer(answered, { type: "draft-reloaded" }).answer).toBeNull();
   });
 });
