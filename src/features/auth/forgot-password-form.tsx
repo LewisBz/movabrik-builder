@@ -41,7 +41,7 @@ export function ForgotPasswordForm() {
     setFailure(null);
     busy.current = true;
     setPending(true);
-    const result = await settle(() => gateway.requestPasswordReset({ email: checked.email }));
+    const result = await settle(() => gateway.requestPasswordReset({ email: checked.email, language }));
     busy.current = false;
     setPending(false);
     if (result.ok) {

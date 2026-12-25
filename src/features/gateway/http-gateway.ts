@@ -38,6 +38,7 @@ export function createHttpGateway(send: Fetcher = (url, init) => fetch(url, init
     signIn: (input) => call("signIn", input),
     signOut: () => call("signOut"),
     requestPasswordReset: (input) => call("requestPasswordReset", input),
+    resetPassword: (input) => call("resetPassword", input),
     startDemo: () => call("startDemo"),
     getMyStore: () => call("getMyStore"),
     createStore: (input) => call("createStore", input),

@@ -18,7 +18,13 @@ export const SignUpSchema = z.strictObject({
   password: z.string().min(LIMITS.password.min).max(LIMITS.password.max),
 });
 
-export const PasswordResetSchema = z.strictObject({ email: emailSchema });
+// The language is the one of the email and of the page its link opens.
+export const PasswordResetSchema = z.strictObject({ email: emailSchema, language: z.enum(LANGUAGES).default("en") });
+
+export const NewPasswordSchema = z.strictObject({
+  token: z.string().min(1).max(512),
+  newPassword: z.string().min(LIMITS.password.min).max(LIMITS.password.max),
+});
 
 export const CreateStoreSchema = z.strictObject({ name: textSchema(LIMITS.storeName) });
 

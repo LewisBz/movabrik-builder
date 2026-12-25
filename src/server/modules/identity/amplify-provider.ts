@@ -17,14 +17,14 @@ export function createAmplifyProvider(options: AmplifyProviderOptions): Identity
   const { backendUrl, publishableKey } = options;
   const send = options.fetch ?? fetch;
 
-  function post(path: string, body: unknown, cookie?: string): Promise<Response> {
+  function post(path: string, body: unknown, extra?: Readonly<Record<string, string>>): Promise<Response> {
     return send(`${backendUrl}/auth${path}`, {
       method: "POST",
       headers: {
         apikey: publishableKey,
         "content-type": "application/json",
         origin: new URL(backendUrl).origin,
-        ...(cookie ? { cookie } : {}),
+        ...extra,
       },
       body: JSON.stringify(body),
       cache: "no-store",
@@ -63,7 +63,7 @@ export function createAmplifyProvider(options: AmplifyProviderOptions): Identity
       const current = sessionCookies(cookies);
       if (current.length > 0) {
         const header = current.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join("; ");
-        const answer = await post("/sign-out", {}, header);
+        const answer = await post("/sign-out", {}, { cookie: header });
         // An expired session is already signed out.
         if (!answer.ok && answer.status !== 401) return failureOf(answer);
       }
@@ -73,8 +73,13 @@ export function createAmplifyProvider(options: AmplifyProviderOptions): Identity
       return ok(null);
     },
 
-    async requestPasswordReset(input) {
-      const answer = await post("/request-password-reset", input);
+    async requestPasswordReset({ language, ...input }) {
+      const answer = await post("/request-password-reset", input, { "x-amplifygen3-locale": language });
+      return answer.ok ? ok(null) : failureOf(answer);
+    },
+
+    async resetPassword(input) {
+      const answer = await post("/reset-password", input);
       return answer.ok ? ok(null) : failureOf(answer);
     },
   };
@@ -131,6 +136,7 @@ async function failureOf(answer: Response): Promise<Result<never>> {
   const code = typeof body === "object" && body !== null && "code" in body ? String(body.code) : "";
   if (code.startsWith("USER_ALREADY_EXISTS")) return fail("CONFLICT");
   if (code === "INVALID_EMAIL_OR_PASSWORD") return fail("UNAUTHENTICATED");
+  if (code === "INVALID_TOKEN" || code === "TOKEN_EXPIRED") return fail("NOT_FOUND");
   if (answer.status === 400 || answer.status === 422) return fail("VALIDATION");
   console.error("sign-in service refused a request", { status: answer.status, code });
   return fail("UNKNOWN");

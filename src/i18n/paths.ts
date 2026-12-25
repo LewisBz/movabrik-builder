@@ -3,7 +3,7 @@ import { DEFAULT_LANGUAGE, LANGUAGES, type Language } from "./language";
 
 // The pages before the dashboard are kept at the edge, one copy per address, so each language has its own address:
 // "/login" and "/es/login". The dashboard has one address and follows the choice kept in the browser.
-const LOCALISED: readonly string[] = [ROUTES.home, ROUTES.login, ROUTES.signup, ROUTES.forgotPassword, ROUTES.createStore];
+const LOCALISED: readonly string[] = [ROUTES.home, ROUTES.login, ROUTES.signup, ROUTES.forgotPassword, ROUTES.resetPassword, ROUTES.createStore];
 
 // The address of a page in a language. Pages with a single address come back as they are.
 export function localPath(path: string, language: Language): string {

@@ -11,6 +11,7 @@ const OPERATIONS: Readonly<Record<JsonOperation, true>> = {
   signIn: true,
   signOut: true,
   requestPasswordReset: true,
+  resetPassword: true,
   startDemo: true,
   getMyStore: true,
   createStore: true,

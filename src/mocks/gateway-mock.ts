@@ -6,6 +6,7 @@ import {
   GenerateStoreSchema,
   MAX_PHOTOS_PER_STORE,
   MONEY_MAX_MINOR,
+  NewPasswordSchema,
   PasswordResetSchema,
   ProposeEditsSchema,
   RevisionRefSchema,
@@ -236,6 +237,11 @@ export function createMockGateway(options: MockGatewayOptions = {}): StorefrontG
         // Always succeeds, so the answer never reveals which emails exist.
         return ok(null);
       });
+    },
+
+    async resetPassword(input) {
+      // No email leaves the simulation, so no token exists.
+      return call("resetPassword", () => fail(NewPasswordSchema.safeParse(input).success ? "NOT_FOUND" : "VALIDATION"));
     },
 
     async startDemo() {

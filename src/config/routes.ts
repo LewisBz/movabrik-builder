@@ -4,6 +4,7 @@ export const ROUTES = {
   login: "/login",
   signup: "/signup",
   forgotPassword: "/forgot-password",
+  resetPassword: "/reset-password",
   createStore: "/create-store",
   builder: "/builder",
   products: "/products",

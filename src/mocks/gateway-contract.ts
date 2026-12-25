@@ -450,6 +450,14 @@ export function describeGateway(name: string, factory: () => StorefrontGateway):
     it("accepts a password reset request for any well-formed email", async () => {
       const gateway = factory();
       expectOk(await gateway.requestPasswordReset({ email: "nobody@example.test" }));
+      expectOk(await gateway.requestPasswordReset({ email: "nobody@example.test", language: "es" }));
+    });
+
+    it("sets no password without a valid token", async () => {
+      const gateway = factory();
+      expectError(await gateway.resetPassword({ token: "made-up", newPassword: PASSWORD }), "NOT_FOUND");
+      expectError(await gateway.resetPassword({ token: "made-up", newPassword: "short" }), "VALIDATION");
+      expectError(await gateway.resetPassword({ token: "", newPassword: PASSWORD }), "VALIDATION");
     });
   });
 }
