@@ -72,6 +72,9 @@ function same(a: StoreSnapshot, b: StoreSnapshot): boolean {
 // The paths of the values that differ, such as "sections.1.props.headline".
 function changedFields(before: unknown, after: unknown, path = ""): readonly string[] {
   if (Object.is(before, after)) return [];
+  // A whole part that comes or goes is never typed. The mark keeps it apart from what changes there next.
+  if (before === undefined && isBranch(after)) return [`${path} +`];
+  if (isBranch(before) && after === undefined) return [`${path} -`];
   if (!isBranch(before) || !isBranch(after) || Array.isArray(before) !== Array.isArray(after)) return [path];
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
   return [...keys].flatMap((key) => changedFields(before[key], after[key], `${path}.${key}`));
