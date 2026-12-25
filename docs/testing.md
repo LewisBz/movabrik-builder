@@ -59,7 +59,7 @@ These count whether the store changed as asked, not whether every word of the re
 
 After the last run only 9 requests were repeated, on `ae31018`: the 4 that failed and 5 like them. 5 came out right. Of the others:
 
-- "The photo looks very big on the phone" wrote the size that the photo already had, and moved it. The code now completes a change for phones with what the layer has, and refuses it when nothing changes. The model has not been asked again since.
+- "The photo looks very big on the phone" wrote the size that the photo already had, and moved it. The code now completes a change for phones with what the layer has, and refuses it when nothing changes.
 - "Put the prices in dollars" changed nothing, which is right, with a reply that did not say so clearly. The reply is another one now.
 - "Another background for the banner, not black" still fails: in a dark palette the model chooses the second ground, which is almost black.
 - "Add an empty free design" adds one with sample words and says that it is empty.
