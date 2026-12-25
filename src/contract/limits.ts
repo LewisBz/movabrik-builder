@@ -8,6 +8,7 @@ export const LIMITS = {
   headline: { min: 1, max: 80 },
   subheadline: { min: 1, max: 160 },
   ctaText: { min: 1, max: 30 },
+  layerText: { min: 1, max: 160 },
   sectionTitle: { min: 1, max: 60 },
   linkLabel: { min: 1, max: 30 },
   trustText: { min: 1, max: 40 },

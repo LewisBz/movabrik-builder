@@ -85,6 +85,7 @@ For now a person has one organization, and an organization has one store. Both l
 - **Cost is private.** Visitors can read product prices, never supplier cost or margin.
 - **Everything that costs money or can be abused has a limit:** prompts, sign-in, sign-up, password resets, demos and orders.
 - **The AI returns data, not code.** Its JSON is validated with Zod and may only use known blocks, theme values, images and products. After one failed retry the store gets a default template.
+- **A free design is data too.** Its layers sit on whole columns and rows, and every change to them is one of a closed list, made by hand or by the AI. The [design of the layer editor](superpowers/specs/2026-12-24-layer-editor-design.md) has the rules.
 - **Public stores live at `/s/[slug]`,** cached and refreshed at once when something visible changes.
 
 ## Changing the database

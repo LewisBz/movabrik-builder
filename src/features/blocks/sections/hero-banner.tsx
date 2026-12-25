@@ -6,7 +6,7 @@ import type { CSSProperties, ReactNode } from "react";
 type HeroProps = PropsOf<"HeroBanner">;
 
 // Headlines longer than this use the smaller heading size, so an 80 character headline still reads well.
-const LONG_HEADLINE = 48;
+export const LONG_HEADLINE = 48;
 
 const CTA_STYLE: CSSProperties = {
   backgroundColor: "var(--store-primary)",
